@@ -2,7 +2,7 @@
 
 ## Báo lỗ hổng
 
-**KHÔNG mở issue công khai.** Dùng [Báo cáo lỗ hổng riêng tư của GitHub](https://github.com/tsudev-org/tsulink/security/advisories/new).
+**KHÔNG mở issue công khai.** Dùng [Báo cáo lỗ hổng riêng tư của GitHub](https://github.com/tsumind-org/tsulink/security/advisories/new).
 Gửi kèm: thành phần, phiên bản (tag), cách tái hiện, tác động. Phản hồi trong 7 ngày, bản sửa lỗi nghiêm trọng trong
 30 ngày. Quy trình chung: [`.standards/SECURITY.md`](.standards/SECURITY.md).
 

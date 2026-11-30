@@ -9,7 +9,7 @@ Pod::Spec.new do |s|
   s.description      = <<-DESC
 Tsu Link - đồng bộ trực tiếp giữa thiết bị qua mạng nội bộ (lõi Rust).
                        DESC
-  s.homepage         = 'https://github.com/tsudev-org/tsulink'
+  s.homepage         = 'https://github.com/tsumind-org/tsulink'
   s.license          = { :type => 'Apache-2.0', :file => '../../../LICENSE' }
   s.author           = { 'tsudev' => 'https://tsudev.com' }
   s.module_name      = 'tsulink'
