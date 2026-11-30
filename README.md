@@ -4,9 +4,9 @@
 mã 6 chữ số hoặc Bluetooth - **không đi qua internet**, không máy chủ trung gian, không tài khoản đám mây của bên thứ ba.
 Miễn phí, mã nguồn mở (Apache-2.0).
 
-Chuẩn: tsudev-standards [`docs/LOCAL_SYNC.md`](https://github.com/tsudev-org/tsudev-standards/blob/main/docs/LOCAL_SYNC.md)
+Chuẩn: tsudev-standards [`docs/LOCAL_SYNC.md`](https://github.com/tsumind-org/tsumind-standards/blob/main/docs/LOCAL_SYNC.md)
 (bản sao chỉ-đọc ở `.standards/docs/LOCAL_SYNC.md`). Nền kỹ thuật: giao thức Lotus v2 của
-[Lotus Share](https://github.com/tsudev-org/lotus-share) (khám phá multicast, TLS hai chiều, ghim vân tay chứng thư).
+[Lotus Share](https://github.com/tsumind-org/lotus-share) (khám phá multicast, TLS hai chiều, ghim vân tay chứng thư).
 
 ## Trạng thái
 
@@ -44,7 +44,7 @@ cargo build --release -p tsulink-capi && (cd bindings/dotnet/Tsudev.Link.Smoke &
 
 ## Dùng trong app
 
-- **Flutter**: `tsulink: {git: {url: https://github.com/tsudev-org/tsulink, path: bindings/dart, ref: v0.6.0}}`;
+- **Flutter**: `tsulink: {git: {url: https://github.com/tsumind-org/tsulink, path: bindings/dart, ref: v0.6.0}}`;
   `await RustLib.init()`, rồi `LinkNode.open(...)`. Cần Rust trên máy dựng (cargokit dựng lõi theo đích).
 - **.NET**: tham chiếu `bindings/dotnet/Tsudev.Link`, đặt `tsulink.dll`/`libtsulink.so` (dựng từ `tsulink-capi`) cạnh
   tệp chạy; `TsulinkNode.Open(...)`.

@@ -1,4 +1,4 @@
-//! Bộ mật mã `TS 01` chép NGUYÊN từ `tsudev-org/tsusync` `clients/rust` (ADR-0003 của tsusync, đã lưu trữ) để `.tsubak`
+//! Bộ mật mã `TS 01` chép NGUYÊN từ `tsumind-org/tsusync` `clients/rust` (ADR-0003 của tsusync, đã lưu trữ) để `.tsubak`
 //! giữ đúng vector đối chiếu chéo 4 ngôn ngữ (`LOCAL_SYNC.md` mục 9). Kiểm bằng `conformance/tsubak-vectors-v1.json`
 //! và libsodium C độc lập (`conformance/verify_libsodium.py`). KHÔNG sửa thuật toán ở đây.
 //!
