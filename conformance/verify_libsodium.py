@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kiểm vector TsuDEV Sync (ADR-0003) bằng libsodium C của hệ điều hành qua ctypes - cài đặt độc lập thứ ba,
+"""Kiểm vector tsusync (ADR-0003) bằng libsodium C của hệ điều hành qua ctypes - cài đặt độc lập thứ ba,
 không dùng chung dòng mã nào với thư viện TypeScript hay Dart.
 
 Chạy: python3 -I conformance/verify_libsodium.py conformance/vectors-v1.json [tệp vector khác ...]

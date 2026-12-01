@@ -1,4 +1,4 @@
-//! C ABI của Tsu Link (ADR-0005) - bọc [`tsulink_core::node`] cho .NET (P/Invoke) và ngôn ngữ có FFI C.
+//! C ABI của TsuLink (ADR-0005) - bọc [`tsulink_core::node`] cho .NET (P/Invoke) và ngôn ngữ có FFI C.
 //!
 //! Quy ước (khớp `include/tsulink.h`):
 //!

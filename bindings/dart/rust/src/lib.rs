@@ -1,4 +1,4 @@
-//! Cầu Rust ↔ Dart của Tsu Link (flutter_rust_bridge, ADR-0005).
+//! Cầu Rust ↔ Dart của TsuLink (flutter_rust_bridge, ADR-0005).
 //!
 //! Chỉ `api` là bề mặt cho Dart (codegen quét module này). `frb_generated` do `scripts/gen-dart-bridge.sh` sinh -
 //! KHÔNG sửa tay; CI sinh lại và so `git diff`.

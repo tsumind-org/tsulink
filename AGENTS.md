@@ -20,7 +20,7 @@ Bản quy ước repo này đang dùng: xem [`.standards-version`](.standards-ve
 | Giao diện và token | `.standards/docs/DESIGN_SYSTEM.md` |
 | Bảng bản ghi, bộ chọn số bản ghi | `.standards/docs/DATA_TABLE.md` |
 | Logo, favicon, icon ứng dụng | `.standards/docs/BRAND_ASSETS.md` |
-| tsudev.com, ảnh đại diện, trang hồ sơ | `.standards/docs/ECOSYSTEM_IDENTITY.md` |
+| tsumind.com, ảnh đại diện, trang hồ sơ | `.standards/docs/ECOSYSTEM_IDENTITY.md` |
 | Cấu trúc thư mục | `.standards/docs/PROJECT_STRUCTURE.md` |
 | Chọn ngôn ngữ, framework | `.standards/docs/LANGUAGE_SELECTION.md` |
 | Hạ tầng 0 đồng | `.standards/docs/FREE_TIER_STACK.md` |
@@ -30,7 +30,7 @@ Bản quy ước repo này đang dùng: xem [`.standards-version`](.standards-ve
 | Khả năng truy cập | `.standards/docs/ACCESSIBILITY.md` |
 
 `MUST NOT` sửa bất kỳ file nào trong `.standards/`. Cần đổi quy ước thì mở đề
-xuất tại repo `tsudev-standards` theo `.standards/docs/SYNC.md` mục 1.
+xuất tại repo `tsumind-standards` theo `.standards/docs/SYNC.md` mục 1.
 
 ## Phần B - Riêng của repo này
 
@@ -38,7 +38,7 @@ xuất tại repo `tsudev-standards` theo `.standards/docs/SYNC.md` mục 1.
 
 ### B.1. Repo này là gì
 
-- **Loại**: thư viện (crate Rust `tsulink` + C ABI `crates/tsulink-capi` + .NET `bindings/dotnet` + plugin Flutter `bindings/dart`; gói TS `@tsudev/link` chưa làm)
+- **Loại**: thư viện (crate Rust `tsulink` + C ABI `crates/tsulink-capi` + .NET `bindings/dotnet` + plugin Flutter `bindings/dart`; gói TS `@tsumind/link` chưa làm)
 - **Stack**: Rust 1.97 (`rust-toolchain.toml`), edition 2024, lõi `#![forbid(unsafe_code)]` (`unsafe` chỉ ở `tsulink-capi` và mã sinh `frb_generated.rs`); flutter_rust_bridge 2.13.0 + Flutter 3.47.8; .NET 8
 - **Mức phân loại dữ liệu cao nhất**: D3 đi qua (dữ liệu người dùng giữa hai thiết bị) - không lưu, không gửi ra internet
 - **Người liên hệ khi có sự cố**: chủ dự án (qua `SECURITY.md`)
@@ -67,11 +67,11 @@ python3 conformance/check_sas_vector.py
 
 ### B.5. Việc riêng của repo cần biết trước khi sửa
 
-- Chuẩn là `.standards/docs/LOCAL_SYNC.md` - đổi giao thức ⇒ sửa chuẩn ở tsudev-standards TRƯỚC.
+- Chuẩn là `.standards/docs/LOCAL_SYNC.md` - đổi giao thức ⇒ sửa chuẩn ở tsumind-standards TRƯỚC.
 - Tách code từ `lotus-share/packages/core` ⇒ giữ ghi chú bản quyền LocalSend (Apache-2.0) và cập nhật `NOTICE`.
 - Không thêm phụ thuộc gọi mạng ra ngoài (luật L1); mọi phụ thuộc ghim trong `Cargo.lock`.
 - Lộ trình: `logs/handover/20261125-TL1_khoi-tao-tsulink.md`.
 - Ràng buộc (ADR-0005): đổi API trong `node` ⇒ sửa CẢ `crates/tsulink-capi/src/lib.rs` + `include/tsulink.h` (test
-  `header_khop_ham_xuat` bắt), `bindings/dotnet/Tsudev.Link`, `bindings/dart/rust/src/api` rồi `scripts/gen-dart-bridge.sh`
+  `header_khop_ham_xuat` bắt), `bindings/dotnet/TsuMind.Link`, `bindings/dart/rust/src/api` rồi `scripts/gen-dart-bridge.sh`
   (CI so `git diff`). Mã lỗi `Error::code()` chỉ THÊM. flutter_rust_bridge ghim `=2.13.0` ở crate + pubspec + CI.
 - Test mạng (node, C ABI, .NET, Dart) nối qua địa chỉ mạng nội bộ của máy chạy - KHÔNG nới luật L1 cho loopback.

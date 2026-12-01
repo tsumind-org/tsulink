@@ -6,7 +6,7 @@
 Gửi kèm: thành phần, phiên bản (tag), cách tái hiện, tác động. Phản hồi trong 7 ngày, bản sửa lỗi nghiêm trọng trong
 30 ngày. Quy trình chung: [`.standards/SECURITY.md`](.standards/SECURITY.md).
 
-## Cam kết (tsudev-standards `LOCAL_SYNC.md` mục 1)
+## Cam kết (tsumind-standards `LOCAL_SYNC.md` mục 1)
 
 - **Không internet**: chỉ địa chỉ mạng nội bộ; không relay, không STUN/TURN công cộng, không API lưu trữ đám mây.
 - **Ghép đôi bắt buộc**: mã QR dùng một lần, hạn 120 giây, hoặc so 6 chữ số trên cả hai máy; thiết bị lạ bị bỏ qua.

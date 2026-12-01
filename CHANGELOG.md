@@ -4,6 +4,19 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ## [Chưa phát hành]
 
+## [0.8.0] - 01/12/2026
+
+### Đổi
+
+- **Phá vỡ (.NET)**: đổi tên thương hiệu TsuDEV → TsuMIND (phiếu TM7). Thư mục, dự án và namespace
+  `bindings/dotnet/Tsudev.Link` → `bindings/dotnet/TsuMind.Link` (`using TsuMind.Link;`), `Tsudev.Link.Smoke` →
+  `TsuMind.Link.Smoke`. Chưa repo nào tham chiếu tên cũ.
+- Plugin Flutter: namespace/group Android `com.tsudev.tsulink` → `com.tsumind.tsulink` (plugin FFI, không có lớp Java/Kotlin,
+  không có dữ liệu gắn với namespace - app dùng plugin không phải đổi gì). Podspec: tác giả `TsuMIND`, `https://tsumind.com`.
+- Tên hiển thị `Tsu Link` → `TsuLink` (tài liệu, mô tả gói); chứng thư danh tính tạo MỚI mang CN `TsuLink` (ghim theo vân
+  tay, CN không được kiểm - danh tính cũ giữ nguyên, không phải ghép đôi lại).
+- Gói TS dự kiến `@tsudev/link` → `@tsumind/link`. Bộ quy ước v10.10.0; CI thêm cổng tên `check-naming` chế độ nghiêm.
+
 ## [0.7.0] - 01/12/2026
 
 ### Thêm

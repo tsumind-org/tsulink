@@ -1,7 +1,7 @@
-// Kiểm thử trọn đường Tsudev.Link qua thư viện native thật: hai thiết bị trong một tiến trình, nối qua địa chỉ mạng
+// Kiểm thử trọn đường TsuMind.Link qua thư viện native thật: hai thiết bị trong một tiến trình, nối qua địa chỉ mạng
 // nội bộ (loopback bị luật L1 chặn). Thoát mã khác 0 nếu sai. Chạy: TSULINK_NATIVE_DIR=<thư mục libtsulink> dotnet run
 using System.Runtime.InteropServices;
-using Tsudev.Link;
+using TsuMind.Link;
 
 var nativeDir = Environment.GetEnvironmentVariable("TSULINK_NATIVE_DIR");
 if (nativeDir is not null)
@@ -21,7 +21,7 @@ void Check(bool ok, string what)
 }
 
 Console.WriteLine($"tsulink {Tsulink.Version}");
-Check(Tsulink.Version == "0.7.0", "phiên bản native = 0.7.0");
+Check(Tsulink.Version == "0.8.0", "phiên bản native = 0.8.0");
 var ip = Tsulink.LocalIps().FirstOrDefault(i => !i.Contains(':'));
 var root = Path.Combine(Path.GetTempPath(), "tsulink-dotnet-" + Guid.NewGuid().ToString("N"));
 

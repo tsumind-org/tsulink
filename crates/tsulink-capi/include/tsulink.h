@@ -1,6 +1,6 @@
 /*
- * tsulink.h - C ABI của Tsu Link (ADR-0005). Viết tay; test `header_khop_ham_xuat` canh khớp với src/lib.rs.
- * Giấy phép Apache-2.0. Chuẩn: tsudev-standards docs/LOCAL_SYNC.md.
+ * tsulink.h - C ABI của TsuLink (ADR-0005). Viết tay; test `header_khop_ham_xuat` canh khớp với src/lib.rs.
+ * Giấy phép Apache-2.0. Chuẩn: tsumind-standards docs/LOCAL_SYNC.md.
  *
  * Quy ước:
  *  - Mọi hàm trả int32_t: 0 = thành công, > 0 = mã lỗi (bảng dưới), -1 = lỗi nội bộ.

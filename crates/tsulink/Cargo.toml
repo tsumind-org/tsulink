@@ -1,7 +1,7 @@
 [package]
 name = "tsulink"
-version = "0.7.0"
-description = "Tsu Link - đồng bộ trực tiếp giữa thiết bị qua mạng nội bộ, không internet (tsudev-standards LOCAL_SYNC.md)"
+version = "0.8.0"
+description = "TsuLink - đồng bộ trực tiếp giữa thiết bị qua mạng nội bộ, không internet (tsumind-standards LOCAL_SYNC.md)"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

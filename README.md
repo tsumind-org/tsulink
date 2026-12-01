@@ -1,10 +1,10 @@
-# Tsu Link (`tsulink`)
+# TsuLink (`tsulink`)
 
-Đồng bộ dữ liệu **trực tiếp giữa hai thiết bị** của hệ TsuDEV qua cùng mạng Wi-Fi/Ethernet, ghép đôi bằng mã QR, so
+Đồng bộ dữ liệu **trực tiếp giữa hai thiết bị** của hệ TsuMIND qua cùng mạng Wi-Fi/Ethernet, ghép đôi bằng mã QR, so
 mã 6 chữ số hoặc Bluetooth - **không đi qua internet**, không máy chủ trung gian, không tài khoản đám mây của bên thứ ba.
 Miễn phí, mã nguồn mở (Apache-2.0).
 
-Chuẩn: tsudev-standards [`docs/LOCAL_SYNC.md`](https://github.com/tsumind-org/tsumind-standards/blob/main/docs/LOCAL_SYNC.md)
+Chuẩn: tsumind-standards [`docs/LOCAL_SYNC.md`](https://github.com/tsumind-org/tsumind-standards/blob/main/docs/LOCAL_SYNC.md)
 (bản sao chỉ-đọc ở `.standards/docs/LOCAL_SYNC.md`). Nền kỹ thuật: giao thức Lotus v2 của
 [Lotus Share](https://github.com/tsumind-org/lotus-share) (khám phá multicast, TLS hai chiều, ghim vân tay chứng thư).
 
@@ -20,11 +20,11 @@ Chuẩn: tsudev-standards [`docs/LOCAL_SYNC.md`](https://github.com/tsumind-org/
 | `sync` - khung đồng bộ: bắt tay `schema_version`, bảng LWW theo HLC + bia mộ, Automerge, tệp khối 1 MiB BLAKE3 nối lại (ADR-0004) | ✅ 0.5.0 |
 | `tsubak` - sao lưu `.tsubak`: zip mở, mã hoá tuỳ chọn `TS 01` (Argon2id + secretstream), vector chéo (ADR-0002) | ✅ 0.3.0 |
 | `node` + `store` - mặt tiền cho ràng buộc: kho bền vững trên đĩa, runtime riêng, huỷ được, mã lỗi ổn định (ADR-0005) | ✅ 0.6.0 |
-| C ABI `crates/tsulink-capi` (`include/tsulink.h`) + .NET `bindings/dotnet/Tsudev.Link` | ✅ 0.6.0 |
+| C ABI `crates/tsulink-capi` (`include/tsulink.h`) + .NET `bindings/dotnet/TsuMind.Link` | ✅ 0.6.0 |
 | Flutter `bindings/dart` (flutter_rust_bridge 2.13.0, gói Dart `tsulink`) | ✅ 0.6.0 |
 | Tauri: dùng thẳng crate `tsulink` (`node`) | ✅ 0.6.0 |
 | `.tsubak` qua ràng buộc: Dart `tsubakWrite`/`tsubakRead`/`tsubakExtract`/`tsubakInspect` (`TsubakException` có kiểu), C ABI `tsulink_tsubak_*` (phiếu TB1) | ✅ 0.7.0 |
-| Gói TS `@tsudev/link` (WebRTC host-only) | ⬜ thử nghiệm riêng |
+| Gói TS `@tsumind/link` (WebRTC host-only) | ⬜ thử nghiệm riêng |
 
 Lộ trình: [`logs/handover/20261125-TL1_khoi-tao-tsulink.md`](logs/handover/20261125-TL1_khoi-tao-tsulink.md).
 
@@ -39,7 +39,7 @@ python3 conformance/check_sas_vector.py   # vector mã 6 chữ số tính độc
 # Ràng buộc
 ./scripts/gen-dart-bridge.sh                                   # sinh lại cầu Dart (flutter_rust_bridge 2.13.0)
 cargo build -p tsulink_dart && (cd bindings/dart && flutter test)
-cargo build --release -p tsulink-capi && (cd bindings/dotnet/Tsudev.Link.Smoke && \
+cargo build --release -p tsulink-capi && (cd bindings/dotnet/TsuMind.Link.Smoke && \
   TSULINK_NATIVE_DIR=$PWD/../../../target/release dotnet run -c Release)
 ```
 
@@ -49,7 +49,7 @@ cargo build --release -p tsulink-capi && (cd bindings/dotnet/Tsudev.Link.Smoke &
   `await RustLib.init()`, rồi `LinkNode.open(...)`; sao lưu `.tsubak`: `tsubakWrite(...)`/`tsubakInspect`/`tsubakRead`/
   `tsubakExtract` (Argon2id chạy luồng nền; tệp lớn đưa bằng `TsubakSource(srcPath: ...)`). Chưa chạy trên Flutter web
   (plugin FFI) - app web cần đường thay thế. Cần Rust trên máy dựng (cargokit dựng lõi theo đích).
-- **.NET**: tham chiếu `bindings/dotnet/Tsudev.Link`, đặt `tsulink.dll`/`libtsulink.so` (dựng từ `tsulink-capi`) cạnh
+- **.NET**: tham chiếu `bindings/dotnet/TsuMind.Link`, đặt `tsulink.dll`/`libtsulink.so` (dựng từ `tsulink-capi`) cạnh
   tệp chạy; `TsulinkNode.Open(...)`.
 - **C**: `crates/tsulink-capi/include/tsulink.h`.
 
@@ -61,9 +61,9 @@ Báo lỗ hổng: [`SECURITY.md`](SECURITY.md) - không mở issue công khai.
 
 ## English summary
 
-`tsulink` lets two TsuDEV apps sync user data **directly between devices on the same local network** (QR / 6-digit
+`tsulink` lets two TsuMIND apps sync user data **directly between devices on the same local network** (QR / 6-digit
 comparison / Bluetooth pairing, mutual TLS 1.3 with pinned certificate fingerprints) - never over the internet, no relay,
-no third-party cloud account. Spec: tsudev-standards `docs/LOCAL_SYNC.md`. Built on the Lotus v2 protocol of Lotus Share.
+no third-party cloud account. Spec: tsumind-standards `docs/LOCAL_SYNC.md`. Built on the Lotus v2 protocol of Lotus Share.
 Version 0.5.0 added the sync framework (`schema_version` handshake, HLC last-writer-wins tables with tombstones,
 Automerge, resumable BLAKE3-chunked files); 0.6.0 adds bindings: a C ABI (`include/tsulink.h`) with a .NET wrapper and
 a Flutter plugin (flutter_rust_bridge), both over one safe `node` facade with durable on-disk stores; 0.7.0 exposes `.tsubak` backup files to Dart and the C

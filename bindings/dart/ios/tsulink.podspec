@@ -4,14 +4,14 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'tsulink'
-  s.version          = '0.7.0'
-  s.summary          = 'Tsu Link - đồng bộ trực tiếp giữa thiết bị qua mạng nội bộ (lõi Rust).'
+  s.version          = '0.8.0'
+  s.summary          = 'TsuLink - đồng bộ trực tiếp giữa thiết bị qua mạng nội bộ (lõi Rust).'
   s.description      = <<-DESC
-Tsu Link - đồng bộ trực tiếp giữa thiết bị qua mạng nội bộ (lõi Rust).
+TsuLink - đồng bộ trực tiếp giữa thiết bị qua mạng nội bộ (lõi Rust).
                        DESC
   s.homepage         = 'https://github.com/tsumind-org/tsulink'
   s.license          = { :type => 'Apache-2.0', :file => '../../../LICENSE' }
-  s.author           = { 'tsudev' => 'https://tsudev.com' }
+  s.author           = { 'TsuMIND' => 'https://tsumind.com' }
   s.module_name      = 'tsulink'
 
   # This will ensure the source files in Classes/ are included in the native

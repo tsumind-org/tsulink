@@ -1,4 +1,4 @@
-//! Cấu hình TLS của Tsu Link (`LOCAL_SYNC.md` mục 2, luật L3): rustls, **chỉ TLS 1.3**, ALPN [`ALPN`], mTLS bắt
+//! Cấu hình TLS của TsuLink (`LOCAL_SYNC.md` mục 2, luật L3): rustls, **chỉ TLS 1.3**, ALPN [`ALPN`], mTLS bắt
 //! buộc, hai bên ghim vân tay. Không có đường `http`, không dùng CA, không nối lại phiên (mỗi kết nối kiểm ghim lại).
 //!
 //! - Máy chủ chỉ nhận chứng thư máy khách có vân tay nằm trong [`PeerPins`] (thiết bị đã ghép đôi - luật L2).
@@ -112,7 +112,7 @@ pub(crate) fn certified_key(id: &DeviceIdentity) -> Result<CertifiedKey, Error> 
 }
 
 fn tls12_refused() -> rustls::Error {
-    rustls::Error::General("Tsu Link chỉ dùng TLS 1.3".into())
+    rustls::Error::General("TsuLink chỉ dùng TLS 1.3".into())
 }
 
 fn rejected() -> rustls::Error {

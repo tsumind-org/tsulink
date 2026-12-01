@@ -1,4 +1,4 @@
-/// Tsu Link - đồng bộ trực tiếp giữa thiết bị qua mạng nội bộ, không internet (tsudev-standards LOCAL_SYNC.md).
+/// TsuLink - đồng bộ trực tiếp giữa thiết bị qua mạng nội bộ, không internet (tsumind-standards LOCAL_SYNC.md).
 ///
 /// Gọi `await RustLib.init()` một lần lúc khởi động app, rồi dùng [LinkNode]. Mã lỗi trong [LinkError.code] khớp C ABI
 /// (`crates/tsulink-capi/include/tsulink.h`); xem [LinkErrorCode]. Sao lưu `.tsubak`: [tsubakWrite], [tsubakRead],

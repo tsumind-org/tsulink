@@ -1,7 +1,7 @@
 # ADR-0005 - Ràng buộc Flutter (flutter_rust_bridge) và C ABI (.NET) qua mặt tiền `node`
 
 - **Trạng thái**: Chấp nhận - 26/11/2026
-- **Bối cảnh**: phiếu TL1 bước 5 / phase P5. App Flutter (qulythuchi pilot, tsudev_ui màn "Đồng bộ thiết bị") và app
+- **Bối cảnh**: phiếu TL1 bước 5 / phase P5. App Flutter (qulythuchi pilot, tsumind_ui màn "Đồng bộ thiết bị") và app
   .NET (Windows) cần gọi lõi Rust: ghép đôi, đồng bộ (`sync::run` + `Replica`), khám phá. ADR-0004 để `RowStore`/
   `DeviceStore` cho app tự cấp, nhưng flutter_rust_bridge không gọi ngược Dart ĐỒNG BỘ được (callback Dart là `async`)
   trong khi trait kho là đồng bộ và nằm giữa vòng lặp đồng bộ.
@@ -30,7 +30,7 @@
 7. **C ABI** (`crates/tsulink-capi`, thư viện `tsulink`): 45 hàm `tsulink_*`, đối tượng mờ + `_free`, chuỗi UTF-8,
    kết quả có cấu trúc là JSON, thông điệp lỗi theo luồng (`tsulink_last_error`), callback tiến độ có con trỏ `user`.
    `include/tsulink.h` viết tay; test `header_khop_ham_xuat` so tên hàm + bảng mã lỗi, CI biên dịch header C99/C++.
-   `unsafe` chỉ ở crate này, mỗi khối có chú thích SAFETY. .NET: `bindings/dotnet/Tsudev.Link` (LibraryImport, JSON
+   `unsafe` chỉ ở crate này, mỗi khối có chú thích SAFETY. .NET: `bindings/dotnet/TsuMind.Link` (LibraryImport, JSON
    sinh nguồn, tương thích AOT, không gói NuGet) + bài kiểm thử console chạy qua thư viện thật.
 8. **Flutter**: plugin `bindings/dart` (gói Dart `tsulink`, cargokit dựng `bindings/dart/rust` = thư viện
    `tsulink_dart` - khác tên thư viện C để không đè nhau trong `target/`). flutter_rust_bridge ghim `=2.13.0` ở ba nơi
@@ -46,4 +46,4 @@
   vài trăm ms/lô). Gộp `fsync` theo lô cần thêm hàm vào trait - để khi đo thấy chậm ở P6.
 - Bộ đếm sai ghép đôi (`AttemptLimiter`) sống trong bộ nhớ của `Node`: khởi động lại app thì đếm lại từ 0.
 - Chưa dựng thật gói Flutter cho Android/iOS/macOS/Windows (chỉ Linux qua `flutter test`); P6 thử Android ↔ Windows.
-- `@tsudev/link` (WebRTC) KHÔNG thuộc phase này.
+- `@tsumind/link` (WebRTC) KHÔNG thuộc phase này.

@@ -2,7 +2,7 @@
 // libtsulink.dylib; app đặt tệp native cạnh tệp chạy (runtimes/<rid>/native khi đóng gói).
 using System.Runtime.InteropServices;
 
-namespace Tsudev.Link;
+namespace TsuMind.Link;
 
 internal static unsafe partial class Native
 {
