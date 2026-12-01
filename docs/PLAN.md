@@ -17,7 +17,9 @@
       gắn với namespace này - không cần bước chuyển); chứng thư danh tính mới CN `TsuLink` (ghim theo vân tay, không đọc CN)
 - [x] B9 tên miền: `tsumind.com` trả 200 ⇒ podspec trỏ `https://tsumind.com`; repo không còn URL `tsudev.com`
 - [x] B11 URL GitHub `tsumind-org` (NOTICE lotus-share; còn lại đã làm ở PR #10)
-- [ ] B13 / TM7XR 1.3: đổi tên job CI bắt buộc `Quy ước tsudev` → `Quy ước` (PR riêng + phiếu cho phiên điều phối đổi ruleset)
+- [x] B13 / TM7XR 1.3: đổi tên job CI bắt buộc `Quy ước tsudev` → `Quy ước` - PR #19, ruleset đổi theo phiếu `TM7XR-CK4`
+
+Kết quả 02/12/2026: PR #18 merge `0393e21` (thẻ `v0.8.0`), #19 đổi tên job, #20 vá RUSTSEC-2026-0620.
 
 Tiêu chí nghiệm thu: `cargo fmt/clippy/test` xanh, vector Python, .NET smoke, Dart bridge sinh lại không lệch; cổng
 `check-naming` nghiêm thoát 0; PR `chore(brand): đổi tên TsuDEV → TsuMIND (TM7)` merge.
@@ -25,8 +27,17 @@ Tiêu chí nghiệm thu: `cargo fmt/clippy/test` xanh, vector Python, .NET smoke
 ## Phase TM7b - phần chờ điều kiện
 
 - [ ] B10 updater/gói: không áp dụng (thư viện không có updater, chưa phát hành lên NuGet/pub.dev/crates.io)
-- [ ] Đổi tên job bắt buộc (xem TM7) - mở khoá khi phiên điều phối `tsumind-standards` đổi ruleset `main-bao-ve`
+- [x] Đổi tên job bắt buộc (xem TM7) - ruleset `main-bao-ve` đã đổi 02/12/2026
 - [ ] Email `@tsumind.com` (TM10): repo không có địa chỉ email nào - kiểm lại khi TM10 báo xong
+
+## Phase SYNC11 - đồng bộ bộ quy ước v11.x (phiếu NN1, PH1)
+
+- [ ] `./scripts/sync-standards.sh` lên v11.x, làm theo "Hướng dẫn nâng cấp" trong CHANGELOG bộ quy ước
+- [ ] LANGUAGE_SELECTION 5.2: `THREAT_MODEL.md` (lõi đọc dữ liệu không tin cậy: khung mạng, `.tsubak`, đồng bộ) + fuzz
+      (`cargo fuzz` cho bộ giải mã `.tsubak`, khung tin nhắn đồng bộ); cảnh báo = lỗi trong CI (đã có `-D warnings`, `--fatal-infos`)
+- [ ] 5.3 nền tảng theo giai đoạn: rà job CI (Linux desktop đang có - giữ hay hoãn theo giai đoạn của app dùng plugin)
+- [ ] PRODUCT_POLICY 5.1: thư viện - không bắt buộc website riêng (ghi rõ trong `docs/ARCHITECTURE.md` nếu có)
+- [ ] Thẻ `v0.8.1` (gồm vá RUSTSEC-2026-0620, `c694da6`) khi có thay đổi phát hành kế
 
 ## Phase P6 - thử thật và màn "Đồng bộ thiết bị" (phiếu TL1)
 

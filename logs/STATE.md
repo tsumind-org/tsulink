@@ -11,19 +11,16 @@
 
 | Task | Agent | Bắt đầu |
 | --- | --- | --- |
-| TM7 đổi tên TsuMIND - nhánh `chore/tm7-doi-ten-tsumind` (WIP, đã push), xem `docs/PLAN.md` Phase TM7 | agent-tsulink | 01/12/2026 |
+| (trống) | | |
 
-> **Bước tiếp (phiên sau)**: (1) chạy cổng: `cargo fmt --all --check && cargo clippy --all-targets -- -D warnings &&
-> cargo test`, `python3 conformance/check_sas_vector.py`, .NET smoke (`bindings/dotnet/TsuMind.Link.Smoke`),
-> `scripts/gen-dart-bridge.sh` rồi `git diff --exit-code` (doc comment `TsuLink` đổi trong `api/mod.rs` + `api.dart`),
-> test Dart; `NAMING_LEGACY=full NAMING_STRICT=1 .standards/scripts/check-naming.sh`. (2) mở PR
-> `chore(brand): đổi tên TsuDEV → TsuMIND (TM7)`, CI xanh ⇒ tự merge (ADR-0002/AM1), tag `v0.8.0`. (3) PR riêng đổi tên
-> job `Quy ước tsudev` → `Quy ước` + phiếu cho phiên `tsumind-standards` đổi ruleset (TM7XR 1.3). (4) điền mục 7 TM7,
-> mục 3 TM7XR, mục 5 TMD1, mục 4 SEC3/GH1 (rà GitHub: code scanning/Dependabot/PR/nhánh). (5) phiếu cho `sound-db`:
-> pubspec trỏ `bindings/dart` - đổi sang 0.8.0 không phải sửa mã Dart. `bindings/dart/cargokit/build_tool/pubspec.lock`
-> chưa theo dõi; sound-db ghim `f245a3b` chờ thẻ `v0.7.0` (chưa có - gắn thẻ v0.7.0 tại f245a3b). Upstream cargokit commit tệp này (`!pubspec.lock`) - cân nhắc commit để ghim.
+> **Bước tiếp (phiên sau)**: Phase SYNC11 trong `docs/PLAN.md` (đồng bộ v11.x, THREAT_MODEL + fuzz). Chờ chủ dự án: Dependabot
+> #11 #12 (thống kê trong phiếu AM1 mục 4). sound-db: phiếu `sound-db/logs/handover/20261202-TL8` (ghim `c694da6`).
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 02/12/2026 - TM7, 0.8.0: PR #18 đổi tên TsuDEV → TsuMIND (merge `0393e21`, thẻ `v0.8.0`; `v0.7.0` = `f245a3b`); #19 job CI
+  `Quy ước` (ruleset đổi theo phiếu `TM7XR-CK4`); #20 vá RUSTSEC-2026-0620 (`curve25519-dalek` 5.1.0, `c694da6`). Tự merge theo
+  ADR-0002. Phiếu TM7/TM7XR/TMD1 đã điền; phiếu sound-db TL8.
 
 - 01/12/2026 - TB1, 0.7.0: `.tsubak` qua Dart (`tsubakWrite`/`Read`/`Extract`/`Inspect`, `TsubakException` có kiểu, vector
   `tsubak-vectors-v1.json` chạy qua ràng buộc) + C ABI `tsulink_tsubak_*`, `tsulink_last_error_detail`; lõi `tsubak::Fault`.

@@ -111,6 +111,7 @@ gh api repos/$R --jq '.security_and_analysis'   # secret scanning + push protect
 
 | Repo | Ngày | Cảnh báo trước → sau | PR | Ghi chú |
 | --- | --- | --- | --- | --- |
+| tsulink | 02/12/2026 | Scorecard 6 → 5 (RUSTSEC-2026-0620 vá); secret scanning 0; Dependabot 0 | #20 | 5 cảnh báo tư thế còn lại; action đã ghim SHA |
 
 ## 5. Prompt chuẩn cho phiên của từng repo
 
