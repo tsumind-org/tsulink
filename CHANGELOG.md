@@ -36,6 +36,11 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 - Bản 1 xử lý `.tsubak` trong bộ nhớ của lõi (trần 2 GiB): chưa ghi/đọc theo luồng, chưa có tiến độ/huỷ; plugin FFI chưa
   chạy trên Flutter web.
+- Kích thước Android (sound-db đo 01/12/2026): `libtsulink_dart.so` arm64 release (LTO fat, strip) = 4,59 MB, nén deflate
+  ≈ 2,25 MB. Với `minSdk` >= 23, AGP lưu `.so` KHÔNG nén ⇒ APK nặng thêm trọn ~4,4 MB/ABI. App sát ngân sách APK: đặt
+  `packaging { jniLibs { useLegacyPackaging = true } }` (nén `.so` trong APK, đổi lại giải nén lúc cài) hoặc phát hành AAB.
+- Test nạp `.so` dựng tay PHẢI dựng từ đúng bản trong pub cache (cùng commit với mã Dart sinh) - lệch bản ⇒ flutter_rust_bridge
+  panic `UnexpectedEof` (thứ tự tham số đổi giữa hai bản).
 
 ## [0.6.0] - 26/11/2026
 
