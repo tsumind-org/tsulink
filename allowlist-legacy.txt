@@ -11,3 +11,5 @@
 # Bản sao từ bộ quy ước trung tâm (sync-standards.sh ghi đè) - đổi ở tsumind-standards.
 ^scripts/check-standards.sh:
 ^scripts/sync-standards.sh:
+# Kế hoạch: mục Phase TM7 ghi ánh xạ tên cũ → mới (nhật ký việc đổi tên, như logs/).
+^docs/PLAN.md:
