@@ -42,7 +42,8 @@ cần biết kích thước `.so` arm64 của plugin.
 
 ## 4. Kết quả
 
-- **01/12/2026 - tsulink 0.7.0** (tag `v0.7.0`; ghim `bindings/dart` `ref: v0.7.0`). Chi tiết: `CHANGELOG.md` mục 0.7.0.
+- **01/12/2026 - tsulink 0.7.0** gộp vào `main` (PR #13, commit `91fa03e`, CI xanh). Tag/Release `v0.7.0` CHƯA tạo - 👤 chủ dự án
+  duyệt phát hành; tới lúc đó app ghim `bindings/dart` `ref: 91fa03e`, có tag thì đổi sang `ref: v0.7.0`. Chi tiết: `CHANGELOG.md` mục 0.7.0.
 - API Dart cuối cùng (`package:tsulink/tsulink.dart`):
   - `tsubakWrite({app, schemaVersion, entries: List<TsubakSource>, password?, outPath})` ⇒ `TsubakManifest`; nguồn là
     `TsubakSource(path:, data:)` hoặc `TsubakSource(path:, srcPath:)` (lõi đọc thẳng tệp, không qua bộ nhớ Dart); ghi
