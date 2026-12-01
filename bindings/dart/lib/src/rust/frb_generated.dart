@@ -4,6 +4,8 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api.dart';
+import 'api/conformance.dart';
+import 'api/tsubak.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'frb_generated.dart';
@@ -62,7 +64,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1439600973;
+  int get rustContentHash => -883812893;
 
   static const kDefaultExternalLibraryLoaderConfig = ExternalLibraryLoaderConfig(
     stem: 'tsulink_dart',
@@ -180,11 +182,49 @@ abstract class RustLibApi extends BaseApi {
 
   String crateApiLinkSasPeerFingerprint({required LinkSas that});
 
+  Future<ConformanceDerived> crateApiConformanceConformanceDerive({
+    required String password,
+    required List<int> salt,
+    required BigInt ops,
+    required BigInt mem,
+  });
+
+  Future<Uint8List> crateApiConformanceConformanceStreamDecrypt({
+    required List<int> dataKey,
+    required String namespace,
+    required String kind,
+    required String id,
+    required List<int> ciphertext,
+  });
+
+  Future<Uint8List> crateApiConformanceConformanceUnlock({required String password, required String paramsJson});
+
   Future<LinkIdentity> crateApiGenerateIdentity();
 
   Future<void> crateApiInitApp();
 
   List<String> crateApiLocalIps();
+
+  Future<TsubakManifest> crateApiTsubakTsubakExtract({
+    required String path,
+    required String app,
+    required String destDir,
+    String? password,
+  });
+
+  Future<TsubakInfo> crateApiTsubakTsubakInspect({required String path});
+
+  int crateApiTsubakTsubakMinPasswordLength();
+
+  Future<TsubakBackup> crateApiTsubakTsubakRead({required String path, required String app, String? password});
+
+  Future<TsubakManifest> crateApiTsubakTsubakWrite({
+    required String app,
+    required int schemaVersion,
+    required List<TsubakSource> entries,
+    required String outPath,
+    String? password,
+  });
 
   String crateApiTsulinkVersion();
 
@@ -1113,12 +1153,93 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "LinkSas_peer_fingerprint", argNames: ["that"]);
 
   @override
+  Future<ConformanceDerived> crateApiConformanceConformanceDerive({
+    required String password,
+    required List<int> salt,
+    required BigInt ops,
+    required BigInt mem,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(password, serializer);
+          sse_encode_list_prim_u_8_loose(salt, serializer);
+          sse_encode_u_64(ops, serializer);
+          sse_encode_u_64(mem, serializer);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 37, port: port_);
+        },
+        codec: SseCodec(decodeSuccessData: sse_decode_conformance_derived, decodeErrorData: sse_decode_tsubak_error),
+        constMeta: kCrateApiConformanceConformanceDeriveConstMeta,
+        argValues: [password, salt, ops, mem],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiConformanceConformanceDeriveConstMeta =>
+      const TaskConstMeta(debugName: "conformance_derive", argNames: ["password", "salt", "ops", "mem"]);
+
+  @override
+  Future<Uint8List> crateApiConformanceConformanceStreamDecrypt({
+    required List<int> dataKey,
+    required String namespace,
+    required String kind,
+    required String id,
+    required List<int> ciphertext,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(dataKey, serializer);
+          sse_encode_String(namespace, serializer);
+          sse_encode_String(kind, serializer);
+          sse_encode_String(id, serializer);
+          sse_encode_list_prim_u_8_loose(ciphertext, serializer);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 38, port: port_);
+        },
+        codec: SseCodec(decodeSuccessData: sse_decode_list_prim_u_8_strict, decodeErrorData: sse_decode_tsubak_error),
+        constMeta: kCrateApiConformanceConformanceStreamDecryptConstMeta,
+        argValues: [dataKey, namespace, kind, id, ciphertext],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiConformanceConformanceStreamDecryptConstMeta => const TaskConstMeta(
+    debugName: "conformance_stream_decrypt",
+    argNames: ["dataKey", "namespace", "kind", "id", "ciphertext"],
+  );
+
+  @override
+  Future<Uint8List> crateApiConformanceConformanceUnlock({required String password, required String paramsJson}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(password, serializer);
+          sse_encode_String(paramsJson, serializer);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 39, port: port_);
+        },
+        codec: SseCodec(decodeSuccessData: sse_decode_list_prim_u_8_strict, decodeErrorData: sse_decode_tsubak_error),
+        constMeta: kCrateApiConformanceConformanceUnlockConstMeta,
+        argValues: [password, paramsJson],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiConformanceConformanceUnlockConstMeta =>
+      const TaskConstMeta(debugName: "conformance_unlock", argNames: ["password", "paramsJson"]);
+
+  @override
   Future<LinkIdentity> crateApiGenerateIdentity() {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 37, port: port_);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 40, port: port_);
         },
         codec: SseCodec(decodeSuccessData: sse_decode_link_identity, decodeErrorData: sse_decode_link_error),
         constMeta: kCrateApiGenerateIdentityConstMeta,
@@ -1137,7 +1258,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 38, port: port_);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 41, port: port_);
         },
         codec: SseCodec(decodeSuccessData: sse_decode_unit, decodeErrorData: null),
         constMeta: kCrateApiInitAppConstMeta,
@@ -1155,7 +1276,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 39)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 42)!;
         },
         codec: SseCodec(decodeSuccessData: sse_decode_list_String, decodeErrorData: null),
         constMeta: kCrateApiLocalIpsConstMeta,
@@ -1168,12 +1289,133 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiLocalIpsConstMeta => const TaskConstMeta(debugName: "local_ips", argNames: []);
 
   @override
+  Future<TsubakManifest> crateApiTsubakTsubakExtract({
+    required String path,
+    required String app,
+    required String destDir,
+    String? password,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          sse_encode_String(app, serializer);
+          sse_encode_String(destDir, serializer);
+          sse_encode_opt_String(password, serializer);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 43, port: port_);
+        },
+        codec: SseCodec(decodeSuccessData: sse_decode_tsubak_manifest, decodeErrorData: sse_decode_tsubak_error),
+        constMeta: kCrateApiTsubakTsubakExtractConstMeta,
+        argValues: [path, app, destDir, password],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiTsubakTsubakExtractConstMeta =>
+      const TaskConstMeta(debugName: "tsubak_extract", argNames: ["path", "app", "destDir", "password"]);
+
+  @override
+  Future<TsubakInfo> crateApiTsubakTsubakInspect({required String path}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 44, port: port_);
+        },
+        codec: SseCodec(decodeSuccessData: sse_decode_tsubak_info, decodeErrorData: sse_decode_tsubak_error),
+        constMeta: kCrateApiTsubakTsubakInspectConstMeta,
+        argValues: [path],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiTsubakTsubakInspectConstMeta =>
+      const TaskConstMeta(debugName: "tsubak_inspect", argNames: ["path"]);
+
+  @override
+  int crateApiTsubakTsubakMinPasswordLength() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 45)!;
+        },
+        codec: SseCodec(decodeSuccessData: sse_decode_u_32, decodeErrorData: null),
+        constMeta: kCrateApiTsubakTsubakMinPasswordLengthConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiTsubakTsubakMinPasswordLengthConstMeta =>
+      const TaskConstMeta(debugName: "tsubak_min_password_length", argNames: []);
+
+  @override
+  Future<TsubakBackup> crateApiTsubakTsubakRead({required String path, required String app, String? password}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          sse_encode_String(app, serializer);
+          sse_encode_opt_String(password, serializer);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 46, port: port_);
+        },
+        codec: SseCodec(decodeSuccessData: sse_decode_tsubak_backup, decodeErrorData: sse_decode_tsubak_error),
+        constMeta: kCrateApiTsubakTsubakReadConstMeta,
+        argValues: [path, app, password],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiTsubakTsubakReadConstMeta =>
+      const TaskConstMeta(debugName: "tsubak_read", argNames: ["path", "app", "password"]);
+
+  @override
+  Future<TsubakManifest> crateApiTsubakTsubakWrite({
+    required String app,
+    required int schemaVersion,
+    required List<TsubakSource> entries,
+    required String outPath,
+    String? password,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(app, serializer);
+          sse_encode_u_32(schemaVersion, serializer);
+          sse_encode_list_tsubak_source(entries, serializer);
+          sse_encode_String(outPath, serializer);
+          sse_encode_opt_String(password, serializer);
+          pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 47, port: port_);
+        },
+        codec: SseCodec(decodeSuccessData: sse_decode_tsubak_manifest, decodeErrorData: sse_decode_tsubak_error),
+        constMeta: kCrateApiTsubakTsubakWriteConstMeta,
+        argValues: [app, schemaVersion, entries, outPath, password],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiTsubakTsubakWriteConstMeta => const TaskConstMeta(
+    debugName: "tsubak_write",
+    argNames: ["app", "schemaVersion", "entries", "outPath", "password"],
+  );
+
+  @override
   String crateApiTsulinkVersion() {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 40)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 48)!;
         },
         codec: SseCodec(decodeSuccessData: sse_decode_String, decodeErrorData: null),
         constMeta: kCrateApiTsulinkVersionConstMeta,
@@ -1426,6 +1668,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int dco_decode_box_autoadd_u_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
+  }
+
+  @protected
+  ConformanceDerived dco_decode_conformance_derived(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2) throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return ConformanceDerived(
+      dataKey: dco_decode_list_prim_u_8_strict(arr[0]),
+      check: dco_decode_list_prim_u_8_strict(arr[1]),
+    );
+  }
+
+  @protected
   int dco_decode_i_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
@@ -1554,6 +1813,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<TsubakEntry> dco_decode_list_tsubak_entry(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_tsubak_entry).toList();
+  }
+
+  @protected
+  List<TsubakEntryInfo> dco_decode_list_tsubak_entry_info(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_tsubak_entry_info).toList();
+  }
+
+  @protected
+  List<TsubakSource> dco_decode_list_tsubak_source(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_tsubak_source).toList();
+  }
+
+  @protected
   String? dco_decode_opt_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_String(raw);
@@ -1566,9 +1843,93 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int? dco_decode_opt_box_autoadd_u_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_u_32(raw);
+  }
+
+  @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_list_prim_u_8_strict(raw);
+  }
+
+  @protected
+  TsubakBackup dco_decode_tsubak_backup(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2) throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return TsubakBackup(manifest: dco_decode_tsubak_manifest(arr[0]), entries: dco_decode_list_tsubak_entry(arr[1]));
+  }
+
+  @protected
+  TsubakEntry dco_decode_tsubak_entry(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2) throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return TsubakEntry(path: dco_decode_String(arr[0]), data: dco_decode_list_prim_u_8_strict(arr[1]));
+  }
+
+  @protected
+  TsubakEntryInfo dco_decode_tsubak_entry_info(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return TsubakEntryInfo(
+      path: dco_decode_String(arr[0]),
+      size: dco_decode_u_64(arr[1]),
+      sha256: dco_decode_String(arr[2]),
+    );
+  }
+
+  @protected
+  TsubakError dco_decode_tsubak_error(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return TsubakError(
+      code: dco_decode_i_32(arr[0]),
+      detail: dco_decode_i_32(arr[1]),
+      message: dco_decode_String(arr[2]),
+    );
+  }
+
+  @protected
+  TsubakInfo dco_decode_tsubak_info(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return TsubakInfo(
+      app: dco_decode_String(arr[0]),
+      encrypted: dco_decode_bool(arr[1]),
+      schemaVersion: dco_decode_opt_box_autoadd_u_32(arr[2]),
+    );
+  }
+
+  @protected
+  TsubakManifest dco_decode_tsubak_manifest(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5) throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return TsubakManifest(
+      app: dco_decode_String(arr[0]),
+      schemaVersion: dco_decode_u_32(arr[1]),
+      createdAt: dco_decode_u_64(arr[2]),
+      encrypted: dco_decode_bool(arr[3]),
+      entries: dco_decode_list_tsubak_entry_info(arr[4]),
+    );
+  }
+
+  @protected
+  TsubakSource dco_decode_tsubak_source(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3) throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return TsubakSource(
+      path: dco_decode_String(arr[0]),
+      data: dco_decode_opt_list_prim_u_8_strict(arr[1]),
+      srcPath: dco_decode_opt_String(arr[2]),
+    );
   }
 
   @protected
@@ -1581,6 +1942,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int dco_decode_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
+  }
+
+  @protected
+  BigInt dco_decode_u_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dcoDecodeU64(raw);
   }
 
   @protected
@@ -1785,6 +2152,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int sse_decode_box_autoadd_u_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_u_32(deserializer));
+  }
+
+  @protected
+  ConformanceDerived sse_decode_conformance_derived(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_dataKey = sse_decode_list_prim_u_8_strict(deserializer);
+    var var_check = sse_decode_list_prim_u_8_strict(deserializer);
+    return ConformanceDerived(dataKey: var_dataKey, check: var_check);
+  }
+
+  @protected
   int sse_decode_i_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getInt32();
@@ -1923,6 +2304,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<TsubakEntry> sse_decode_list_tsubak_entry(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <TsubakEntry>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_tsubak_entry(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<TsubakEntryInfo> sse_decode_list_tsubak_entry_info(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <TsubakEntryInfo>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_tsubak_entry_info(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<TsubakSource> sse_decode_list_tsubak_source(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <TsubakSource>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_tsubak_source(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   String? sse_decode_opt_String(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -1945,6 +2362,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_u_32(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -1953,6 +2381,75 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     } else {
       return null;
     }
+  }
+
+  @protected
+  TsubakBackup sse_decode_tsubak_backup(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_manifest = sse_decode_tsubak_manifest(deserializer);
+    var var_entries = sse_decode_list_tsubak_entry(deserializer);
+    return TsubakBackup(manifest: var_manifest, entries: var_entries);
+  }
+
+  @protected
+  TsubakEntry sse_decode_tsubak_entry(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_path = sse_decode_String(deserializer);
+    var var_data = sse_decode_list_prim_u_8_strict(deserializer);
+    return TsubakEntry(path: var_path, data: var_data);
+  }
+
+  @protected
+  TsubakEntryInfo sse_decode_tsubak_entry_info(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_path = sse_decode_String(deserializer);
+    var var_size = sse_decode_u_64(deserializer);
+    var var_sha256 = sse_decode_String(deserializer);
+    return TsubakEntryInfo(path: var_path, size: var_size, sha256: var_sha256);
+  }
+
+  @protected
+  TsubakError sse_decode_tsubak_error(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_code = sse_decode_i_32(deserializer);
+    var var_detail = sse_decode_i_32(deserializer);
+    var var_message = sse_decode_String(deserializer);
+    return TsubakError(code: var_code, detail: var_detail, message: var_message);
+  }
+
+  @protected
+  TsubakInfo sse_decode_tsubak_info(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_app = sse_decode_String(deserializer);
+    var var_encrypted = sse_decode_bool(deserializer);
+    var var_schemaVersion = sse_decode_opt_box_autoadd_u_32(deserializer);
+    return TsubakInfo(app: var_app, encrypted: var_encrypted, schemaVersion: var_schemaVersion);
+  }
+
+  @protected
+  TsubakManifest sse_decode_tsubak_manifest(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_app = sse_decode_String(deserializer);
+    var var_schemaVersion = sse_decode_u_32(deserializer);
+    var var_createdAt = sse_decode_u_64(deserializer);
+    var var_encrypted = sse_decode_bool(deserializer);
+    var var_entries = sse_decode_list_tsubak_entry_info(deserializer);
+    return TsubakManifest(
+      app: var_app,
+      schemaVersion: var_schemaVersion,
+      createdAt: var_createdAt,
+      encrypted: var_encrypted,
+      entries: var_entries,
+    );
+  }
+
+  @protected
+  TsubakSource sse_decode_tsubak_source(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_path = sse_decode_String(deserializer);
+    var var_data = sse_decode_opt_list_prim_u_8_strict(deserializer);
+    var var_srcPath = sse_decode_opt_String(deserializer);
+    return TsubakSource(path: var_path, data: var_data, srcPath: var_srcPath);
   }
 
   @protected
@@ -1965,6 +2462,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int sse_decode_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint32();
+  }
+
+  @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getBigUint64();
   }
 
   @protected
@@ -2197,6 +2700,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self, serializer);
+  }
+
+  @protected
+  void sse_encode_conformance_derived(ConformanceDerived self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_prim_u_8_strict(self.dataKey, serializer);
+    sse_encode_list_prim_u_8_strict(self.check, serializer);
+  }
+
+  @protected
   void sse_encode_i_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putInt32(self);
@@ -2314,6 +2830,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_tsubak_entry(List<TsubakEntry> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_tsubak_entry(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_tsubak_entry_info(List<TsubakEntryInfo> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_tsubak_entry_info(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_tsubak_source(List<TsubakSource> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_tsubak_source(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -2334,6 +2877,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_u_32(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_list_prim_u_8_strict(Uint8List? self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -2341,6 +2894,62 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     if (self != null) {
       sse_encode_list_prim_u_8_strict(self, serializer);
     }
+  }
+
+  @protected
+  void sse_encode_tsubak_backup(TsubakBackup self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_tsubak_manifest(self.manifest, serializer);
+    sse_encode_list_tsubak_entry(self.entries, serializer);
+  }
+
+  @protected
+  void sse_encode_tsubak_entry(TsubakEntry self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.path, serializer);
+    sse_encode_list_prim_u_8_strict(self.data, serializer);
+  }
+
+  @protected
+  void sse_encode_tsubak_entry_info(TsubakEntryInfo self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.path, serializer);
+    sse_encode_u_64(self.size, serializer);
+    sse_encode_String(self.sha256, serializer);
+  }
+
+  @protected
+  void sse_encode_tsubak_error(TsubakError self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.code, serializer);
+    sse_encode_i_32(self.detail, serializer);
+    sse_encode_String(self.message, serializer);
+  }
+
+  @protected
+  void sse_encode_tsubak_info(TsubakInfo self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.app, serializer);
+    sse_encode_bool(self.encrypted, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.schemaVersion, serializer);
+  }
+
+  @protected
+  void sse_encode_tsubak_manifest(TsubakManifest self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.app, serializer);
+    sse_encode_u_32(self.schemaVersion, serializer);
+    sse_encode_u_64(self.createdAt, serializer);
+    sse_encode_bool(self.encrypted, serializer);
+    sse_encode_list_tsubak_entry_info(self.entries, serializer);
+  }
+
+  @protected
+  void sse_encode_tsubak_source(TsubakSource self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.path, serializer);
+    sse_encode_opt_list_prim_u_8_strict(self.data, serializer);
+    sse_encode_opt_String(self.srcPath, serializer);
   }
 
   @protected
@@ -2353,6 +2962,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_u_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint32(self);
+  }
+
+  @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putBigUint64(self);
   }
 
   @protected

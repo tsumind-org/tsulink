@@ -4,6 +4,9 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+pub mod conformance;
+pub mod tsubak;
+
 use flutter_rust_bridge::DartFnFuture;
 use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;

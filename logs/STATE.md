@@ -14,6 +14,10 @@
 
 ## Đã hoàn thành (mới nhất trên cùng)
 
+- 01/12/2026 - TB1, 0.7.0: `.tsubak` qua Dart (`tsubakWrite`/`Read`/`Extract`/`Inspect`, `TsubakException` có kiểu, vector
+  `tsubak-vectors-v1.json` chạy qua ràng buộc) + C ABI `tsulink_tsubak_*`, `tsulink_last_error_detail`; lõi `tsubak::Fault`.
+  Còn: ghi/đọc theo luồng + tiến độ/huỷ (qulythuchi), .NET bọc `tsubak`, Flutter web - chưa có phiếu
+
 - 26/11/2026 - TL1-P5, 0.6.0: mặt tiền `node` + kho đĩa `store`, C ABI `tsulink-capi` + .NET `Tsudev.Link`, plugin Flutter `bindings/dart` (frb 2.13.0); sửa `Receiver::push` thiếu `flush`; 100 test Rust + .NET + Dart trọn đường
 
 - 26/11/2026 - TL1-P4, 0.5.0: khung đồng bộ (bắt tay lược đồ, HLC + LWW + bia mộ, Automerge, tệp khối BLAKE3 nối lại), 87 test; `.standards` v7.1.1

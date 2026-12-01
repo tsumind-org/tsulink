@@ -25,17 +25,24 @@ use tsulink_core::node::{
     self, CancelToken, DiscoveryHandle, Node, NodeConfig, PairingHostHandle, ProgressFn, SasHandle,
     SyncListener,
 };
+use tsulink_core::tsubak;
 
 /// Lỗi nội bộ (panic bị chặn ở biên).
 pub const TSULINK_PANIC: i32 = -1;
 
 thread_local! {
     static LAST_ERROR: RefCell<CString> = RefCell::new(CString::default());
+    static LAST_DETAIL: std::cell::Cell<i32> = const { std::cell::Cell::new(0) };
 }
 
 fn set_last(msg: &str) {
+    set_last_with(msg, 0);
+}
+
+fn set_last_with(msg: &str, detail: i32) {
     let c = CString::new(msg.replace('\0', " ")).unwrap_or_default();
     LAST_ERROR.with(|l| *l.borrow_mut() = c);
+    LAST_DETAIL.with(|d| d.set(detail));
 }
 
 fn guard(f: impl FnOnce() -> Result<(), Error>) -> i32 {
@@ -45,7 +52,7 @@ fn guard(f: impl FnOnce() -> Result<(), Error>) -> i32 {
             0
         }
         Ok(Err(e)) => {
-            set_last(&e.to_string());
+            set_last_with(&e.to_string(), e.detail());
             e.code()
         }
         Err(_) => {
@@ -253,6 +260,13 @@ pub extern "C" fn tsulink_version() -> *const c_char {
 #[unsafe(no_mangle)]
 pub extern "C" fn tsulink_last_error() -> *const c_char {
     LAST_ERROR.with(|l| l.borrow().as_ptr())
+}
+
+/// Mã phụ ổn định của lần gọi hỏng gần nhất trên luồng này (0 = không có). Với `TSULINK_E_BACKUP` là loại lỗi
+/// `.tsubak` (`TSULINK_TSUBAK_*`).
+#[unsafe(no_mangle)]
+pub extern "C" fn tsulink_last_error_detail() -> i32 {
+    LAST_DETAIL.with(std::cell::Cell::get)
 }
 
 /// Giải phóng chuỗi do thư viện trả.
@@ -1069,4 +1083,112 @@ pub unsafe extern "C" fn tsulink_discovery_next(
 pub unsafe extern "C" fn tsulink_discovery_free(d: *mut TsulinkDiscovery) {
     // SAFETY: hợp đồng.
     unsafe { free(d) }
+}
+
+// ---------------------------------------------------------------- .tsubak (LOCAL_SYNC.md mục 9, ADR-0002)
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+#[derive(serde::Deserialize)]
+struct TsubakEntryReq {
+    path: String,
+    src_path: String,
+}
+
+#[derive(serde::Deserialize)]
+struct TsubakWriteReq {
+    app: String,
+    schema_version: u32,
+    out_path: String,
+    entries: Vec<TsubakEntryReq>,
+}
+
+/// Đọc phần công khai của tệp `.tsubak` (không cần mật khẩu); `*out` = `{"app","encrypted","schema_version"}`
+/// (`schema_version` là `null` khi có mã hoá).
+///
+/// # Safety
+/// Con trỏ vào hợp lệ; `out` ghi được.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tsulink_tsubak_inspect(path: *const c_char, out: *mut *mut c_char) -> i32 {
+    guard(|| {
+        // SAFETY: hợp đồng.
+        let p = PathBuf::from(unsafe { cstr(path, "path")? });
+        let i = tsubak::inspect_file(&p)?;
+        let v = serde_json::json!({"app": i.app, "encrypted": i.encrypted, "schema_version": i.schema_version});
+        // SAFETY: hợp đồng.
+        unsafe { put_str(out, v.to_string()) }
+    })
+}
+
+/// Ghi `.tsubak` nguyên tử. `request_json` = `{"app","schema_version","out_path","entries":[{"path","src_path"}]}`
+/// (nội dung đọc từ tệp `src_path`); `password` NULL = không mã hoá. `*out` = bản kê JSON. Hàm CHẶN (Argon2id
+/// 64 MiB).
+///
+/// # Safety
+/// Con trỏ vào hợp lệ; `out` ghi được.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tsulink_tsubak_write(
+    request_json: *const c_char,
+    password: *const c_char,
+    out: *mut *mut c_char,
+) -> i32 {
+    guard(|| {
+        // SAFETY: hợp đồng.
+        let (req, pw) = unsafe {
+            (
+                cstr(request_json, "request_json")?,
+                opt_cstr(password, "password")?,
+            )
+        };
+        let r: TsubakWriteReq =
+            serde_json::from_str(req).map_err(|_| Error::InvalidInput("request_json"))?;
+        let sources = r
+            .entries
+            .into_iter()
+            .map(|e| (e.path, tsubak::Source::File(PathBuf::from(e.src_path))))
+            .collect();
+        let m = tsubak::write_file(
+            &PathBuf::from(r.out_path),
+            &r.app,
+            r.schema_version,
+            sources,
+            pw,
+            now_secs(),
+        )?;
+        // SAFETY: hợp đồng.
+        unsafe { put_str(out, json(&m)?) }
+    })
+}
+
+/// Mở `.tsubak` của `app` và bung ra thư mục MỚI `dest_dir` (nguyên tử, đã kiểm SHA-256); `password` NULL khi tệp
+/// không mã hoá. `*out` = bản kê JSON. Hàm CHẶN.
+///
+/// # Safety
+/// Con trỏ vào hợp lệ; `out` ghi được.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tsulink_tsubak_extract(
+    path: *const c_char,
+    app: *const c_char,
+    password: *const c_char,
+    dest_dir: *const c_char,
+    out: *mut *mut c_char,
+) -> i32 {
+    guard(|| {
+        // SAFETY: hợp đồng.
+        let (p, app, pw, d) = unsafe {
+            (
+                PathBuf::from(cstr(path, "path")?),
+                cstr(app, "app")?,
+                opt_cstr(password, "password")?,
+                PathBuf::from(cstr(dest_dir, "dest_dir")?),
+            )
+        };
+        let m = tsubak::extract(&p, app, pw, &d)?;
+        // SAFETY: hợp đồng.
+        unsafe { put_str(out, json(&m)?) }
+    })
 }

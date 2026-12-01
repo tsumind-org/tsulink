@@ -48,6 +48,17 @@ extern "C" {
 #define TSULINK_E_INVALID_INPUT 21
 #define TSULINK_E_CLOSED 22
 
+/* Mã phụ của TSULINK_E_BACKUP - tsulink_last_error_detail() (chỉ THÊM, không đổi). */
+#define TSULINK_TSUBAK_NOT_TSUBAK 1
+#define TSULINK_TSUBAK_UNSUPPORTED_VERSION 2
+#define TSULINK_TSUBAK_WRONG_APP 3
+#define TSULINK_TSUBAK_UNSAFE_PATH 4
+#define TSULINK_TSUBAK_TOO_LARGE 5
+#define TSULINK_TSUBAK_CHECKSUM_MISMATCH 6
+#define TSULINK_TSUBAK_CORRUPT 7
+#define TSULINK_TSUBAK_DUPLICATE_PATH 8
+#define TSULINK_TSUBAK_DESTINATION 9
+
 typedef struct TsulinkNode TsulinkNode;
 typedef struct TsulinkCancel TsulinkCancel;
 typedef struct TsulinkPairingHost TsulinkPairingHost;
@@ -61,6 +72,7 @@ typedef void (*TsulinkProgressCb)(void *user, const char *hash, uint64_t done, u
 /* ---- chung ---- */
 const char *tsulink_version(void);
 const char *tsulink_last_error(void);
+int32_t tsulink_last_error_detail(void);
 void tsulink_string_free(char *s);
 void tsulink_bytes_free(uint8_t *p, size_t len);
 int32_t tsulink_identity_generate(uint8_t **cert, size_t *cert_len, uint8_t **key, size_t *key_len);
@@ -119,6 +131,14 @@ int32_t tsulink_discovery_announce(const TsulinkDiscovery *d, uint16_t port, uin
 int32_t tsulink_discovery_next(const TsulinkDiscovery *d, uint64_t wait_ms, const TsulinkCancel *cancel,
                                char **out_peer_json_or_null);
 void tsulink_discovery_free(TsulinkDiscovery *d);
+
+/* ---- .tsubak (CHẶN; password NULL = không mã hoá) ----
+ * request_json = {"app","schema_version","out_path","entries":[{"path","src_path"}]}; kết quả là bản kê JSON.
+ * inspect: {"app","encrypted","schema_version"} (schema_version null khi có mã hoá). extract: dest_dir phải CHƯA có. */
+int32_t tsulink_tsubak_inspect(const char *path, char **out_json);
+int32_t tsulink_tsubak_write(const char *request_json, const char *password_or_null, char **out_manifest_json);
+int32_t tsulink_tsubak_extract(const char *path, const char *app, const char *password_or_null, const char *dest_dir,
+                               char **out_manifest_json);
 
 #ifdef __cplusplus
 }

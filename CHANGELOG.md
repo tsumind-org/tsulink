@@ -4,6 +4,39 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ## [Chưa phát hành]
 
+## [0.7.0] - 01/12/2026
+
+### Thêm
+
+- `.tsubak` qua ràng buộc (phiếu TB1 - sound-db S4, qulythuchi):
+  - Dart (`bindings/dart`): `tsubakWrite` (ghi nguyên tử; nguồn `TsubakSource(data:)` hoặc `TsubakSource(srcPath:)` đọc
+    thẳng từ tệp, không qua bộ nhớ Dart), `tsubakRead`, `tsubakExtract` (bung ra thư mục mới, nguyên tử), `tsubakInspect`
+    (app, có mã hoá, lược đồ - không cần mật khẩu), `tsubakMinPasswordLength`. Lỗi `sealed class TsubakException`:
+    `TsubakWrongPassword`, `TsubakPasswordTooShort`, `TsubakNotTsubak`, `TsubakUnsupportedVersion`, `TsubakWrongApp`,
+    `TsubakUnsafePath`, `TsubakTooLarge`, `TsubakChecksumMismatch`, `TsubakDuplicatePath`, `TsubakDestinationUnavailable`,
+    `TsubakCorrupt`, `TsubakIo`, `TsubakInvalidArgument`, `TsubakOther`. Argon2id chạy ở luồng nền của frb.
+  - Test Dart chạy lại `conformance/tsubak-vectors-v1.json` (stream, must_fail, kdf) qua thư viện đã dựng.
+  - C ABI: `tsulink_tsubak_inspect`/`_write`/`_extract`, `tsulink_last_error_detail` + bảng `TSULINK_TSUBAK_*`.
+  - Lõi: `tsubak::Fault` (mã phụ ổn định, `Error::detail()`), `tsubak::write_file`/`read_file`/`inspect_file`/`extract`,
+    `Source`; `Info::schema_version`.
+
+### Đổi
+
+- **Phá vỡ (Rust)**: `Error::Backup(&'static str)` → `Error::Backup(tsubak::Fault)` (mã `code()` vẫn 11); thông điệp lỗi
+  `.tsubak` gộp theo loại. Thêm trường `Info::schema_version`.
+
+### Sửa
+
+- Lõi `.tsubak`: tệp bị sửa nội dung (deflate/CRC sai) báo `Corrupt` thay vì `Io` (trước đây người dùng tưởng hỏng đĩa);
+  thêm test sửa từng byte.
+- `tsulink-dart`: alias kết quả `.tsubak` đổi tên `TsubakResult` - flutter_rust_bridge gộp alias `R` theo tên trên toàn
+  crate, gán nhầm kiểu lỗi `TsubakError` cho các hàm Link.
+
+### Hạn chế đã biết
+
+- Bản 1 xử lý `.tsubak` trong bộ nhớ của lõi (trần 2 GiB): chưa ghi/đọc theo luồng, chưa có tiến độ/huỷ; plugin FFI chưa
+  chạy trên Flutter web.
+
 ## [0.6.0] - 26/11/2026
 
 ### Thêm

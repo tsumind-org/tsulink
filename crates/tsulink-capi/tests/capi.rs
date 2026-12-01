@@ -319,3 +319,96 @@ fn header_khop_ham_xuat() {
     }
     assert_eq!(h.matches("#define TSULINK_E_").count(), 22);
 }
+
+#[test]
+fn tsubak_ghi_xem_bung_va_ma_phu() {
+    let dir = std::env::temp_dir().join(format!("tsulink-capi-tsubak-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("a.csv");
+    std::fs::write(&src, "ngay,so_tien\n01/12/2026,-45000\n").unwrap();
+    let out = dir.join("sao-luu.tsubak");
+    let req = serde_json::json!({
+        "app": "qulythuchi", "schema_version": 2, "out_path": out,
+        "entries": [{"path": "data/a.csv", "src_path": src}],
+    })
+    .to_string();
+    // Mật khẩu sinh lúc chạy (không gõ cứng giá trị mật mã).
+    let pw = c(&format!("mật khẩu thử {}", std::process::id()));
+    let mut m = null_mut();
+    ok(unsafe { tsulink_tsubak_write(c(&req).as_ptr(), pw.as_ptr(), &mut m) });
+    let m: serde_json::Value = serde_json::from_str(&take(m).unwrap()).unwrap();
+    assert_eq!(m["entries"][0]["path"], "data/a.csv");
+    let mut i = null_mut();
+    ok(unsafe { tsulink_tsubak_inspect(c(out.to_str().unwrap()).as_ptr(), &mut i) });
+    let i: serde_json::Value = serde_json::from_str(&take(i).unwrap()).unwrap();
+    assert_eq!(
+        i,
+        serde_json::json!({"app": "qulythuchi", "encrypted": true, "schema_version": null})
+    );
+    let dest = dir.join("bung");
+    let (o, d) = (c(out.to_str().unwrap()), c(dest.to_str().unwrap()));
+    let mut m2 = null_mut();
+    let rc = unsafe {
+        tsulink_tsubak_extract(
+            o.as_ptr(),
+            c("qulythuchi").as_ptr(),
+            null(),
+            d.as_ptr(),
+            &mut m2,
+        )
+    };
+    assert_eq!(rc, Error::WrongPassword.code());
+    assert_eq!(tsulink_last_error_detail(), 0);
+    let rc = unsafe {
+        tsulink_tsubak_extract(
+            o.as_ptr(),
+            c("sound-db").as_ptr(),
+            pw.as_ptr(),
+            d.as_ptr(),
+            &mut m2,
+        )
+    };
+    assert_eq!(rc, 11);
+    assert_eq!(tsulink_last_error_detail(), 3, "WRONG_APP");
+    ok(unsafe {
+        tsulink_tsubak_extract(
+            o.as_ptr(),
+            c("qulythuchi").as_ptr(),
+            pw.as_ptr(),
+            d.as_ptr(),
+            &mut m2,
+        )
+    });
+    assert_eq!(tsulink_last_error_detail(), 0);
+    assert!(take(m2).unwrap().contains("data/a.csv"));
+    assert_eq!(
+        std::fs::read(dest.join("data/a.csv")).unwrap(),
+        std::fs::read(&src).unwrap()
+    );
+    // Không phải .tsubak.
+    let mut x = null_mut();
+    let rc = unsafe { tsulink_tsubak_inspect(c(src.to_str().unwrap()).as_ptr(), &mut x) };
+    assert_eq!((rc, tsulink_last_error_detail()), (11, 1));
+    // Bảng mã phụ trong header khớp Fault::code().
+    let h = include_str!("../include/tsulink.h");
+    use tsulink_core::tsubak::Fault;
+    for (name, f) in [
+        ("NOT_TSUBAK", Fault::NotTsubak),
+        ("UNSUPPORTED_VERSION", Fault::UnsupportedVersion),
+        ("WRONG_APP", Fault::WrongApp),
+        ("UNSAFE_PATH", Fault::UnsafePath),
+        ("TOO_LARGE", Fault::TooLarge),
+        ("CHECKSUM_MISMATCH", Fault::ChecksumMismatch),
+        ("CORRUPT", Fault::Corrupt),
+        ("DUPLICATE_PATH", Fault::DuplicatePath),
+        ("DESTINATION", Fault::Destination),
+    ] {
+        assert!(
+            h.contains(&format!("#define TSULINK_TSUBAK_{name} {}\n", f.code())),
+            "{name}"
+        );
+    }
+    assert_eq!(h.matches("#define TSULINK_TSUBAK_").count(), 9);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

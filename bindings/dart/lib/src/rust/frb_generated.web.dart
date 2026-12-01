@@ -7,6 +7,8 @@
 // ignore_for_file: argument_type_not_assignable
 
 import 'api.dart';
+import 'api/conformance.dart';
+import 'api/tsubak.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'frb_generated.dart';
@@ -129,6 +131,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LinkPeer dco_decode_box_autoadd_link_peer(dynamic raw);
 
   @protected
+  int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  ConformanceDerived dco_decode_conformance_derived(dynamic raw);
+
+  @protected
   int dco_decode_i_32(dynamic raw);
 
   @protected
@@ -174,19 +182,55 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<TsubakEntry> dco_decode_list_tsubak_entry(dynamic raw);
+
+  @protected
+  List<TsubakEntryInfo> dco_decode_list_tsubak_entry_info(dynamic raw);
+
+  @protected
+  List<TsubakSource> dco_decode_list_tsubak_source(dynamic raw);
+
+  @protected
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
   LinkPeer? dco_decode_opt_box_autoadd_link_peer(dynamic raw);
 
   @protected
+  int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+
+  @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  TsubakBackup dco_decode_tsubak_backup(dynamic raw);
+
+  @protected
+  TsubakEntry dco_decode_tsubak_entry(dynamic raw);
+
+  @protected
+  TsubakEntryInfo dco_decode_tsubak_entry_info(dynamic raw);
+
+  @protected
+  TsubakError dco_decode_tsubak_error(dynamic raw);
+
+  @protected
+  TsubakInfo dco_decode_tsubak_info(dynamic raw);
+
+  @protected
+  TsubakManifest dco_decode_tsubak_manifest(dynamic raw);
+
+  @protected
+  TsubakSource dco_decode_tsubak_source(dynamic raw);
 
   @protected
   int dco_decode_u_16(dynamic raw);
 
   @protected
   int dco_decode_u_32(dynamic raw);
+
+  @protected
+  BigInt dco_decode_u_64(dynamic raw);
 
   @protected
   int dco_decode_u_8(dynamic raw);
@@ -306,6 +350,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LinkPeer sse_decode_box_autoadd_link_peer(SseDeserializer deserializer);
 
   @protected
+  int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  ConformanceDerived sse_decode_conformance_derived(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
@@ -351,19 +401,55 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<TsubakEntry> sse_decode_list_tsubak_entry(SseDeserializer deserializer);
+
+  @protected
+  List<TsubakEntryInfo> sse_decode_list_tsubak_entry_info(SseDeserializer deserializer);
+
+  @protected
+  List<TsubakSource> sse_decode_list_tsubak_source(SseDeserializer deserializer);
+
+  @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
   LinkPeer? sse_decode_opt_box_autoadd_link_peer(SseDeserializer deserializer);
 
   @protected
+  int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  TsubakBackup sse_decode_tsubak_backup(SseDeserializer deserializer);
+
+  @protected
+  TsubakEntry sse_decode_tsubak_entry(SseDeserializer deserializer);
+
+  @protected
+  TsubakEntryInfo sse_decode_tsubak_entry_info(SseDeserializer deserializer);
+
+  @protected
+  TsubakError sse_decode_tsubak_error(SseDeserializer deserializer);
+
+  @protected
+  TsubakInfo sse_decode_tsubak_info(SseDeserializer deserializer);
+
+  @protected
+  TsubakManifest sse_decode_tsubak_manifest(SseDeserializer deserializer);
+
+  @protected
+  TsubakSource sse_decode_tsubak_source(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_16(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_32(SseDeserializer deserializer);
+
+  @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_8(SseDeserializer deserializer);
@@ -507,6 +593,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_link_peer(LinkPeer self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_conformance_derived(ConformanceDerived self, SseSerializer serializer);
+
+  @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
@@ -552,19 +644,55 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_prim_u_8_strict(Uint8List self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_tsubak_entry(List<TsubakEntry> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_tsubak_entry_info(List<TsubakEntryInfo> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_tsubak_source(List<TsubakSource> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_link_peer(LinkPeer? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_list_prim_u_8_strict(Uint8List? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tsubak_backup(TsubakBackup self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tsubak_entry(TsubakEntry self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tsubak_entry_info(TsubakEntryInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tsubak_error(TsubakError self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tsubak_info(TsubakInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tsubak_manifest(TsubakManifest self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tsubak_source(TsubakSource self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_16(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_8(int self, SseSerializer serializer);
