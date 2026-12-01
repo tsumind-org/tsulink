@@ -130,7 +130,13 @@ Phân loại repo: **thư viện**.
 ## 7. Kết quả xử lý (agent repo `tsulink` điền)
 
 - B11 (30/11/2026, phiên điều phối projects-40): URL `tsudev-org` -> `tsumind-org` - tsulink#10 (pubspec homepage/repository). Dòng còn lại là chủ đích (lịch sử, danh tính ký bản cũ, tên cũ bất khả xâm phạm). Các mục B khác: phiên repo tự làm.
--
+- 02/12/2026 (agent-tsulink): B0-B9, B11 xong trên nhánh `chore/tm7-doi-ten-tsumind`, PR `chore(brand): đổi tên TsuDEV → TsuMIND (TM7)`.
+  Kiểm kê 235 dòng (`NAMING_LEGACY=full`) → 0 ngoài allowlist; cổng nghiêm thoát 0. Ánh xạ: `Tsudev.Link` → `TsuMind.Link`,
+  `@tsudev/link` → `@tsumind/link`, Android `com.tsudev.tsulink` → `com.tsumind.tsulink` (không dữ liệu người dùng gắn namespace),
+  podspec → `https://tsumind.com`. Cổng: cargo fmt/clippy/test (98+4), vector SAS, .NET smoke, Dart bridge không lệch,
+  `flutter analyze` + 9 test Dart. Không khoá ký/updater (thư viện). Ngoại lệ: `logs/`, CHANGELOG, vector `.tsubak` đã phát hành,
+  NOTICE, bản sao script trung tâm, `docs/PLAN.md`; job CI `Quy ước tsudev` có `TMNC-EXCEPTION` chờ đổi ruleset (B13/TM7XR 1.3).
+  Phần chờ: Phase TM7b trong `docs/PLAN.md`.
 
 ---
 

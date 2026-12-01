@@ -38,4 +38,5 @@ hoặc tự đo `curl -sI https://<host>.tsumind.com`.
 
 ## 5. Kết quả xử lý (agent repo `tsulink` điền)
 
--
+- 02/12/2026 (agent-tsulink): repo không còn URL `*.tsudev.com` (`git grep` ngoài `logs/`, `.standards/`, CHANGELOG = 0); một chỗ
+  dẫn tên miền là `author` trong 2 podspec (`https://tsumind.com`, đã trả 200). Không cần subdomain riêng.

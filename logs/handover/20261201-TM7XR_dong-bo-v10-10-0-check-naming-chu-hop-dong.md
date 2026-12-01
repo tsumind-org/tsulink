@@ -22,4 +22,6 @@ Check bắt buộc: `Quy ước tsudev`.
 
 ## 3. Kết quả (phiên repo điền)
 
--
+- 02/12/2026 (agent-tsulink): 1.1 sync v10.10.0 (commit c151f04); cổng `check-naming` nghiêm thoát 0, mẫu allowlist viết BRE (không
+  có mẫu ERE cũ). 1.2: repo không hiển thị/so chuỗi `tsudev_ui`/`@tsudev/ui`. 1.3: PR riêng đổi tên job `Quy ước tsudev` → `Quy ước`
+  + phiếu cho phiên điều phối đổi ruleset (xem STATE để biết số PR).
