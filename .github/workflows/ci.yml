@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   standards:
-    name: Quy ước tsudev # TMNC-EXCEPTION: tên check bắt buộc của ruleset - đổi theo TSUMIND_MIGRATION 0.6.3 (PR riêng)
+    name: Quy ước
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
