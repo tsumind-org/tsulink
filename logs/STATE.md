@@ -21,7 +21,7 @@
 > job `Quy ước tsudev` → `Quy ước` + phiếu cho phiên `tsumind-standards` đổi ruleset (TM7XR 1.3). (4) điền mục 7 TM7,
 > mục 3 TM7XR, mục 5 TMD1, mục 4 SEC3/GH1 (rà GitHub: code scanning/Dependabot/PR/nhánh). (5) phiếu cho `sound-db`:
 > pubspec trỏ `bindings/dart` - đổi sang 0.8.0 không phải sửa mã Dart. `bindings/dart/cargokit/build_tool/pubspec.lock`
-> chưa theo dõi: upstream cargokit commit tệp này (`!pubspec.lock`) - cân nhắc commit để ghim.
+> chưa theo dõi; sound-db ghim `f245a3b` chờ thẻ `v0.7.0` (chưa có - gắn thẻ v0.7.0 tại f245a3b). Upstream cargokit commit tệp này (`!pubspec.lock`) - cân nhắc commit để ghim.
 
 ## Đã hoàn thành (mới nhất trên cùng)
 
