@@ -1,11 +1,11 @@
-// API .NET của Tsu Link (ADR-0005). Mọi hàm chờ là async: chạy C ABI chặn trong Task.Run, CancellationToken nối vào
+// API .NET của TsuLink (ADR-0005). Mọi hàm chờ là async: chạy C ABI chặn trong Task.Run, CancellationToken nối vào
 // TsulinkCancel của thư viện. Kiểu dữ liệu khớp JSON của C ABI (snake_case).
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Tsudev.Link;
+namespace TsuMind.Link;
 
 /// <summary>Mã lỗi ổn định (khớp TSULINK_E_* trong tsulink.h).</summary>
 public enum TsulinkError
@@ -58,7 +58,7 @@ public enum TsulinkError
     Closed = 22,
 }
 
-/// <summary>Lỗi từ thư viện Tsu Link.</summary>
+/// <summary>Lỗi từ thư viện TsuLink.</summary>
 public sealed class TsulinkException(TsulinkError code, string message) : Exception(message)
 {
     /// <summary>Mã lỗi ổn định.</summary>
@@ -178,7 +178,7 @@ public sealed class TsulinkNode : NativeObject
 {
     private TsulinkNode(nint h) : base(h, Native.tsulink_node_free) { }
 
-    /// <summary>Mở thiết bị; dữ liệu Tsu Link nằm trong <paramref name="dataDir"/>.</summary>
+    /// <summary>Mở thiết bị; dữ liệu TsuLink nằm trong <paramref name="dataDir"/>.</summary>
     public static unsafe TsulinkNode Open(string dataDir, string app, string alias, uint schemaVersion, DeviceIdentity id)
     {
         var cfg = JsonSerializer.Serialize(new NodeConfigJson(dataDir, app, alias, schemaVersion), Json.Default.NodeConfigJson);

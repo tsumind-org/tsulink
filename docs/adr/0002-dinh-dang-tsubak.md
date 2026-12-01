@@ -3,13 +3,13 @@
 - **Trạng thái**: Chấp nhận - 26/11/2026
 - **Bối cảnh**: `LOCAL_SYNC.md` mục 9: xuất dữ liệu định dạng mở (CSV/JSON + tệp gốc) trong một tệp `.tsubak` (zip);
   mã hoá tuỳ chọn bằng libsodium secretstream XChaCha20-Poly1305 + Argon2id ≥ 64 MiB/3 lượt, NFKC; giữ bộ mật mã và
-  vector chéo của TsuDEV Sync cũ để không viết lại.
+  vector chéo của tsusync cũ để không viết lại.
 
 ## Quyết định
 
 1. **Không mã hoá**: zip thường = `tsubak.json` + các tệp ở đúng đường dẫn. Bản kê: `format = "tsubak"`, `v = 1`, `app`,
    `schema_version`, `created_at`, `encrypted = false`, `entries[] = {path, size, sha256}`. Mở được bằng mọi trình giải
-   nén - người dùng không bị khoá vào TsuDEV.
+   nén - người dùng không bị khoá vào TsuMIND.
 2. **Có mã hoá**: zip ngoài = `tsubak.json` công khai (`format`, `v`, `app`, `encrypted = true`, `kdf` = tham số
    `{"v":1,"alg":"argon2id13","salt","ops","mem","check"}`) + `payload.ts01` = bản mã `TS 01` (loại `file`, không gian
    tên = `app`, id `tsubak`) của zip trong ở khuôn mục 1. Tên/số tệp không lộ; bản mã gắn với app qua AAD.

@@ -11,6 +11,17 @@
 
 | Task | Agent | Bắt đầu |
 | --- | --- | --- |
+| TM7 đổi tên TsuMIND - nhánh `chore/tm7-doi-ten-tsumind` (WIP, đã push), xem `docs/PLAN.md` Phase TM7 | agent-tsulink | 01/12/2026 |
+
+> **Bước tiếp (phiên sau)**: (1) chạy cổng: `cargo fmt --all --check && cargo clippy --all-targets -- -D warnings &&
+> cargo test`, `python3 conformance/check_sas_vector.py`, .NET smoke (`bindings/dotnet/TsuMind.Link.Smoke`),
+> `scripts/gen-dart-bridge.sh` rồi `git diff --exit-code` (doc comment `TsuLink` đổi trong `api/mod.rs` + `api.dart`),
+> test Dart; `NAMING_LEGACY=full NAMING_STRICT=1 .standards/scripts/check-naming.sh`. (2) mở PR
+> `chore(brand): đổi tên TsuDEV → TsuMIND (TM7)`, CI xanh ⇒ tự merge (ADR-0002/AM1), tag `v0.8.0`. (3) PR riêng đổi tên
+> job `Quy ước tsudev` → `Quy ước` + phiếu cho phiên `tsumind-standards` đổi ruleset (TM7XR 1.3). (4) điền mục 7 TM7,
+> mục 3 TM7XR, mục 5 TMD1, mục 4 SEC3/GH1 (rà GitHub: code scanning/Dependabot/PR/nhánh). (5) phiếu cho `sound-db`:
+> pubspec trỏ `bindings/dart` - đổi sang 0.8.0 không phải sửa mã Dart. `bindings/dart/cargokit/build_tool/pubspec.lock`
+> chưa theo dõi: upstream cargokit commit tệp này (`!pubspec.lock`) - cân nhắc commit để ghim.
 
 ## Đã hoàn thành (mới nhất trên cùng)
 

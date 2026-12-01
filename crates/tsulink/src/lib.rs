@@ -1,6 +1,6 @@
-//! Tsu Link - đồng bộ trực tiếp giữa thiết bị qua mạng nội bộ, không đi qua internet.
+//! TsuLink - đồng bộ trực tiếp giữa thiết bị qua mạng nội bộ, không đi qua internet.
 //!
-//! Chuẩn: tsudev-standards `docs/LOCAL_SYNC.md` (v7.0.1+).
+//! Chuẩn: tsumind-standards `docs/LOCAL_SYNC.md` (v7.0.1+).
 //!
 //! - [`addr`]: chỉ nhận địa chỉ mạng nội bộ (luật L1);
 //! - [`pairing`]: tạo/đọc URI mã QR `tsulink:1?...`, mã ghép đôi một lần, hạn 120 giây;
@@ -37,7 +37,7 @@ pub mod tls;
 pub mod transport;
 pub mod tsubak;
 
-/// Lỗi của Tsu Link.
+/// Lỗi của TsuLink.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum Error {
     /// URI không đúng khuôn `tsulink:1?...`.
@@ -85,7 +85,7 @@ pub enum Error {
     /// Bên kia từ chối ghép đôi (mã `t` sai/hết hạn, hoặc so mã số không được xác nhận ở cả hai máy).
     #[error("ghép đôi bị từ chối")]
     PairingRejected,
-    /// Bên kia không nói đúng giao thức Tsu Link.
+    /// Bên kia không nói đúng giao thức TsuLink.
     #[error("sai giao thức: {0}")]
     Protocol(&'static str),
     /// Hai thiết bị khác phiên bản lược đồ dữ liệu - dừng đồng bộ, nhắc cập nhật app (luật L5).

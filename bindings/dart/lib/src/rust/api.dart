@@ -89,7 +89,7 @@ abstract class LinkNode implements RustOpaqueInterface {
   /// Mở cổng đồng bộ (tự hết hạn sau 10 phút không có kết nối).
   Future<LinkListener> listen({required int port});
 
-  /// Mở thiết bị; dữ liệu Tsu Link nằm trong `data_dir`.
+  /// Mở thiết bị; dữ liệu TsuLink nằm trong `data_dir`.
   static Future<LinkNode> open({
     required String dataDir,
     required String app,

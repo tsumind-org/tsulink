@@ -9,6 +9,6 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Tsudev.Link/Tsudev.Link.csproj" />
+    <ProjectReference Include="../TsuMind.Link/TsuMind.Link.csproj" />
   </ItemGroup>
 </Project>

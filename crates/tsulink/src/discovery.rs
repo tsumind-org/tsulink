@@ -28,12 +28,12 @@ pub const TSULINK_VERSION: u32 = 1;
 /// Kích thước tối đa một lời rao.
 const MAX_DATAGRAM: usize = 2048;
 
-/// Trường riêng của Tsu Link trong lời rao.
+/// Trường riêng của TsuLink trong lời rao.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TsulinkField {
     /// Mã sản phẩm (vd `qulythuchi`).
     pub app: String,
-    /// Phiên bản giao thức Tsu Link.
+    /// Phiên bản giao thức TsuLink.
     pub v: u32,
 }
 
@@ -57,10 +57,10 @@ pub struct Announcement {
     pub port: u16,
     /// Luôn `https` (L3).
     pub protocol: String,
-    /// Lotus Share: API tải xuống - Tsu Link luôn `false`.
+    /// Lotus Share: API tải xuống - TsuLink luôn `false`.
     #[serde(default)]
     pub download: bool,
-    /// Trường Tsu Link; thiếu ⇒ không phải Tsu Link (vd Lotus Share) ⇒ bỏ qua.
+    /// Trường TsuLink; thiếu ⇒ không phải TsuLink (vd Lotus Share) ⇒ bỏ qua.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tsulink: Option<TsulinkField>,
 }
@@ -90,7 +90,7 @@ impl Announcement {
     }
 }
 
-/// Một thiết bị Tsu Link vừa thấy trên mạng.
+/// Một thiết bị TsuLink vừa thấy trên mạng.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DiscoveredPeer {
     /// Vân tay chứng thư (chưa xác thực - chỉ xác thực khi bắt tay mTLS).
@@ -103,7 +103,7 @@ pub struct DiscoveredPeer {
     pub paired: bool,
 }
 
-/// Đọc một lời rao nhận từ `src`. Trả `None` nếu không phải lời rao Tsu Link hợp lệ cho `app`, là của chính mình
+/// Đọc một lời rao nhận từ `src`. Trả `None` nếu không phải lời rao TsuLink hợp lệ cho `app`, là của chính mình
 /// (`own_fp`) hoặc đến từ địa chỉ không thuộc mạng nội bộ.
 pub fn parse(
     datagram: &[u8],
@@ -257,7 +257,7 @@ impl Discovery {
         ok
     }
 
-    /// Chờ thiết bị Tsu Link kế tiếp (đã lọc theo [`parse`]).
+    /// Chờ thiết bị TsuLink kế tiếp (đã lọc theo [`parse`]).
     pub async fn next(&mut self) -> Option<DiscoveredPeer> {
         loop {
             let (data, src) = self.rx.recv().await?;
@@ -270,7 +270,7 @@ impl Discovery {
 
 fn bind_v4(iface: Ipv4Addr) -> std::io::Result<UdpSocket> {
     let s = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
-    // Chung cổng với Lotus Share và app Tsu Link khác. Windows không có SO_REUSEPORT.
+    // Chung cổng với Lotus Share và app TsuLink khác. Windows không có SO_REUSEPORT.
     s.set_reuse_address(true)?;
     #[cfg(all(unix, not(any(target_os = "solaris", target_os = "illumos"))))]
     s.set_reuse_port(true)?;

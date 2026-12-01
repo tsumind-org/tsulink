@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Bọc C ABI của Tsu Link (crates/tsulink-capi, include/tsulink.h) cho .NET - ADR-0005. Không phụ thuộc gói NuGet nào. -->
+  <!-- Bọc C ABI của TsuLink (crates/tsulink-capi, include/tsulink.h) cho .NET - ADR-0005. Không phụ thuộc gói NuGet nào. -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -7,9 +7,9 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <RootNamespace>Tsudev.Link</RootNamespace>
-    <Version>0.7.0</Version>
-    <Authors>tsudev</Authors>
+    <RootNamespace>TsuMind.Link</RootNamespace>
+    <Version>0.8.0</Version>
+    <Authors>TsuMIND</Authors>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>

@@ -28,13 +28,13 @@ impl fmt::Debug for DeviceIdentity {
 }
 
 impl DeviceIdentity {
-    /// Sinh cặp khoá ECDSA P-256 mới và chứng thư tự ký (CN `Tsu Link`).
+    /// Sinh cặp khoá ECDSA P-256 mới và chứng thư tự ký (CN `TsuLink`).
     pub fn generate() -> Result<Self, Error> {
         let key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).map_err(|_| Error::Rng)?;
         let mut params =
             CertificateParams::new(Vec::<String>::new()).map_err(|_| Error::Identity)?;
         let mut dn = DistinguishedName::new();
-        dn.push(DnType::CommonName, "Tsu Link");
+        dn.push(DnType::CommonName, "TsuLink");
         params.distinguished_name = dn;
         let cert = params.self_signed(&key).map_err(|_| Error::Identity)?;
         Ok(Self::assemble(

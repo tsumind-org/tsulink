@@ -36,7 +36,7 @@ use tokio::sync::{Mutex, Notify};
 
 static RT: OnceLock<Option<Runtime>> = OnceLock::new();
 
-/// Runtime tokio dùng chung của Tsu Link (tạo lần đầu gọi).
+/// Runtime tokio dùng chung của TsuLink (tạo lần đầu gọi).
 pub fn runtime() -> Result<&'static Runtime, Error> {
     RT.get_or_init(|| {
         tokio::runtime::Builder::new_multi_thread()
@@ -129,7 +129,7 @@ pub type ProgressFn = Box<dyn FnMut(&str, u64, u64) + Send>;
 /// Cấu hình mở một [`Node`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NodeConfig {
-    /// Thư mục dữ liệu riêng của Tsu Link trong app.
+    /// Thư mục dữ liệu riêng của TsuLink trong app.
     pub data_dir: PathBuf,
     /// Mã app (như trong QR và lời rao), vd. `qulythuchi`.
     pub app: String,

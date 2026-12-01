@@ -1,4 +1,4 @@
-//! Luật L1: Tsu Link chỉ nói chuyện với địa chỉ mạng nội bộ.
+//! Luật L1: TsuLink chỉ nói chuyện với địa chỉ mạng nội bộ.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 

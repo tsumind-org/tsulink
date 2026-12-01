@@ -1,17 +1,17 @@
-Tsu Link (tsulink)
-Copyright 2026 tsudev
+TsuLink (tsulink)
+Copyright 2026 TsuMIND (formerly TsuDEV, "tsudev")
 
 Licensed under the Apache License, Version 2.0 (see LICENSE).
 
-This project reuses the Lotus v2 protocol design of Lotus Share (https://github.com/tsudev-org/lotus-share), a fork of
+This project reuses the Lotus v2 protocol design of Lotus Share (https://github.com/tsumind-org/lotus-share), a fork of
 LocalSend (https://github.com/localsend/localsend), Copyright LocalSend contributors, licensed under the Apache License,
 Version 2.0. Code extracted from those projects keeps its original copyright notices.
 
-conformance/tsubak-vectors-v1.json and conformance/verify_libsodium.py come from tsusync (TsuDEV Sync), Copyright 2026
-tsudev, relicensed by the copyright holder under Apache-2.0 for this project.
+conformance/tsubak-vectors-v1.json and conformance/verify_libsodium.py come from tsusync (formerly TsuDEV Sync), Copyright 2026
+TsuMIND (formerly "tsudev"), relicensed by the copyright holder under Apache-2.0 for this project.
 
 bindings/dart/cargokit is Cargokit (https://github.com/irondash/cargokit), Copyright 2022 Matej Knopp, licensed under
 the MIT License (bindings/dart/cargokit/LICENSE), as vendored by flutter_rust_bridge.
 
-The name "tsudev" / "TsuDEV" and its logos are not licensed under the Apache License and may not be used to endorse or
+The names "tsumind" / "TsuMIND" (and the former "tsudev" / "TsuDEV") and their logos are not licensed under the Apache License and may not be used to endorse or
 promote derived products without prior written permission.

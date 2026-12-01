@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   standards:
-    name: Quy ước tsudev
+    name: Quy ước tsudev # TMNC-EXCEPTION: tên check bắt buộc của ruleset - đổi theo TSUMIND_MIGRATION 0.6.3 (PR riêng)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -22,6 +22,8 @@ jobs:
         with: { persist-credentials: false }
       - run: ./scripts/check-standards.sh
       - run: ./scripts/sync-standards.sh --check
+      - name: Cổng tên TsuMIND (TM7)
+        run: NAMING_LEGACY=full NAMING_STRICT=1 .standards/scripts/check-naming.sh
 
   gitleaks:
     name: Quét lộ bí mật (gitleaks)
@@ -60,7 +62,7 @@ jobs:
           c++ -Wall -Wextra -Werror -fsyntax-only -x c++ crates/tsulink-capi/include/tsulink.h
 
   dotnet:
-    name: .NET (C ABI, Tsudev.Link)
+    name: .NET (C ABI, TsuMind.Link)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -74,7 +76,7 @@ jobs:
       - name: Dựng thư viện C (release, như bản phát hành)
         run: cargo build --locked --release -p tsulink-capi
       - name: Kiểm thử trọn đường qua P/Invoke (.NET 8 có sẵn trên ảnh runner)
-        working-directory: bindings/dotnet/Tsudev.Link.Smoke
+        working-directory: bindings/dotnet/TsuMind.Link.Smoke
         run: |
           set -euo pipefail
           dotnet --list-sdks

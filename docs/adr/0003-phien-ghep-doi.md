@@ -23,5 +23,5 @@
 
 ## Hệ quả
 
-- Đề xuất ghi bước cam kết vào `LOCAL_SYNC.md` bản sau (tsudev-standards) để các cài đặt khác làm giống.
+- Đề xuất ghi bước cam kết vào `LOCAL_SYNC.md` bản sau (tsumind-standards) để các cài đặt khác làm giống.
 - `AttemptLimiter` nằm trong bộ nhớ của màn ghép đôi; app muốn khoá qua lần mở lại màn thì giữ đối tượng ở tầng trên.

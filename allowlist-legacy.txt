@@ -1,0 +1,13 @@
+# allowlist-legacy.txt - dòng được giữ tên cũ TsuDEV có chủ đích (phiếu TM7 mục B2, NAMING_CONVENTION.md mục 13).
+# Mẫu GNU grep BRE khớp đầu "<tệp>:<số dòng>:". KHÔNG viết kiểu ERE (a|b).
+# Lịch sử bàn giao, nhật ký: giữ nguyên văn.
+^logs/
+# Mục phát hành cũ (mục mới nhắc tên cũ để chỉ đường đổi tên).
+^CHANGELOG.md:
+# Vector tương thích đã phát hành: "namespace" là đầu vào mật mã, chỉ THÊM vector, không đổi (AGENTS.md B.3).
+^conformance/tsubak-vectors-v1.json:
+# Thông báo pháp lý: chỉ THÊM tên mới, giữ tên cũ của chủ thể bản quyền/nhãn hiệu.
+^NOTICE:
+# Bản sao từ bộ quy ước trung tâm (sync-standards.sh ghi đè) - đổi ở tsumind-standards.
+^scripts/check-standards.sh:
+^scripts/sync-standards.sh:

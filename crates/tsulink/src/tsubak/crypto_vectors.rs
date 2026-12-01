@@ -179,7 +179,7 @@ fn khu_hoi() {
         (Kind::File, CHUNK_BYTES),
         (Kind::File, 3 * CHUNK_BYTES + 7),
     ] {
-        let ctx = CipherContext::new("tsudev-test", kind, "x1");
+        let ctx = CipherContext::new("tsudev-test", kind, "x1"); // TMNC-EXCEPTION: vector đã phát hành
         let ct = encrypt(&key, &ctx, &pattern(n)).unwrap();
         assert_eq!(
             decrypt(&key, &ctx, &ct).unwrap(),

@@ -1,5 +1,5 @@
 //! Sao lưu `.tsubak` (`LOCAL_SYNC.md` mục 9): dữ liệu định dạng mở (CSV/JSON + tệp gốc) đóng trong MỘT tệp zip do
-//! người dùng chọn nơi lưu; mã hoá tuỳ chọn (mặc định BẬT cho dữ liệu D2+) bằng bộ mật mã `TS 01` của TsuDEV Sync cũ
+//! người dùng chọn nơi lưu; mã hoá tuỳ chọn (mặc định BẬT cho dữ liệu D2+) bằng bộ mật mã `TS 01` của tsusync cũ
 //! (libsodium secretstream XChaCha20-Poly1305, Argon2id ≥ 64 MiB / 3 lượt, mật khẩu NFKC).
 //!
 //! Khuôn (ADR-0002):

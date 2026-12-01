@@ -213,7 +213,7 @@ fn tok(c: &LinkCancel) -> Option<CancelToken> {
 pub struct LinkNode(Arc<Node>);
 
 impl LinkNode {
-    /// Mở thiết bị; dữ liệu Tsu Link nằm trong `data_dir`.
+    /// Mở thiết bị; dữ liệu TsuLink nằm trong `data_dir`.
     pub fn open(
         data_dir: String,
         app: String,
