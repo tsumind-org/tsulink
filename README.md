@@ -23,6 +23,7 @@ Chuẩn: tsudev-standards [`docs/LOCAL_SYNC.md`](https://github.com/tsumind-org/
 | C ABI `crates/tsulink-capi` (`include/tsulink.h`) + .NET `bindings/dotnet/Tsudev.Link` | ✅ 0.6.0 |
 | Flutter `bindings/dart` (flutter_rust_bridge 2.13.0, gói Dart `tsulink`) | ✅ 0.6.0 |
 | Tauri: dùng thẳng crate `tsulink` (`node`) | ✅ 0.6.0 |
+| `.tsubak` qua ràng buộc: Dart `tsubakWrite`/`tsubakRead`/`tsubakExtract`/`tsubakInspect` (`TsubakException` có kiểu), C ABI `tsulink_tsubak_*` (phiếu TB1) | ✅ 0.7.0 |
 | Gói TS `@tsudev/link` (WebRTC host-only) | ⬜ thử nghiệm riêng |
 
 Lộ trình: [`logs/handover/20261125-TL1_khoi-tao-tsulink.md`](logs/handover/20261125-TL1_khoi-tao-tsulink.md).
@@ -44,8 +45,10 @@ cargo build --release -p tsulink-capi && (cd bindings/dotnet/Tsudev.Link.Smoke &
 
 ## Dùng trong app
 
-- **Flutter**: `tsulink: {git: {url: https://github.com/tsumind-org/tsulink, path: bindings/dart, ref: v0.6.0}}`;
-  `await RustLib.init()`, rồi `LinkNode.open(...)`. Cần Rust trên máy dựng (cargokit dựng lõi theo đích).
+- **Flutter**: `tsulink: {git: {url: https://github.com/tsumind-org/tsulink, path: bindings/dart, ref: v0.7.0}}`;
+  `await RustLib.init()`, rồi `LinkNode.open(...)`; sao lưu `.tsubak`: `tsubakWrite(...)`/`tsubakInspect`/`tsubakRead`/
+  `tsubakExtract` (Argon2id chạy luồng nền; tệp lớn đưa bằng `TsubakSource(srcPath: ...)`). Chưa chạy trên Flutter web
+  (plugin FFI) - app web cần đường thay thế. Cần Rust trên máy dựng (cargokit dựng lõi theo đích).
 - **.NET**: tham chiếu `bindings/dotnet/Tsudev.Link`, đặt `tsulink.dll`/`libtsulink.so` (dựng từ `tsulink-capi`) cạnh
   tệp chạy; `TsulinkNode.Open(...)`.
 - **C**: `crates/tsulink-capi/include/tsulink.h`.
@@ -63,4 +66,5 @@ comparison / Bluetooth pairing, mutual TLS 1.3 with pinned certificate fingerpri
 no third-party cloud account. Spec: tsudev-standards `docs/LOCAL_SYNC.md`. Built on the Lotus v2 protocol of Lotus Share.
 Version 0.5.0 added the sync framework (`schema_version` handshake, HLC last-writer-wins tables with tombstones,
 Automerge, resumable BLAKE3-chunked files); 0.6.0 adds bindings: a C ABI (`include/tsulink.h`) with a .NET wrapper and
-a Flutter plugin (flutter_rust_bridge), both over one safe `node` facade with durable on-disk stores. Apache-2.0.
+a Flutter plugin (flutter_rust_bridge), both over one safe `node` facade with durable on-disk stores; 0.7.0 exposes `.tsubak` backup files to Dart and the C
+ABI with typed errors. Apache-2.0.

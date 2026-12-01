@@ -70,9 +70,9 @@ pub enum Error {
     /// Cổng nghe không có kết nối mới trong 10 phút - app phải đóng cổng (luật L4).
     #[error("cổng nghe hết thời gian chờ")]
     IdleTimeout,
-    /// Tệp sao lưu `.tsubak` hỏng, bị sửa, không an toàn hoặc không khớp app.
+    /// Tệp sao lưu `.tsubak` hỏng, bị sửa, không an toàn hoặc không khớp app - loại cụ thể ở [`tsubak::Fault`].
     #[error("sao lưu: {0}")]
-    Backup(&'static str),
+    Backup(tsubak::Fault),
     /// Mật khẩu sao lưu sai (hoặc thiếu khi tệp có mã hoá).
     #[error("mật khẩu sao lưu không đúng")]
     WrongPassword,
@@ -140,6 +140,14 @@ impl Error {
             Error::Cancelled => 20,
             Error::InvalidInput(_) => 21,
             Error::Closed => 22,
+        }
+    }
+
+    /// Mã phụ ỔN ĐỊNH (0 = không có): với [`Error::Backup`] là [`tsubak::Fault::code`]. Chỉ THÊM.
+    pub fn detail(&self) -> i32 {
+        match self {
+            Error::Backup(f) => f.code(),
+            _ => 0,
         }
     }
 }

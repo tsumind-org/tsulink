@@ -1,11 +1,13 @@
 /// Tsu Link - đồng bộ trực tiếp giữa thiết bị qua mạng nội bộ, không internet (tsudev-standards LOCAL_SYNC.md).
 ///
 /// Gọi `await RustLib.init()` một lần lúc khởi động app, rồi dùng [LinkNode]. Mã lỗi trong [LinkError.code] khớp C ABI
-/// (`crates/tsulink-capi/include/tsulink.h`); xem [LinkErrorCode].
+/// (`crates/tsulink-capi/include/tsulink.h`); xem [LinkErrorCode]. Sao lưu `.tsubak`: [tsubakWrite], [tsubakRead],
+/// [tsubakExtract], [tsubakInspect] (lỗi [TsubakException] có kiểu).
 library;
 
 export 'src/rust/api.dart';
 export 'src/rust/frb_generated.dart' show RustLib;
+export 'src/tsubak.dart';
 
 /// Mã lỗi ổn định hay dùng ở giao diện.
 abstract final class LinkErrorCode {

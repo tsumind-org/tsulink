@@ -41,7 +41,8 @@ fn khong_ma_hoa_khu_hoi_tung_byte_va_mo_bang_trinh_giai_nen_thuong() {
         inspect(&bytes).unwrap(),
         Info {
             app: APP.into(),
-            encrypted: false
+            encrypted: false,
+            schema_version: Some(3),
         }
     );
     let b = import(&bytes, APP, None).unwrap();
@@ -62,7 +63,9 @@ fn khong_ma_hoa_khu_hoi_tung_byte_va_mo_bang_trinh_giai_nen_thuong() {
 #[test]
 fn co_ma_hoa_khu_hoi_tung_byte_va_khong_lo_ten_tep() {
     let bytes = export_fast(Some(PW));
-    assert!(inspect(&bytes).unwrap().encrypted);
+    let info = inspect(&bytes).unwrap();
+    assert!(info.encrypted);
+    assert_eq!(info.schema_version, None, "bản mã giấu lược đồ");
     let z = ZipArchive::new(Cursor::new(&bytes)).unwrap();
     let names: Vec<_> = z.file_names().map(|n| n.unwrap().into_owned()).collect();
     assert_eq!(names.len(), 2, "{names:?}");
@@ -131,7 +134,10 @@ fn ban_ma_bi_sua_bi_tu_choi() {
             d[i] ^= 1;
         }
     });
-    assert!(matches!(import(&bad, APP, Some(PW)), Err(Error::Backup(_))));
+    assert_eq!(
+        import(&bad, APP, Some(PW)).unwrap_err(),
+        Error::Backup(Fault::ChecksumMismatch)
+    );
 }
 
 #[test]
@@ -144,7 +150,7 @@ fn tep_khong_ma_hoa_bi_sua_bi_tu_choi() {
     });
     assert_eq!(
         import(&bad, APP, None).unwrap_err(),
-        Error::Backup("tệp bị hỏng hoặc bị sửa")
+        Error::Backup(Fault::ChecksumMismatch)
     );
     let extra = rewrite(&bytes, |_, _| {});
     let mut files = read_zip(&extra).unwrap();
@@ -161,7 +167,7 @@ fn sai_app_bi_tu_choi() {
     let bytes = export(APP, 1, &entries(), None, NOW).unwrap();
     assert_eq!(
         import(&bytes, "sound-db", None).unwrap_err(),
-        Error::Backup("bản sao lưu của ứng dụng khác")
+        Error::Backup(Fault::WrongApp)
     );
     let enc = export_fast(Some(PW));
     assert!(import(&enc, "sound-db", Some(PW)).is_err());
@@ -193,7 +199,7 @@ fn duong_dan_khong_an_toan_bi_tu_choi_ca_khi_xuat_va_nhap() {
     let evil = write_zip(&[(MANIFEST, m), ("../x", b"x")]).unwrap();
     assert_eq!(
         import(&evil, APP, None).unwrap_err(),
-        Error::Backup("đường dẫn trong tệp sao lưu không an toàn")
+        Error::Backup(Fault::UnsafePath)
     );
 }
 
@@ -211,7 +217,7 @@ fn trung_ten_bi_tu_choi() {
     ];
     assert_eq!(
         export(APP, 1, &e, None, NOW).unwrap_err(),
-        Error::Backup("tệp trùng tên")
+        Error::Backup(Fault::DuplicatePath)
     );
 }
 
@@ -219,12 +225,17 @@ fn trung_ten_bi_tu_choi() {
 fn khong_phai_tsubak() {
     assert!(inspect(b"khong phai zip").is_err());
     let z = write_zip(&[("a.txt", b"x")]).unwrap();
-    assert_eq!(
-        inspect(&z).unwrap_err(),
-        Error::Backup("thiếu bản kê tsubak.json")
-    );
+    assert_eq!(inspect(&z).unwrap_err(), Error::Backup(Fault::NotTsubak));
     let wrong = write_zip(&[(MANIFEST, br#"{"format":"khac","v":1}"#)]).unwrap();
-    assert!(inspect(&wrong).is_err());
+    assert_eq!(
+        inspect(&wrong).unwrap_err(),
+        Error::Backup(Fault::NotTsubak)
+    );
+    let v2 = write_zip(&[(MANIFEST, br#"{"format":"tsubak","v":2}"#)]).unwrap();
+    assert_eq!(
+        inspect(&v2).unwrap_err(),
+        Error::Backup(Fault::UnsupportedVersion)
+    );
 }
 
 #[test]
@@ -238,4 +249,112 @@ fn ghi_nguyen_tu() {
     let left: Vec<_> = std::fs::read_dir(&dir).unwrap().collect();
     assert_eq!(left.len(), 1, "không để lại tệp tạm");
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+fn tmp_dir(tag: &str) -> std::path::PathBuf {
+    let mut r = [0u8; 8];
+    getrandom::fill(&mut r).unwrap();
+    let d = std::env::temp_dir().join(format!("tsubak-{tag}-{:016x}", u64::from_le_bytes(r)));
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+#[test]
+fn ghi_tep_tu_nguon_dia_roi_bung_ra_thu_muc_khop_tung_byte() {
+    let dir = tmp_dir("bung");
+    let src = dir.join("anh.bin");
+    let e = entries();
+    std::fs::write(&src, &e[2].data).unwrap();
+    let out = dir.join("sao-luu.tsubak");
+    let sources = vec![
+        (e[0].path.clone(), Source::Bytes(e[0].data.clone())),
+        (e[1].path.clone(), Source::Bytes(e[1].data.clone())),
+        (e[2].path.clone(), Source::File(src)),
+        (e[3].path.clone(), Source::Bytes(Vec::new())),
+    ];
+    let m = write_file(&out, APP, 4, sources, None, NOW).unwrap();
+    assert_eq!(m.entries.len(), 4);
+    assert!(!m.encrypted);
+    assert_eq!(inspect_file(&out).unwrap().schema_version, Some(4));
+    assert_eq!(read_file(&out, APP, None).unwrap().entries, e);
+    let dest = dir.join("bung");
+    assert_eq!(extract(&out, APP, None, &dest).unwrap(), m);
+    for x in &e {
+        assert_eq!(
+            std::fs::read(dest.join(&x.path)).unwrap(),
+            x.data,
+            "{}",
+            x.path
+        );
+    }
+    // Thư mục đích đã có ⇒ từ chối, không ghi đè.
+    assert_eq!(
+        extract(&out, APP, None, &dest).unwrap_err(),
+        Error::Backup(Fault::Destination)
+    );
+    // Sai app ⇒ không để lại thư mục dở.
+    let d2 = dir.join("bung2");
+    assert_eq!(
+        extract(&out, "sound-db", None, &d2).unwrap_err(),
+        Error::Backup(Fault::WrongApp)
+    );
+    assert!(!d2.exists());
+    let left: Vec<_> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".tmp"))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
+    // Tệp nguồn không có ⇒ lỗi Io, không tạo tệp đích.
+    let out2 = dir.join("khong.tsubak");
+    assert!(matches!(
+        write_file(
+            &out2,
+            APP,
+            1,
+            vec![("a".into(), Source::File(dir.join("khong-co")))],
+            None,
+            NOW
+        ),
+        Err(Error::Io(_))
+    ));
+    assert!(!out2.exists());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn ma_phu_on_dinh() {
+    // Bảng mã phụ đã phát hành (C ABI tsulink_last_error_detail, Dart TsubakException, .NET) - chỉ THÊM.
+    let t = [
+        (Fault::NotTsubak, 1),
+        (Fault::UnsupportedVersion, 2),
+        (Fault::WrongApp, 3),
+        (Fault::UnsafePath, 4),
+        (Fault::TooLarge, 5),
+        (Fault::ChecksumMismatch, 6),
+        (Fault::Corrupt, 7),
+        (Fault::DuplicatePath, 8),
+        (Fault::Destination, 9),
+    ];
+    for (f, c) in t {
+        assert_eq!(f.code(), c, "{f:?}");
+        assert_eq!(Error::Backup(f).code(), 11);
+        assert_eq!(Error::Backup(f).detail(), c);
+    }
+    assert_eq!(Error::WrongPassword.detail(), 0);
+}
+
+#[test]
+fn sua_mot_byte_khong_bao_gio_la_loi_dia_hay_tra_du_lieu() {
+    // Zip nằm trong bộ nhớ: deflate/CRC hỏng phải ra lỗi tệp (Bad), không phải Io (người dùng tưởng hỏng đĩa).
+    let bytes = export(APP, 3, &entries(), None, NOW).unwrap();
+    for i in (0..bytes.len()).step_by(97) {
+        let mut b = bytes.clone();
+        b[i] ^= 1;
+        match import(&b, APP, None) {
+            Err(Error::Io(k)) => panic!("byte {i}: lỗi Io {k:?}"),
+            Ok(x) => assert_eq!(x.entries, entries(), "byte {i}: trả dữ liệu sai"),
+            Err(_) => {}
+        }
+    }
 }
