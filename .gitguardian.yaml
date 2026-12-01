@@ -1,0 +1,6 @@
+# Cấu hình GitGuardian (ứng dụng GitHub quét PR).
+version: 2
+secret:
+  ignored_paths:
+    # Mã do flutter_rust_bridge sinh: chỉ chứa TÊN tham số ("password"), không chứa giá trị. Gitleaks vẫn quét tệp này.
+    - bindings/dart/lib/src/rust/frb_generated.dart
