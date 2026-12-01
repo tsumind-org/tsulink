@@ -4,6 +4,11 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ## [Chưa phát hành]
 
+### Bảo mật
+
+- Nâng `curve25519-dalek` 5.0.0 → 5.1.0 (phụ thuộc gián tiếp qua `dryoc`, mật mã `.tsubak`): vá RUSTSEC-2026-0620 (sai số
+  phép nhân vô hướng ở nhánh AVX-512). Chỉ đổi `Cargo.lock`; 102 test + vector libsodium/SAS đạt.
+
 ## [0.8.0] - 01/12/2026
 
 ### Đổi
