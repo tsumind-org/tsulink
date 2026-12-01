@@ -1,5 +1,5 @@
 [package]
-name = "tsulink-dart"
+name = "tsulink_dart"
 version = "0.7.0"
 description = "Tsu Link - cầu Rust ↔ Dart (flutter_rust_bridge) bọc tsulink::node (ADR-0005)"
 edition.workspace = true
@@ -9,7 +9,8 @@ rust-version.workspace = true
 publish = false
 
 [lib]
-# Tên KHÁC `tsulink` (thư viện C ABI) để hai cdylib không đè nhau trong target/. cargokit build theo tên này.
+# Tên KHÁC `tsulink` (thư viện C ABI) để hai cdylib không đè nhau trong target/. `package.name` PHẢI trùng tên này (gạch dưới):
+# cargokit dựng tên tệp từ package.name và lọc IM LẶNG tệp không có ⇒ app không có thư viện (phiếu TB2).
 name = "tsulink_dart"
 # cdylib: Android/Linux/Windows nạp động; staticlib: iOS/macOS liên kết tĩnh (cargokit chọn theo đích); rlib: test.
 crate-type = ["cdylib", "staticlib", "rlib"]

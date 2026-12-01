@@ -1,5 +1,5 @@
 // Test trọn đường qua thư viện Rust thật (target/<profile>/libtsulink_dart.*): hai thiết bị trong một tiến trình, nối
-// qua địa chỉ mạng nội bộ (loopback bị luật L1 chặn). Chạy: cargo build -p tsulink-dart && flutter test
+// qua địa chỉ mạng nội bộ (loopback bị luật L1 chặn). Chạy: cargo build -p tsulink_dart && flutter test
 import 'dart:io';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';

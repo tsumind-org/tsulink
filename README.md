@@ -38,7 +38,7 @@ python3 conformance/check_sas_vector.py   # vector mã 6 chữ số tính độc
 
 # Ràng buộc
 ./scripts/gen-dart-bridge.sh                                   # sinh lại cầu Dart (flutter_rust_bridge 2.13.0)
-cargo build -p tsulink-dart && (cd bindings/dart && flutter test)
+cargo build -p tsulink_dart && (cd bindings/dart && flutter test)
 cargo build --release -p tsulink-capi && (cd bindings/dotnet/Tsudev.Link.Smoke && \
   TSULINK_NATIVE_DIR=$PWD/../../../target/release dotnet run -c Release)
 ```

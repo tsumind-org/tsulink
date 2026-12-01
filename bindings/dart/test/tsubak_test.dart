@@ -1,5 +1,5 @@
 // `.tsubak` qua thư viện Rust thật (target/<profile>/libtsulink_dart.*): chạy lại vector
-// conformance/tsubak-vectors-v1.json + khứ hồi tệp (LOCAL_SYNC.md mục 10). Chạy: cargo build -p tsulink-dart && flutter test
+// conformance/tsubak-vectors-v1.json + khứ hồi tệp (LOCAL_SYNC.md mục 10). Chạy: cargo build -p tsulink_dart && flutter test
 import 'dart:convert';
 import 'dart:io';
 

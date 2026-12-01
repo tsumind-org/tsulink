@@ -27,6 +27,9 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ### Sửa
 
+- `bindings/dart`: gói Rust đổi tên `tsulink-dart` → `tsulink_dart` (trùng `[lib] name`). cargokit dựng tên tệp từ `package.name`
+  và lọc im lặng tệp không có ⇒ app Flutter (Linux/iOS/macOS/Android) KHÔNG được đóng gói thư viện, dù `flutter test` xanh
+  (phiếu TB2, sound-db phát hiện). CI thêm job dựng app Flutter thật (`scripts/smoke-flutter-app.sh`).
 - Lõi `.tsubak`: tệp bị sửa nội dung (deflate/CRC sai) báo `Corrupt` thay vì `Io` (trước đây người dùng tưởng hỏng đĩa);
   thêm test sửa từng byte.
 - `tsulink-dart`: alias kết quả `.tsubak` đổi tên `TsubakResult` - flutter_rust_bridge gộp alias `R` theo tên trên toàn
