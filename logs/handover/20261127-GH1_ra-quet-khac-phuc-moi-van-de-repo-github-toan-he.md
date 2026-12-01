@@ -116,6 +116,7 @@ gh api repos/$R --jq '.security_and_analysis'
 | Repo | Ngày | Phiên | Trước → sau (CS / Dependabot H+C / workflow đỏ / PR / issue) | PR | Còn lại + lý do |
 | --- | --- | --- | --- | --- | --- |
 | tsudev-org/tsudev | 27/11/2026 | CP4a | CodeQL `js/missing-rate-limiting` 19 → 0 (dismiss có kiểm chứng: `@tsudev/ratelimit` `createRateLimit`, `services/auth-service/src/index.ts:885`) | #426 | #139 log-injection, #107 BranchProtection; 6 PR; GitGuardian 41140300 (👤) |
+| tsulink | 02/12/2026 | agent-tsulink | CS 6 → 5 (Scorecard VulnerabilitiesID RUSTSEC-2026-0620 vá ở #20; còn 5 tư thế: BranchProtection, Fuzzing, Maintained, CodeReview, CII - không dismiss hàng loạt) / Dependabot 0 / workflow đỏ main 0 / PR 2 Dependabot (chờ chủ dự án) / issue 0 | #18 #19 #20 | Fuzzing ⇒ Phase SYNC11 (fuzz `.tsubak`, khung đồng bộ); nhánh cũ đã dọn |
 
 ## 5. Bảng điều phối theo mức rủi ro (phiên điều phối giao việc)
 

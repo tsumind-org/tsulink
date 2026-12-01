@@ -38,4 +38,11 @@ force-push nhánh mặc định; tắt/sửa check hay test cho xanh giả.
 
 ## 4. Kết quả (phiên repo điền)
 
--
+- 02/12/2026 (agent-tsulink): tự merge #18 (TM7), #19 (đổi tên job, sau khi điều phối đổi ruleset), #20 (RUSTSEC-2026-0620) - mọi
+  check xanh, `CLEAN`, đã đọc diff, bình luận ADR-0002. Không `--admin`, không sửa ruleset.
+- PR tài khoản khác (chờ chủ dự án):
+
+  | Repo | PR | Tác giả | Thay đổi / tệp nhạy cảm | Check | Rủi ro | Gợi ý xử lý an toàn |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | tsulink | #11 | dependabot | `github/codeql-action/upload-sarif` 4.39.4 → 4.39.5 (bản vá), `.github/workflows/scorecard.yml` | xanh (chạy với tên job cũ) | thấp | `@dependabot rebase` để chạy check `Quy ước`, xanh + ghim SHA ⇒ merge được |
+  | tsulink | #12 | dependabot | `blake3` 1.8.7 → 1.8.8, `zip` 9.8.2 → 9.9.0 (vá/minor), `Cargo.lock` | xanh (tên job cũ) | thấp | sẽ xung đột `Cargo.lock` với #20 ⇒ `@dependabot rebase`, xanh ⇒ merge được |
