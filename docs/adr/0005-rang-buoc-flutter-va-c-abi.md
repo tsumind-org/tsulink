@@ -42,6 +42,10 @@
 ## Hệ quả
 
 - App không còn tự cấp `RowStore`; app cần SQLite thì chép từ `changes_after` (một chiều) và ghi qua `write`/`delete`.
+  **Bổ sung 03/12/2026 (phiếu HD1, 0.10.0)**: app gọi crate Rust trực tiếp (không qua ràng buộc) cắm được kho của mình
+  bằng `Node::open_with_store(cfg, Arc<dyn RowStore>, ...)` - cho dữ liệu D2+ trong kho mã hoá và MỘT thứ tự LWW (HLC
+  của app đưa vào `Hlc { ms, c, node }`). `Node::open` giữ nguyên (gọi hàm mới với `FileRowStore`). C ABI/Dart chưa
+  mở hàm này: kho viết bằng ngôn ngữ khác cần gọi ngược qua FFI cho từng bản ghi - làm khi có app cần.
 - `fsync` mỗi phiên bản: lô 512 bản ghi tốn cỡ 512 lần `fsync` (đo trên máy dev: không đáng kể; điện thoại cũ có thể
   vài trăm ms/lô). Gộp `fsync` theo lô cần thêm hàm vào trait - để khi đo thấy chậm ở P6.
 - Bộ đếm sai ghép đôi (`AttemptLimiter`) sống trong bộ nhớ của `Node`: khởi động lại app thì đếm lại từ 0.

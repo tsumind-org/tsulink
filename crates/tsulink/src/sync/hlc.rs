@@ -72,6 +72,14 @@ impl Clock {
         }
     }
 
+    /// Đẩy đồng hồ lên tối thiểu `seen` (mốc đã có trong kho), KHÔNG kiểm lệch giờ: mốc đó đã được chấp nhận trước.
+    pub(crate) fn advance(&mut self, seen: &Hlc) {
+        if (seen.ms, seen.c) > (self.ms, self.c) {
+            self.ms = seen.ms;
+            self.c = seen.c;
+        }
+    }
+
     /// Ghi nhận mốc từ thiết bị khác để lần [`Clock::tick`] sau lớn hơn nó.
     ///
     /// `Err(ClockSkew)` nếu mốc nhanh hơn `now_ms` quá [`MAX_DRIFT_MS`].

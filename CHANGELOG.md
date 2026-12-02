@@ -4,8 +4,15 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ## [Chưa phát hành]
 
+## [0.10.0] - 03/12/2026
+
 ### Thêm
 
+- `Node::open_with_store(cfg, Arc<dyn RowStore>, cert, key)` (phiếu HD1 từ tsutmylink): app cắm kho bản ghi của mình
+  (vd. SQLite mã hoá cho dữ liệu D2+) thay vì `FileRowStore` JSON rõ - không còn `rows.jsonl`/`rows-meta.json`;
+  `Node::open` giữ nguyên. `Node::row_store()` trả kho đang dùng.
+- `RowStore` cài sẵn cho `Box<T>` và `Arc<T>` (kể cả `dyn RowStore`); tài liệu trait nêu hợp đồng LWW: so
+  `Hlc (ms, c, node)` theo thứ tự trường, `node` so chuỗi theo byte, chuỗi do bên tạo mốc chọn.
 - App thử thật `bindings/dart/example` ("TsuLink thử thật", Android + Windows) và bảng kiểm `docs/THU_THAT.md` để chạy
   mục 10 `LOCAL_SYNC.md` trên hai máy thật: ghép đôi QR/so mã số, khám phá, đồng bộ bản ghi + tệp, `.tsubak` (Phase P6).
 - CI: APK app thử (artifact `tsulink-thu-apk`) và job `flutter-windows` dựng bản Windows (artifact `tsulink-thu-windows`).
@@ -16,6 +23,11 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
   chỉ thêm vào manifest debug/profile) ⇒ mọi lệnh ghép đôi/đồng bộ hỏng trên Android bản phát hành.
 - Ghi chú cho app Android: khám phá multicast cần app giữ `WifiManager.MulticastLock` (quyền
   `CHANGE_WIFI_MULTICAST_STATE`) khi màn đồng bộ mở - mẫu ở `bindings/dart/example/android/.../MainActivity.kt`.
+
+### Đổi
+
+- `Replica::write`/`delete` (và `Node::write`/`delete`) luôn tạo mốc lớn hơn phiên bản đang có của chính bản ghi đó -
+  app ghi thẳng vào kho với HLC riêng (mốc lớn hơn đồng hồ của bản sao) không làm lần sửa qua `Node` bị thua.
 
 ## [0.9.0] - 02/12/2026
 
