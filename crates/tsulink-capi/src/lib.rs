@@ -210,6 +210,10 @@ fn wanted_of(s: Option<&str>) -> Result<Vec<String>, Error> {
 pub type TsulinkProgressCb =
     Option<unsafe extern "C" fn(user: *mut c_void, hash: *const c_char, done: u64, total: u64)>;
 
+/// Callback tiến độ `.tsubak`: `(user, byte đã xử lý, tổng byte)` - gọi trên luồng đang chạy hàm, tối đa ~1000 lần.
+pub type TsulinkTsubakProgressCb =
+    Option<unsafe extern "C" fn(user: *mut c_void, done: u64, total: u64)>;
+
 struct UserPtr(*mut c_void);
 // SAFETY: con trỏ người dùng chỉ được trao lại nguyên vẹn cho callback của chính họ; bên gọi cam kết callback an toàn
 // khi chạy trên luồng nền (hợp đồng ghi ở `tsulink.h`).
@@ -1190,5 +1194,144 @@ pub unsafe extern "C" fn tsulink_tsubak_extract(
         let m = tsubak::extract(&p, app, pw, &d)?;
         // SAFETY: hợp đồng.
         unsafe { put_str(out, json(&m)?) }
+    })
+}
+
+/// Điều khiển `.tsubak` từ callback + thẻ huỷ C.
+fn tsubak_ctl<'a>(
+    cb: TsulinkTsubakProgressCb,
+    user: *mut c_void,
+    cancel: Option<CancelToken>,
+) -> tsubak::Control<'a> {
+    let progress = cb.map(|cb| {
+        let user = UserPtr(user);
+        Box::new(move |p: tsubak::Progress| {
+            let u = &user;
+            // SAFETY: `cb` là hàm C bên gọi cấp, `user` trao lại nguyên vẹn (hợp đồng).
+            unsafe { cb(u.0, p.done, p.total) };
+        }) as Box<dyn FnMut(tsubak::Progress) + 'a>
+    });
+    tsubak::Control { cancel, progress }
+}
+
+/// Như [`tsulink_tsubak_write`], theo luồng (ADR-0006) + tiến độ + huỷ: `progress`/`user`/`cancel` có thể NULL. Huỷ
+/// ⇒ `TSULINK_E_CANCELLED`, không để lại tệp dở. Nguồn bị sửa trong lúc ghi ⇒ `TSULINK_E_BACKUP` +
+/// `TSULINK_TSUBAK_SOURCE_CHANGED`.
+///
+/// # Safety
+/// Con trỏ vào hợp lệ (hoặc NULL nơi cho phép); `out` ghi được; callback an toàn khi gọi từ luồng của hàm này.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tsulink_tsubak_write_ex(
+    request_json: *const c_char,
+    password: *const c_char,
+    progress: TsulinkTsubakProgressCb,
+    user: *mut c_void,
+    cancel: *const TsulinkCancel,
+    out: *mut *mut c_char,
+) -> i32 {
+    guard(|| {
+        // SAFETY: hợp đồng.
+        let (req, pw, c) = unsafe {
+            (
+                cstr(request_json, "request_json")?,
+                opt_cstr(password, "password")?,
+                cancel_of(cancel),
+            )
+        };
+        let r: TsubakWriteReq =
+            serde_json::from_str(req).map_err(|_| Error::InvalidInput("request_json"))?;
+        let sources: Vec<_> = r
+            .entries
+            .into_iter()
+            .map(|e| (e.path, tsubak::Source::File(PathBuf::from(e.src_path))))
+            .collect();
+        let m = tsubak::write_file_with(
+            &PathBuf::from(r.out_path),
+            &r.app,
+            r.schema_version,
+            &sources,
+            pw,
+            now_secs(),
+            &mut tsubak_ctl(progress, user, c),
+        )?;
+        // SAFETY: hợp đồng.
+        unsafe { put_str(out, json(&m)?) }
+    })
+}
+
+/// Như [`tsulink_tsubak_extract`], theo luồng + tiến độ + huỷ (huỷ ⇒ không để lại thư mục dở).
+///
+/// # Safety
+/// Như [`tsulink_tsubak_write_ex`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tsulink_tsubak_extract_ex(
+    path: *const c_char,
+    app: *const c_char,
+    password: *const c_char,
+    dest_dir: *const c_char,
+    progress: TsulinkTsubakProgressCb,
+    user: *mut c_void,
+    cancel: *const TsulinkCancel,
+    out: *mut *mut c_char,
+) -> i32 {
+    guard(|| {
+        // SAFETY: hợp đồng.
+        let (p, app, pw, d, c) = unsafe {
+            (
+                PathBuf::from(cstr(path, "path")?),
+                cstr(app, "app")?,
+                opt_cstr(password, "password")?,
+                PathBuf::from(cstr(dest_dir, "dest_dir")?),
+                cancel_of(cancel),
+            )
+        };
+        let m = tsubak::extract_with(&p, app, pw, &d, &mut tsubak_ctl(progress, user, c))?;
+        // SAFETY: hợp đồng.
+        unsafe { put_str(out, json(&m)?) }
+    })
+}
+
+/// Mở `.tsubak` của `app` vào bộ nhớ (đã kiểm SHA-256 từng tệp): `*out_manifest_json` = bản kê, `*out_data`/
+/// `*out_len` = nội dung MỌI tệp nối liền theo thứ tự `entries` của bản kê (cắt theo `size`); giải phóng bằng
+/// `tsulink_bytes_free`. Tệp lớn ⇒ dùng `tsulink_tsubak_extract_ex`.
+///
+/// # Safety
+/// Như [`tsulink_tsubak_write_ex`]; ba con trỏ ra ghi được.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tsulink_tsubak_read(
+    path: *const c_char,
+    app: *const c_char,
+    password: *const c_char,
+    progress: TsulinkTsubakProgressCb,
+    user: *mut c_void,
+    cancel: *const TsulinkCancel,
+    out_manifest_json: *mut *mut c_char,
+    out_data: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    guard(|| {
+        if out_manifest_json.is_null() || out_data.is_null() || out_len.is_null() {
+            return Err(Error::InvalidInput("con trỏ kết quả"));
+        }
+        // SAFETY: hợp đồng.
+        let (p, app, pw, c) = unsafe {
+            (
+                PathBuf::from(cstr(path, "path")?),
+                cstr(app, "app")?,
+                opt_cstr(password, "password")?,
+                cancel_of(cancel),
+            )
+        };
+        let b = tsubak::read_file_with(&p, app, pw, &mut tsubak_ctl(progress, user, c))?;
+        let mut data = Vec::with_capacity(b.entries.iter().map(|e| e.data.len()).sum());
+        for e in &b.entries {
+            data.extend_from_slice(&e.data);
+        }
+        let m = json(&b.manifest)?;
+        // SAFETY: hợp đồng (đã kiểm khác NULL).
+        unsafe {
+            put_bytes(out_data, out_len, Some(data))?;
+            put_str(out_manifest_json, m)
+        }
     })
 }

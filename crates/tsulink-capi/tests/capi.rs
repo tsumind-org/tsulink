@@ -403,12 +403,115 @@ fn tsubak_ghi_xem_bung_va_ma_phu() {
         ("CORRUPT", Fault::Corrupt),
         ("DUPLICATE_PATH", Fault::DuplicatePath),
         ("DESTINATION", Fault::Destination),
+        ("SOURCE_CHANGED", Fault::SourceChanged),
     ] {
         assert!(
             h.contains(&format!("#define TSULINK_TSUBAK_{name} {}\n", f.code())),
             "{name}"
         );
     }
-    assert_eq!(h.matches("#define TSULINK_TSUBAK_").count(), 9);
+    assert_eq!(h.matches("#define TSULINK_TSUBAK_").count(), 10);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+unsafe extern "C" fn dem_tien_do(user: *mut std::ffi::c_void, done: u64, total: u64) {
+    // SAFETY: `user` là `&mut Vec<(u64, u64)>` của test.
+    let v = unsafe { &mut *user.cast::<Vec<(u64, u64)>>() };
+    v.push((done, total));
+}
+
+#[test]
+fn tsubak_theo_luong_tien_do_huy_va_doc_vao_bo_nho() {
+    let dir = std::env::temp_dir().join(format!("tsulink-capi-tsubak-ex-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (a, b) = (dir.join("a.csv"), dir.join("b.bin"));
+    std::fs::write(&a, "ngay,so_tien\n01/12/2026,-45000\n").unwrap();
+    let big: Vec<u8> = (0..300_000u32)
+        .map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8)
+        .collect();
+    std::fs::write(&b, &big).unwrap();
+    let out = dir.join("x.tsubak");
+    let req = serde_json::json!({
+        "app": "qulythuchi", "schema_version": 2, "out_path": out,
+        "entries": [{"path": "data/a.csv", "src_path": a}, {"path": "files/b.bin", "src_path": b}],
+    })
+    .to_string();
+    let pw = c(&format!("mật khẩu thử {}", std::process::id()));
+    let mut seen: Vec<(u64, u64)> = Vec::new();
+    let mut m = null_mut();
+    ok(unsafe {
+        tsulink_tsubak_write_ex(
+            c(&req).as_ptr(),
+            pw.as_ptr(),
+            Some(dem_tien_do),
+            (&raw mut seen).cast(),
+            null(),
+            &mut m,
+        )
+    });
+    drop(take(m));
+    let n = 2 * (std::fs::metadata(&a).unwrap().len() + 300_000);
+    assert_eq!(*seen.last().unwrap(), (n, n));
+    assert!(seen.windows(2).all(|w| w[0].0 <= w[1].0));
+
+    // Đọc vào bộ nhớ: nối liền theo thứ tự bản kê.
+    let o = c(out.to_str().unwrap());
+    let (mut mj, mut data, mut len) = (null_mut(), null_mut(), 0usize);
+    ok(unsafe {
+        tsulink_tsubak_read(
+            o.as_ptr(),
+            c("qulythuchi").as_ptr(),
+            pw.as_ptr(),
+            None,
+            null_mut(),
+            null(),
+            &mut mj,
+            &mut data,
+            &mut len,
+        )
+    });
+    let mj: serde_json::Value = serde_json::from_str(&take(mj).unwrap()).unwrap();
+    assert_eq!(mj["entries"][1]["size"], 300_000);
+    // SAFETY: mảng do thư viện trả.
+    let got = unsafe { std::slice::from_raw_parts(data, len) }.to_vec();
+    unsafe { tsulink_bytes_free(data, len) };
+    assert_eq!(got[..31], std::fs::read(&a).unwrap()[..]);
+    assert_eq!(&got[31..], &big[..]);
+
+    // Huỷ trước ⇒ TSULINK_E_CANCELLED, không có thư mục đích.
+    let cancel = tsulink_cancel_new();
+    unsafe { tsulink_cancel_trigger(cancel) };
+    let dest = dir.join("bung");
+    let mut m2 = null_mut();
+    let rc = unsafe {
+        tsulink_tsubak_extract_ex(
+            o.as_ptr(),
+            c("qulythuchi").as_ptr(),
+            pw.as_ptr(),
+            c(dest.to_str().unwrap()).as_ptr(),
+            None,
+            null_mut(),
+            cancel,
+            &mut m2,
+        )
+    };
+    assert_eq!(rc, Error::Cancelled.code());
+    assert!(!dest.exists());
+    unsafe { tsulink_cancel_free(cancel) };
+    ok(unsafe {
+        tsulink_tsubak_extract_ex(
+            o.as_ptr(),
+            c("qulythuchi").as_ptr(),
+            pw.as_ptr(),
+            c(dest.to_str().unwrap()).as_ptr(),
+            None,
+            null_mut(),
+            null(),
+            &mut m2,
+        )
+    });
+    drop(take(m2));
+    assert_eq!(std::fs::read(dest.join("files/b.bin")).unwrap(), big);
     std::fs::remove_dir_all(&dir).unwrap();
 }

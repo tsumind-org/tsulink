@@ -478,3 +478,254 @@ pub(crate) fn decrypt(
     // `out` (Zeroizing) xoá phần đệm + bản rõ trung gian khi rời phạm vi.
     Ok(out[..len].to_vec())
 }
+
+// ---------------------------------------------------------------- theo luồng (ADR-0006)
+//
+// Cùng thuật toán và cùng byte với [`encrypt`]/[`decrypt`] (test đối chiếu bằng vector), chỉ khác là xử lý từng khối
+// 64 KiB: bộ nhớ không tỉ lệ kích thước bản rõ. Khối là bội của khối đệm ⇒ `sodium_pad` nằm trọn trong khối cuối.
+
+/// Mã hoá theo luồng: ghi bản rõ vào, bản mã ra `inner`. PHẢI gọi [`StreamEncryptor::finish`] (đệm + khối
+/// `TAG_FINAL`); bỏ dở ⇒ bản mã thiếu khối cuối, giải mã từ chối.
+pub(crate) struct StreamEncryptor<W: std::io::Write> {
+    inner: W,
+    state: State,
+    ad: Vec<u8>,
+    block: usize,
+    /// Bản rõ chưa mã hoá (≤ CHUNK_BYTES + khối đệm): giữ lại khối đang dở để biết khối nào là cuối.
+    buf: Zeroizing<Vec<u8>>,
+    plain_len: u64,
+}
+
+impl<W: std::io::Write> StreamEncryptor<W> {
+    pub(crate) fn new(mut inner: W, data_key: &[u8; 32], ctx: &CipherContext) -> Result<Self> {
+        let ad = aad(ctx)?;
+        let mut state = State::new();
+        let mut header: Header = [0u8; HEADER_BYTES];
+        crypto_secretstream_xchacha20poly1305_init_push(&mut state, &mut header, data_key);
+        inner
+            .write_all(&prefix(ctx.kind))
+            .and_then(|()| inner.write_all(&header))
+            .map_err(|_| Error::Crypto("Không ghi được bản mã."))?;
+        Ok(Self {
+            inner,
+            state,
+            ad,
+            block: ctx.kind.pad_block(),
+            buf: Zeroizing::new(Vec::with_capacity(CHUNK_BYTES + 4096)),
+            plain_len: 0,
+        })
+    }
+
+    fn push(&mut self, end: usize, tag: u8) -> std::io::Result<()> {
+        let mut out = vec![0u8; end + ABYTES];
+        crypto_secretstream_xchacha20poly1305_push(
+            &mut self.state,
+            &mut out,
+            &self.buf[..end],
+            Some(&self.ad),
+            tag,
+        )
+        .map_err(|_| std::io::Error::other(GENERIC))?;
+        self.inner.write_all(&out)?;
+        self.buf.drain(..end);
+        Ok(())
+    }
+
+    /// Đệm, mã hoá phần còn lại (khối cuối mang `TAG_FINAL`), trả `inner`.
+    pub(crate) fn finish(mut self) -> std::io::Result<W> {
+        let len = self.plain_len as usize % self.block;
+        let pad_to = self.buf.len() + self.block - len;
+        self.buf.push(0x80);
+        self.buf.resize(pad_to, 0);
+        while self.buf.len() > CHUNK_BYTES {
+            self.push(CHUNK_BYTES, TAG_MESSAGE)?;
+        }
+        let n = self.buf.len();
+        self.push(n, TAG_FINAL)?;
+        Ok(self.inner)
+    }
+}
+
+impl<W: std::io::Write> std::io::Write for StreamEncryptor<W> {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        let room = CHUNK_BYTES + 1 - self.buf.len().min(CHUNK_BYTES + 1);
+        let take = data.len().min(room.max(1));
+        self.buf.extend_from_slice(&data[..take]);
+        self.plain_len += take as u64;
+        // Chỉ mã hoá khi chắc khối này KHÔNG phải khối cuối (đã có byte của khối sau).
+        if self.buf.len() > CHUNK_BYTES {
+            self.push(CHUNK_BYTES, TAG_MESSAGE)?;
+        }
+        Ok(take)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.inner.flush()
+    }
+}
+
+/// Giải mã theo luồng: đọc bản mã từ `inner`, trả bản rõ (đã bỏ đệm) qua [`std::io::Read`]. Mỗi khối đã xác thực
+/// trước khi trả; cắt cụt chỉ biết khi hết - người gọi PHẢI đọc tới EOF (`Ok(0)`) và kiểm [`StreamDecryptor::failed`]
+/// trước khi tin dữ liệu. Lỗi mật mã ⇒ `io::Error` + `failed() == true`.
+pub(crate) struct StreamDecryptor<R: std::io::Read> {
+    inner: R,
+    state: State,
+    ad: Vec<u8>,
+    block: usize,
+    out: Zeroizing<Vec<u8>>,
+    pos: usize,
+    ct: Vec<u8>,
+    peek: Option<u8>,
+    done: bool,
+    failed: bool,
+}
+
+/// Đọc đầy `buf` hoặc tới EOF; trả số byte đọc được.
+pub(crate) fn read_full<R: std::io::Read + ?Sized>(
+    r: &mut R,
+    buf: &mut [u8],
+) -> std::io::Result<usize> {
+    let mut n = 0;
+    while n < buf.len() {
+        match r.read(&mut buf[n..]) {
+            Ok(0) => break,
+            Ok(k) => n += k,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(n)
+}
+
+impl<R: std::io::Read> StreamDecryptor<R> {
+    /// Đọc tiền tố + header. Sai tiền tố/thiếu byte ⇒ `Err(Crypto)`; lỗi đọc của `inner` ⇒ `Ok(Err(io))`.
+    pub(crate) fn new(
+        mut inner: R,
+        data_key: &[u8; 32],
+        ctx: &CipherContext,
+    ) -> std::io::Result<Result<Self>> {
+        let ad = match aad(ctx) {
+            Ok(a) => a,
+            Err(e) => return Ok(Err(e)),
+        };
+        let mut head = [0u8; PREFIX_BYTES + HEADER_BYTES];
+        if read_full(&mut inner, &mut head)? < head.len()
+            || head[..PREFIX_BYTES] != prefix(ctx.kind)
+        {
+            return Ok(fail());
+        }
+        let mut header: Header = [0u8; HEADER_BYTES];
+        header.copy_from_slice(&head[PREFIX_BYTES..]);
+        let mut state = State::new();
+        crypto_secretstream_xchacha20poly1305_init_pull(&mut state, &header, data_key);
+        Ok(Ok(Self {
+            inner,
+            state,
+            ad,
+            block: ctx.kind.pad_block(),
+            out: Zeroizing::new(Vec::with_capacity(CHUNK_BYTES)),
+            pos: 0,
+            ct: vec![0u8; CHUNK_BYTES + ABYTES],
+            peek: None,
+            done: false,
+            failed: false,
+        }))
+    }
+
+    /// Có lỗi mật mã (khoá/ngữ cảnh sai, bị sửa, cắt cụt, nối thêm, đệm sai).
+    pub(crate) fn failed(&self) -> bool {
+        self.failed
+    }
+
+    /// Đã giải mã xong khối `TAG_FINAL` và không còn byte thừa.
+    pub(crate) fn finished(&self) -> bool {
+        self.done && !self.failed
+    }
+
+    fn bad(&mut self) -> std::io::Error {
+        self.failed = true;
+        self.out.clear();
+        self.pos = 0;
+        std::io::Error::new(std::io::ErrorKind::InvalidData, GENERIC)
+    }
+
+    /// Đọc tối đa `full` byte bản mã (kể cả byte dò còn giữ) vào `ct`.
+    fn fill(&mut self, ct: &mut [u8], full: usize) -> std::io::Result<usize> {
+        let mut n = 0;
+        if let Some(b) = self.peek.take() {
+            ct[0] = b;
+            n = 1;
+        }
+        Ok(n + read_full(&mut self.inner, &mut ct[n..full])?)
+    }
+
+    /// Giải mã khối kế vào `out`.
+    fn next_chunk(&mut self) -> std::io::Result<()> {
+        let full = CHUNK_BYTES + ABYTES;
+        let mut ct = std::mem::take(&mut self.ct);
+        let r = self.fill(&mut ct, full);
+        self.ct = ct;
+        let n = r?;
+        if n < ABYTES {
+            // Hết dữ liệu trước khối TAG_FINAL (cắt cụt) hoặc khối cụt.
+            return Err(self.bad());
+        }
+        // Khối đầy: là khối cuối khi và chỉ khi không còn byte nào phía sau (dò 1 byte, giữ cho khối kế).
+        let last = n < full || {
+            let mut probe = [0u8; 1];
+            let k = read_full(&mut self.inner, &mut probe)?;
+            if k == 1 {
+                self.peek = Some(probe[0]);
+            }
+            k == 0
+        };
+        self.out.clear();
+        self.out.resize(n - ABYTES, 0);
+        self.pos = 0;
+        let mut tag = 0u8;
+        if crypto_secretstream_xchacha20poly1305_pull(
+            &mut self.state,
+            &mut self.out[..],
+            &mut tag,
+            &self.ct[..n],
+            Some(&self.ad),
+        )
+        .is_err()
+        {
+            return Err(self.bad());
+        }
+        if (tag == TAG_FINAL) != last || (tag != TAG_FINAL && tag != TAG_MESSAGE) {
+            return Err(self.bad());
+        }
+        if last {
+            // Khối cuối dài ≥ một khối đệm (bản mã chuẩn luôn vậy) ⇒ bỏ đệm như `sodium_unpad`.
+            let Some(len) = unpad(&self.out, self.block) else {
+                return Err(self.bad());
+            };
+            self.out.truncate(len);
+            self.done = true;
+        }
+        Ok(())
+    }
+}
+
+impl<R: std::io::Read> std::io::Read for StreamDecryptor<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.failed {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                GENERIC,
+            ));
+        }
+        while self.pos == self.out.len() {
+            if self.done {
+                return Ok(0);
+            }
+            self.next_chunk()?;
+        }
+        let k = buf.len().min(self.out.len() - self.pos);
+        buf[..k].copy_from_slice(&self.out[self.pos..self.pos + k]);
+        self.pos += k;
+        Ok(k)
+    }
+}

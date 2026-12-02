@@ -4,8 +4,11 @@
 #![forbid(unsafe_code)]
 
 use std::path::PathBuf;
-use tsulink::Error;
 use tsulink::tsubak::{self, Source};
+use tsulink::{Error, node};
+
+use crate::api::LinkCancel;
+use flutter_rust_bridge::DartFnFuture;
 
 /// Lỗi `.tsubak` trả về Dart.
 #[derive(Debug, Clone)]
@@ -124,19 +127,37 @@ fn now_secs() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
+/// Điều khiển từ Dart: tiến độ `(đã xử lý, tổng)` byte (tối đa ~1000 lần, không chờ Dart) + thẻ huỷ.
+fn ctl<'a>(
+    on_progress: impl Fn(i64, i64) -> DartFnFuture<()> + Send + Sync + 'static,
+    cancel: &LinkCancel,
+) -> tsubak::Control<'a> {
+    tsubak::Control {
+        cancel: Some(cancel.token()),
+        progress: Some(Box::new(move |p: tsubak::Progress| {
+            // Không chờ Dart: chờ UI là làm chậm sao lưu.
+            if let Ok(rt) = node::runtime() {
+                rt.spawn(on_progress(p.done as i64, p.total as i64));
+            }
+        })),
+    }
+}
+
 /// Độ dài mật khẩu tối thiểu (ký tự sau NFKC).
 #[flutter_rust_bridge::frb(sync)]
 pub fn tsubak_min_password_length() -> u32 {
     tsubak::MIN_PASSWORD_LENGTH as u32
 }
 
-/// Ghi `.tsubak` nguyên tử ra `out_path`; `password` = `null` ⇒ không mã hoá (chỉ khi người dùng chủ động tắt hoặc
-/// dữ liệu D1). Trả bản kê.
+/// Ghi `.tsubak` nguyên tử ra `out_path` theo luồng (ADR-0006); `password` = `null` ⇒ không mã hoá (chỉ khi người
+/// dùng chủ động tắt hoặc dữ liệu D1). Huỷ ⇒ mã 20, không để lại tệp dở. Trả bản kê.
 pub fn tsubak_write(
     app: String,
     schema_version: u32,
     entries: Vec<TsubakSource>,
     out_path: String,
+    on_progress: impl Fn(i64, i64) -> DartFnFuture<()> + Send + Sync + 'static,
+    cancel: &LinkCancel,
     // `password` để CUỐI: máy quét bí mật đọc `"password", "<tham số kế>"` trong mã sinh thành cặp khoá-giá trị.
     password: Option<String>,
 ) -> TsubakResult<TsubakManifest> {
@@ -148,13 +169,14 @@ pub fn tsubak_write(
             _ => Err(Error::InvalidInput("cần đúng một trong data/srcPath").into()),
         })
         .collect::<TsubakResult<Vec<_>>>()?;
-    Ok(tsubak::write_file(
+    Ok(tsubak::write_file_with(
         &PathBuf::from(out_path),
         &app,
         schema_version,
-        sources,
+        &sources,
         password.as_deref(),
         now_secs(),
+        &mut ctl(on_progress, cancel),
     )?
     .into())
 }
@@ -163,9 +185,16 @@ pub fn tsubak_write(
 pub fn tsubak_read(
     path: String,
     app: String,
+    on_progress: impl Fn(i64, i64) -> DartFnFuture<()> + Send + Sync + 'static,
+    cancel: &LinkCancel,
     password: Option<String>,
 ) -> TsubakResult<TsubakBackup> {
-    let b = tsubak::read_file(&PathBuf::from(path), &app, password.as_deref())?;
+    let b = tsubak::read_file_with(
+        &PathBuf::from(path),
+        &app,
+        password.as_deref(),
+        &mut ctl(on_progress, cancel),
+    )?;
     Ok(TsubakBackup {
         manifest: b.manifest.into(),
         entries: b
@@ -179,19 +208,23 @@ pub fn tsubak_read(
     })
 }
 
-/// Mở `.tsubak` của `app` và bung ra thư mục MỚI `dest_dir` (nguyên tử, không để lại thư mục dở). Trả bản kê.
+/// Mở `.tsubak` của `app` và bung ra thư mục MỚI `dest_dir` theo luồng (nguyên tử, huỷ/lỗi không để lại thư mục
+/// dở). Trả bản kê.
 pub fn tsubak_extract(
     path: String,
     app: String,
     dest_dir: String,
+    on_progress: impl Fn(i64, i64) -> DartFnFuture<()> + Send + Sync + 'static,
+    cancel: &LinkCancel,
     // `password` để CUỐI (xem tsubak_write).
     password: Option<String>,
 ) -> TsubakResult<TsubakManifest> {
-    Ok(tsubak::extract(
+    Ok(tsubak::extract_with(
         &PathBuf::from(path),
         &app,
         password.as_deref(),
         &PathBuf::from(dest_dir),
+        &mut ctl(on_progress, cancel),
     )?
     .into())
 }

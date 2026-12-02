@@ -3,42 +3,68 @@
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
+import '../api.dart';
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `now_secs`
+// These functions are ignored because they are not marked as `pub`: `ctl`, `now_secs`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
 
 /// Độ dài mật khẩu tối thiểu (ký tự sau NFKC).
 int tsubakMinPasswordLength() => RustLib.instance.api.crateApiTsubakTsubakMinPasswordLength();
 
-/// Ghi `.tsubak` nguyên tử ra `out_path`; `password` = `null` ⇒ không mã hoá (chỉ khi người dùng chủ động tắt hoặc
-/// dữ liệu D1). Trả bản kê.
+/// Ghi `.tsubak` nguyên tử ra `out_path` theo luồng (ADR-0006); `password` = `null` ⇒ không mã hoá (chỉ khi người
+/// dùng chủ động tắt hoặc dữ liệu D1). Huỷ ⇒ mã 20, không để lại tệp dở. Trả bản kê.
 Future<TsubakManifest> tsubakWrite({
   required String app,
   required int schemaVersion,
   required List<TsubakSource> entries,
   required String outPath,
+  required FutureOr<void> Function(PlatformInt64, PlatformInt64) onProgress,
+  required LinkCancel cancel,
   String? password,
 }) => RustLib.instance.api.crateApiTsubakTsubakWrite(
   app: app,
   schemaVersion: schemaVersion,
   entries: entries,
   outPath: outPath,
+  onProgress: onProgress,
+  cancel: cancel,
   password: password,
 );
 
 /// Mở `.tsubak` của `app` vào bộ nhớ (đã kiểm SHA-256 từng tệp).
-Future<TsubakBackup> tsubakRead({required String path, required String app, String? password}) =>
-    RustLib.instance.api.crateApiTsubakTsubakRead(path: path, app: app, password: password);
+Future<TsubakBackup> tsubakRead({
+  required String path,
+  required String app,
+  required FutureOr<void> Function(PlatformInt64, PlatformInt64) onProgress,
+  required LinkCancel cancel,
+  String? password,
+}) => RustLib.instance.api.crateApiTsubakTsubakRead(
+  path: path,
+  app: app,
+  onProgress: onProgress,
+  cancel: cancel,
+  password: password,
+);
 
-/// Mở `.tsubak` của `app` và bung ra thư mục MỚI `dest_dir` (nguyên tử, không để lại thư mục dở). Trả bản kê.
+/// Mở `.tsubak` của `app` và bung ra thư mục MỚI `dest_dir` theo luồng (nguyên tử, huỷ/lỗi không để lại thư mục
+/// dở). Trả bản kê.
 Future<TsubakManifest> tsubakExtract({
   required String path,
   required String app,
   required String destDir,
+  required FutureOr<void> Function(PlatformInt64, PlatformInt64) onProgress,
+  required LinkCancel cancel,
   String? password,
-}) => RustLib.instance.api.crateApiTsubakTsubakExtract(path: path, app: app, destDir: destDir, password: password);
+}) => RustLib.instance.api.crateApiTsubakTsubakExtract(
+  path: path,
+  app: app,
+  destDir: destDir,
+  onProgress: onProgress,
+  cancel: cancel,
+  password: password,
+);
 
 /// Đọc phần công khai (app, có mã hoá không, lược đồ nếu không mã hoá) - không cần mật khẩu.
 Future<TsubakInfo> tsubakInspect({required String path}) =>

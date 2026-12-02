@@ -200,6 +200,11 @@ impl LinkCancel {
     pub fn cancel(&self) {
         self.0.cancel();
     }
+
+    #[flutter_rust_bridge::frb(ignore)]
+    pub(crate) fn token(&self) -> CancelToken {
+        self.0.clone()
+    }
 }
 
 // Thẻ truyền THAM CHIẾU: truyền giá trị thì flutter_rust_bridge "chuyển" đối tượng Dart vào Rust (Dart không gọi

@@ -202,6 +202,47 @@ void main() {
       );
     });
 
+    test('theo luồng: tiến độ tăng dần, huỷ không để rác, mở tệp mẫu v0.8.1', () async {
+      final big = File('${root.path}/lon.bin')..writeAsBytesSync(_pattern(2000000));
+      final out = '${root.path}/luong.tsubak';
+      final seen = <TsubakProgress>[];
+      await tsubakWrite(
+        app: 'sound-db',
+        schemaVersion: 1,
+        entries: [TsubakSource(path: 'files/lon.bin', srcPath: big.path)],
+        password: pw,
+        outPath: out,
+        onProgress: seen.add,
+      );
+      // Tiến độ tới Dart không chờ: đợi vòng sự kiện nhận nốt.
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(seen, isNotEmpty);
+      for (var i = 1; i < seen.length; i++) {
+        expect(seen[i].done >= seen[i - 1].done, isTrue);
+      }
+      expect((seen.last.done, seen.last.total), (4000000, 4000000));
+
+      final cancel = LinkCancel()..cancel();
+      final dest = '${root.path}/huy';
+      await expectLater(
+        tsubakExtract(path: out, app: 'sound-db', password: pw, destDir: dest, cancel: cancel),
+        throwsA(isA<TsubakCancelled>()),
+      );
+      expect(Directory(dest).existsSync(), isFalse);
+      expect(root.listSync().where((e) => e.path.endsWith('.tmp')), isEmpty);
+
+      // Vector tệp: do v0.8.1 ghi (conformance/, chỉ THÊM).
+      final meta = jsonDecode(File('../../conformance/tsubak-v1-mau.json').readAsStringSync()) as Map<String, dynamic>;
+      final old = await tsubakRead(
+        path: '../../conformance/tsubak-v1-mau-enc-nhieu-khoi.tsubak',
+        app: meta['app'] as String,
+        password: meta['password'] as String,
+      );
+      expect(old.entries.length, 5);
+      expect(old.entries[2].data, _pattern(200000));
+      expect(old.entries[4].data.length, 150000);
+    });
+
     test('không mã hoá + lỗi có kiểu', () async {
       final (out, _) = await write();
       final info = await tsubakInspect(out);

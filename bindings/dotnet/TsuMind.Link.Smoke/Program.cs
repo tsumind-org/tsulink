@@ -21,7 +21,7 @@ void Check(bool ok, string what)
 }
 
 Console.WriteLine($"tsulink {Tsulink.Version}");
-Check(Tsulink.Version == "0.8.1", "phiên bản native = 0.8.1");
+Check(Tsulink.Version == "0.9.0", "phiên bản native = 0.9.0");
 var ip = Tsulink.LocalIps().FirstOrDefault(i => !i.Contains(':'));
 var root = Path.Combine(Path.GetTempPath(), "tsulink-dotnet-" + Guid.NewGuid().ToString("N"));
 
@@ -76,9 +76,71 @@ using (var b = TsulinkNode.Open(Path.Combine(root, "b"), "qulythuchi", "Máy B",
         Check(a.ChangesAfter(0).Single().Value?.GetProperty("so_tien").GetInt32() == 250, "nhật ký thay đổi");
     }
 }
+// ---- .tsubak (ADR-0002 + ADR-0006): xuất/nhập theo luồng, tiến độ, huỷ, lỗi có kiểu.
+{
+    var dir = Path.Combine(root, "tsubak");
+    Directory.CreateDirectory(dir);
+    var csv = Path.Combine(dir, "a.csv");
+    File.WriteAllText(csv, "ngay,so_tien\n01/12/2026,-45000\n");
+    var big = Path.Combine(dir, "b.bin");
+    var bigBytes = new byte[700_000];
+    new Random(7).NextBytes(bigBytes);
+    File.WriteAllBytes(big, bigBytes);
+    var pw = "mật khẩu thử " + Environment.ProcessId;
+    var outPath = Path.Combine(dir, "sao-luu.tsubak");
+    var last = new TsubakProgress();
+    var m = await Tsubak.ExportAsync(outPath, "qulythuchi", 2,
+        [new TsubakSource("data/a.csv", csv), new TsubakSource("files/b.bin", big)], pw,
+        new SyncTsubakProgress(p => last = p));
+    Check(m.Encrypted && m.Entries.Length == 2 && m.Entries[1].Size == 700_000, "tsubak: xuất có mã hoá, bản kê đủ");
+    Check(last.Done == last.Total && last.Total == 2 * (ulong)(new FileInfo(csv).Length + 700_000),
+        $"tsubak: tiến độ xuất tới {last.Done}/{last.Total}");
+    Check(Tsubak.Inspect(outPath) == new TsubakInfo("qulythuchi", true, null), "tsubak: inspect không cần mật khẩu");
+    var b = await Tsubak.ImportAsync(outPath, "qulythuchi", pw);
+    Check(b.Entries[1].Data.AsSpan().SequenceEqual(bigBytes) && b.Entries[0].Path == "data/a.csv",
+        "tsubak: nhập khớp từng byte");
+    try { await Tsubak.ImportAsync(outPath, "qulythuchi", "sai mật khẩu rồi"); Check(false, "tsubak: sai mật khẩu"); }
+    catch (TsubakException e) { Check(e.Code == TsulinkError.WrongPassword, "tsubak: sai mật khẩu ⇒ WrongPassword"); }
+    try { await Tsubak.ImportAsync(outPath, "sound-db", pw); Check(false, "tsubak: sai app"); }
+    catch (TsubakException e) { Check(e is { Code: TsulinkError.Backup, Fault: TsubakFault.WrongApp }, "tsubak: sai app ⇒ Backup/WrongApp"); }
+    try { Tsubak.Inspect(csv); Check(false, "tsubak: không phải .tsubak"); }
+    catch (TsubakException e) { Check(e.Fault == TsubakFault.NotTsubak, "tsubak: không phải .tsubak ⇒ NotTsubak"); }
+    var dest = Path.Combine(dir, "bung");
+    using (var cts = new CancellationTokenSource())
+    {
+        cts.Cancel();
+        try { await Tsubak.ExtractAsync(outPath, "qulythuchi", pw, dest, ct: cts.Token); Check(false, "tsubak: huỷ"); }
+        catch (OperationCanceledException) { Check(!Directory.Exists(dest), "tsubak: huỷ ⇒ không để thư mục dở"); }
+    }
+    await Tsubak.ExtractAsync(outPath, "qulythuchi", pw, dest);
+    Check(File.ReadAllBytes(Path.Combine(dest, "files", "b.bin")).AsSpan().SequenceEqual(bigBytes), "tsubak: bung khớp từng byte");
+    try { await Tsubak.ExtractAsync(outPath, "qulythuchi", pw, dest); Check(false, "tsubak: đích đã có"); }
+    catch (TsubakException e) { Check(e.Fault == TsubakFault.Destination, "tsubak: đích đã có ⇒ Destination"); }
+
+    // Tệp mẫu do v0.8.1 ghi (conformance/, vector chỉ THÊM) vẫn mở được qua .NET.
+    var conf = Directory.GetCurrentDirectory();
+    while (conf is not null && !Directory.Exists(Path.Combine(conf, "conformance"))) conf = Path.GetDirectoryName(conf);
+    if (conf is null) { Check(false, "tsubak: không tìm thấy conformance/"); }
+    else
+    {
+        var mau = Path.Combine(conf, "conformance", "tsubak-v1-mau-enc-nhieu-khoi.tsubak");
+        // Mật khẩu thử công khai của tệp mẫu đọc từ vector (không gõ cứng trong mã).
+        using var meta = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(conf, "conformance", "tsubak-v1-mau.json")));
+        var old = await Tsubak.ImportAsync(mau, meta.RootElement.GetProperty("app").GetString()!,
+            meta.RootElement.GetProperty("password").GetString());
+        Check(old.Entries.Length == 5 && old.Entries[4].Data.Length == 150_000 && old.Manifest.CreatedAt == 1_795_000_000,
+            "tsubak: mở tệp mẫu v0.8.1 (nhiều khối secretstream)");
+    }
+}
+
 Directory.Delete(root, true);
 Console.WriteLine(failures == 0 ? "TẤT CẢ ĐẠT" : $"{failures} SAI");
 return failures == 0 ? 0 : 1;
+
+sealed class SyncTsubakProgress(Action<TsubakProgress> f) : IProgress<TsubakProgress>
+{
+    public void Report(TsubakProgress value) => f(value);
+}
 
 /// <summary>IProgress gọi ngay trên luồng báo (Progress&lt;T&gt; đẩy qua SynchronizationContext - chậm/khó kiểm).</summary>
 sealed class SyncProgress(Action<TransferProgress> f) : IProgress<TransferProgress>

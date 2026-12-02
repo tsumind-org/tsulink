@@ -58,16 +58,21 @@ job CI `Fuzz`, `cargo audit`; job `flutter-app` (Linux) giữ; thẻ `v0.8.1`. P
 Lý do: `THREAT_MODEL.md` 3.4 - bản 1 xử lý trong bộ nhớ, tệp 2 GiB làm điện thoại ít RAM hết bộ nhớ; qulythuchi cần sao lưu
 có tiến độ/huỷ (phiếu `20261202-TL2` ở qulythuchi). Việc mật mã + định dạng ⇒ lập phương án bằng Opus (Plan Mode) trước mã.
 
-- [ ] Khảo sát: khuôn bản 1 (ADR-0002) đọc/ghi theo luồng được tới đâu mà KHÔNG đổi định dạng (zip + secretstream theo khối);
+- [x] Khảo sát: khuôn bản 1 (ADR-0002) đọc/ghi theo luồng được tới đâu mà KHÔNG đổi định dạng (zip + secretstream theo khối);
       chỉ đổi định dạng (bản 2) nếu bắt buộc - khi đó ADR mới, giữ đọc bản 1, vector bản 1 không đổi
-- [ ] Lõi: API ghi/đọc/giải nén theo luồng (`Read`/`Write`), bộ nhớ đỉnh không tỉ lệ kích thước tệp; báo tiến độ (byte
+- [x] Lõi: API ghi/đọc/giải nén theo luồng (`Read`/`Write`), bộ nhớ đỉnh không tỉ lệ kích thước tệp; báo tiến độ (byte
       đã xử lý / tổng) + huỷ (`CancelToken`); huỷ hoặc lỗi giữa chừng ⇒ không để tệp dở (ghi tạm rồi đổi tên)
-- [ ] Giữ mọi giới hạn chống bom zip (≤ 100 000 mục, ≤ 2 GiB, không tin kích thước khai) + fuzz đích mới cho bộ đọc theo luồng
-- [ ] Ràng buộc (ADR-0005): C ABI + `tsulink.h`, Dart (`scripts/gen-dart-bridge.sh`, stream tiến độ), .NET `TsuMind.Link`
+- [x] Giữ mọi giới hạn chống bom zip (≤ 100 000 mục, ≤ 2 GiB, không tin kích thước khai) + fuzz đích mới cho bộ đọc theo luồng
+- [x] Ràng buộc (ADR-0005): C ABI + `tsulink.h`, Dart (`scripts/gen-dart-bridge.sh`, stream tiến độ), .NET `TsuMind.Link`
       bọc `tsubak` (export/import/inspect/extract + lỗi có kiểu); mã lỗi chỉ THÊM
-- [ ] Test: khớp từng byte với bản trong bộ nhớ, vector `tsubak-vectors-v1.json` vẫn đạt qua mọi ràng buộc; đo bộ nhớ đỉnh
+- [x] Test: khớp từng byte với bản trong bộ nhớ, vector `tsubak-vectors-v1.json` vẫn đạt qua mọi ràng buộc; đo bộ nhớ đỉnh
       với tệp lớn (≥ 1 GiB, sinh lúc test, không commit); huỷ giữa chừng không để rác
-- [ ] Cập nhật `THREAT_MODEL.md` 3.4, CHANGELOG, thẻ phiên bản; phiếu thông tin cho qulythuchi
+- [x] Cập nhật `THREAT_MODEL.md` 3.4, CHANGELOG, thẻ phiên bản; phiếu thông tin cho qulythuchi
 
 Nghiệm thu: `cargo test`, clippy/fmt, `python3 conformance/check_sas_vector.py`, .NET + Dart test xanh; CI xanh; bộ nhớ đỉnh
 khi xuất/nhập tệp 1 GiB < 64 MiB ngoài Argon2id.
+
+Kết quả (02/12/2026): khuôn GIỮ `v = 1` - ADR-0006 (ghi hai lượt + bộ ghi zip tất định `zipw`, đọc zip trong tuần tự sau
+giải mã từng khối). Đo (`bo_nho_dinh_tep_1gib`, release): ghi/bung 1 GiB đỉnh ~1 MiB không mã hoá, ~64 MiB có mã hoá
+(= Argon2id 64 MiB). Fuzz `tsubak_inner` + `tsubak_open` 2 phút mỗi đích: sạch. Dart tiến độ dùng callback `onProgress`
+(không `Stream`: frb `StreamSink` làm mất giá trị trả về) - app tự đẩy vào `StreamController` nếu cần.

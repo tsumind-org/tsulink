@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 T=${1:-60}
-TARGETS=(tsubak_open tsubak_payload sync_session discovery_announce pairing_uri)
+TARGETS=(tsubak_open tsubak_inner tsubak_payload sync_session discovery_announce pairing_uri)
 cargo +nightly fuzz build -O
 fail=0
 mkdir -p logs

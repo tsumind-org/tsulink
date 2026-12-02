@@ -209,6 +209,8 @@ abstract class RustLibApi extends BaseApi {
     required String path,
     required String app,
     required String destDir,
+    required FutureOr<void> Function(PlatformInt64, PlatformInt64) onProgress,
+    required LinkCancel cancel,
     String? password,
   });
 
@@ -216,13 +218,21 @@ abstract class RustLibApi extends BaseApi {
 
   int crateApiTsubakTsubakMinPasswordLength();
 
-  Future<TsubakBackup> crateApiTsubakTsubakRead({required String path, required String app, String? password});
+  Future<TsubakBackup> crateApiTsubakTsubakRead({
+    required String path,
+    required String app,
+    required FutureOr<void> Function(PlatformInt64, PlatformInt64) onProgress,
+    required LinkCancel cancel,
+    String? password,
+  });
 
   Future<TsubakManifest> crateApiTsubakTsubakWrite({
     required String app,
     required int schemaVersion,
     required List<TsubakSource> entries,
     required String outPath,
+    required FutureOr<void> Function(PlatformInt64, PlatformInt64) onProgress,
+    required LinkCancel cancel,
     String? password,
   });
 
@@ -1293,6 +1303,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required String path,
     required String app,
     required String destDir,
+    required FutureOr<void> Function(PlatformInt64, PlatformInt64) onProgress,
+    required LinkCancel cancel,
     String? password,
   }) {
     return handler.executeNormal(
@@ -1302,19 +1314,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(path, serializer);
           sse_encode_String(app, serializer);
           sse_encode_String(destDir, serializer);
+          sse_encode_DartFn_Inputs_i_64_i_64_Output_unit_AnyhowException(onProgress, serializer);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLinkCancel(
+            cancel,
+            serializer,
+          );
           sse_encode_opt_String(password, serializer);
           pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 43, port: port_);
         },
         codec: SseCodec(decodeSuccessData: sse_decode_tsubak_manifest, decodeErrorData: sse_decode_tsubak_error),
         constMeta: kCrateApiTsubakTsubakExtractConstMeta,
-        argValues: [path, app, destDir, password],
+        argValues: [path, app, destDir, onProgress, cancel, password],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiTsubakTsubakExtractConstMeta =>
-      const TaskConstMeta(debugName: "tsubak_extract", argNames: ["path", "app", "destDir", "password"]);
+  TaskConstMeta get kCrateApiTsubakTsubakExtractConstMeta => const TaskConstMeta(
+    debugName: "tsubak_extract",
+    argNames: ["path", "app", "destDir", "onProgress", "cancel", "password"],
+  );
 
   @override
   Future<TsubakInfo> crateApiTsubakTsubakInspect({required String path}) {
@@ -1356,26 +1375,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "tsubak_min_password_length", argNames: []);
 
   @override
-  Future<TsubakBackup> crateApiTsubakTsubakRead({required String path, required String app, String? password}) {
+  Future<TsubakBackup> crateApiTsubakTsubakRead({
+    required String path,
+    required String app,
+    required FutureOr<void> Function(PlatformInt64, PlatformInt64) onProgress,
+    required LinkCancel cancel,
+    String? password,
+  }) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(path, serializer);
           sse_encode_String(app, serializer);
+          sse_encode_DartFn_Inputs_i_64_i_64_Output_unit_AnyhowException(onProgress, serializer);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLinkCancel(
+            cancel,
+            serializer,
+          );
           sse_encode_opt_String(password, serializer);
           pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 46, port: port_);
         },
         codec: SseCodec(decodeSuccessData: sse_decode_tsubak_backup, decodeErrorData: sse_decode_tsubak_error),
         constMeta: kCrateApiTsubakTsubakReadConstMeta,
-        argValues: [path, app, password],
+        argValues: [path, app, onProgress, cancel, password],
         apiImpl: this,
       ),
     );
   }
 
   TaskConstMeta get kCrateApiTsubakTsubakReadConstMeta =>
-      const TaskConstMeta(debugName: "tsubak_read", argNames: ["path", "app", "password"]);
+      const TaskConstMeta(debugName: "tsubak_read", argNames: ["path", "app", "onProgress", "cancel", "password"]);
 
   @override
   Future<TsubakManifest> crateApiTsubakTsubakWrite({
@@ -1383,6 +1413,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required int schemaVersion,
     required List<TsubakSource> entries,
     required String outPath,
+    required FutureOr<void> Function(PlatformInt64, PlatformInt64) onProgress,
+    required LinkCancel cancel,
     String? password,
   }) {
     return handler.executeNormal(
@@ -1393,12 +1425,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_u_32(schemaVersion, serializer);
           sse_encode_list_tsubak_source(entries, serializer);
           sse_encode_String(outPath, serializer);
+          sse_encode_DartFn_Inputs_i_64_i_64_Output_unit_AnyhowException(onProgress, serializer);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLinkCancel(
+            cancel,
+            serializer,
+          );
           sse_encode_opt_String(password, serializer);
           pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 47, port: port_);
         },
         codec: SseCodec(decodeSuccessData: sse_decode_tsubak_manifest, decodeErrorData: sse_decode_tsubak_error),
         constMeta: kCrateApiTsubakTsubakWriteConstMeta,
-        argValues: [app, schemaVersion, entries, outPath, password],
+        argValues: [app, schemaVersion, entries, outPath, onProgress, cancel, password],
         apiImpl: this,
       ),
     );
@@ -1406,7 +1443,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiTsubakTsubakWriteConstMeta => const TaskConstMeta(
     debugName: "tsubak_write",
-    argNames: ["app", "schemaVersion", "entries", "outPath", "password"],
+    argNames: ["app", "schemaVersion", "entries", "outPath", "onProgress", "cancel", "password"],
   );
 
   @override
@@ -1440,6 +1477,41 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       Box<AnyhowException>? rawError;
       try {
         rawOutput = Box(await raw(arg0, arg1, arg2));
+      } catch (e, s) {
+        rawError = Box(AnyhowException("$e\n\n$s"));
+      }
+
+      final serializer = SseSerializer(generalizedFrbRustBinding);
+      assert((rawOutput != null) ^ (rawError != null));
+      if (rawOutput != null) {
+        serializer.buffer.putUint8(0);
+        sse_encode_unit(rawOutput.value, serializer);
+      } else {
+        serializer.buffer.putUint8(1);
+        sse_encode_AnyhowException(rawError!.value, serializer);
+      }
+      final output = serializer.intoRaw();
+
+      generalizedFrbRustBinding.dartFnDeliverOutput(
+        callId: callId,
+        ptr: output.ptr,
+        rustVecLen: output.rustVecLen,
+        dataLen: output.dataLen,
+      );
+    };
+  }
+
+  Future<void> Function(int, dynamic, dynamic) encode_DartFn_Inputs_i_64_i_64_Output_unit_AnyhowException(
+    FutureOr<void> Function(PlatformInt64, PlatformInt64) raw,
+  ) {
+    return (callId, rawArg0, rawArg1) async {
+      final arg0 = dco_decode_i_64(rawArg0);
+      final arg1 = dco_decode_i_64(rawArg1);
+
+      Box<void>? rawOutput;
+      Box<AnyhowException>? rawError;
+      try {
+        rawOutput = Box(await raw(arg0, arg1));
       } catch (e, s) {
         rawError = Box(AnyhowException("$e\n\n$s"));
       }
@@ -1595,6 +1667,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   FutureOr<void> Function(String, PlatformInt64, PlatformInt64)
   dco_decode_DartFn_Inputs_String_i_64_i_64_Output_unit_AnyhowException(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError('');
+  }
+
+  @protected
+  FutureOr<void> Function(PlatformInt64, PlatformInt64) dco_decode_DartFn_Inputs_i_64_i_64_Output_unit_AnyhowException(
+    dynamic raw,
+  ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     throw UnimplementedError('');
   }
@@ -2608,6 +2688,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_DartOpaque(encode_DartFn_Inputs_String_i_64_i_64_Output_unit_AnyhowException(self), serializer);
+  }
+
+  @protected
+  void sse_encode_DartFn_Inputs_i_64_i_64_Output_unit_AnyhowException(
+    FutureOr<void> Function(PlatformInt64, PlatformInt64) self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_DartOpaque(encode_DartFn_Inputs_i_64_i_64_Output_unit_AnyhowException(self), serializer);
   }
 
   @protected

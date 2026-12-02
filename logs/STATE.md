@@ -13,11 +13,20 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase P7 trong `docs/PLAN.md` (`.tsubak` theo luồng + tiến độ/huỷ, .NET bọc `tsubak` - lập phương án bằng Opus).
-> P6 còn: thử thật Android ↔ Windows (👤 hai máy), CI Windows khi có runner rẻ. Màn "Đồng bộ thiết bị": phiếu TL3 giao `tsudev-ui-flutter`. Chờ chủ dự án: Dependabot #11 (codeql-action/upload-sarif 4.39.4 → 4.39.5) và #12 (blake3 1.8.7 →
-> 1.8.8, zip 9.8.2 → 9.9.0), cả hai CI xanh 6/6. Fuzz dài trước phát hành: `./fuzz/run.sh 1800` (nightly + cargo-fuzz).
+> **Bước tiếp (phiên sau)**: P7 xong trên nhánh `feat/p7-tsubak-luong` (PR → thẻ `v0.9.0` → phiếu TL4 cho qulythuchi). Sau đó:
+> P6 còn: thử thật Android ↔ Windows (👤 hai máy), CI Windows khi có runner rẻ. Màn "Đồng bộ thiết bị": phiếu TL3 giao `tsudev-ui-flutter`. Dependabot #11, #23 đã gộp (02/12). Fuzz dài trước phát hành: `./fuzz/run.sh 1800` (nightly + cargo-fuzz).
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 02/12/2026 - Dependabot #11 (upload-sarif 4.39.5, SHA `915412ff` khớp thẻ) và #23 (nhóm cargo) đã gộp squash bởi phiên điều phối
+  `projects-20` theo yêu cầu chủ dự án; P7 rebase lên `06891aa`.
+
+- 02/12/2026 - P7, 0.9.0: `.tsubak` theo luồng GIỮ khuôn `v = 1` (ADR-0006): ghi hai lượt + bộ ghi zip tất định `tsubak/zipw.rs`
+  (zip64 > 65 535 mục), `TS 01` theo khối (`StreamEncryptor/Decryptor`, khớp 36 vector + mọi `must_fail`), đọc zip trong tuần tự;
+  `tsubak::Control` (tiến độ + huỷ), `Fault::SourceChanged` = 10. C ABI `tsulink_tsubak_{write_ex,extract_ex,read}`; .NET `Tsubak.*`
+  (lỗi có kiểu `TsubakException`); Dart `onProgress` + `LinkCancel`. Vector tệp `conformance/tsubak-v1-mau-*.tsubak` (do v0.8.1 ghi)
+  chạy qua lõi/.NET/Dart. Đo 1 GiB: đỉnh ~1 MiB (+ Argon2id 64 MiB khi mã hoá). Fuzz `tsubak_inner` mới. Bẫy: deflate cho
+  ra byte khác khi chia đầu vào khác ⇒ hai lượt phải nạp cùng khối 64 KiB.
 
 - 02/12/2026 - TM7b đóng (B10 + email TM10: không áp dụng - repo không có updater, không có địa chỉ email); P6: job CI
   `flutter-apk` dựng APK tối giản, kiểm `libtsulink_dart.so` arm64-v8a/armeabi-v7a/x86_64 (`scripts/smoke-flutter-app.sh apk`), không bắt buộc trong ruleset (job nặng
