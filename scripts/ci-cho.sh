@@ -5,9 +5,11 @@
 #   GH_TOKEN=$(gh auth token --user <tk>) ./scripts/ci-cho.sh <số PR> [<số PR>...]
 #
 # Mỗi vòng (5 phút, tối đa CI_CHO_GIO giờ, mặc định 6):
-#   1. githubstatus.com: Actions không `operational` ⇒ chỉ chờ, không làm gì.
-#   2. Actions bình thường mà commit đầu PR chưa có lần chạy CI nào sau CI_CHO_TRE phút (mặc định 10) ⇒ sự kiện đã
-#      mất: gọi `gh workflow run <workflow> --ref <nhánh>` MỘT lần cho SHA đó (workflow phải có `workflow_dispatch`).
+#   1. githubstatus.com: ghi trạng thái Actions vào nhật ký (chẩn đoán).
+#   2. Commit đầu PR chưa có lần chạy CI nào sau CI_CHO_TRE phút (mặc định 10) ⇒ sự kiện `pull_request` bị trễ/mất:
+#      gọi `gh workflow run <workflow> --ref <nhánh>` MỘT lần cho SHA đó (workflow phải có `workflow_dispatch`).
+#      Đo 03/12/2026: lúc Actions `major_outage`, sự kiện PR không sinh run nhưng dispatch qua API vẫn tạo run ngay
+#      (job xếp hàng tới khi có runner).
 #   3. Mọi PR có check và không còn check nào đang chạy ⇒ in kết quả, thoát (0 = xanh hết, 1 = có check đỏ).
 # KHÔNG đẩy commit rỗng, KHÔNG lách ruleset. Hết giờ ⇒ thoát 8.
 set -euo pipefail
@@ -37,8 +39,8 @@ while :; do
     so_run=$(gh api "repos/$REPO/actions/runs?head_sha=$sha&per_page=1" --jq .total_count)
     if [[ "$so_run" == 0 ]]; then
       : "${THAY_LUC[$sha]:=$now}"
-      if [[ "$status" == operational && -z "${DA_GOI[$sha]:-}" ]] && (( now - THAY_LUC[$sha] >= TRE )); then
-        echo "ci-cho: PR #$pr ($sha) không có lần chạy sau ${TRE}s khi Actions bình thường ⇒ gọi $WORKFLOW --ref $nhanh"
+      if [[ -z "${DA_GOI[$sha]:-}" ]] && (( now - THAY_LUC[$sha] >= TRE )); then
+        echo "ci-cho: PR #$pr ($sha) không có lần chạy sau ${TRE}s (Actions=$status) ⇒ gọi $WORKFLOW --ref $nhanh"
         gh workflow run "$WORKFLOW" --ref "$nhanh" && DA_GOI[$sha]=1
       fi
       continue
