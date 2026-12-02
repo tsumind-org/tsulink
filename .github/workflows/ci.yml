@@ -218,5 +218,24 @@ jobs:
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - name: JDK 17 có sẵn trên runner (Android SDK + NDK dùng bản cài sẵn của runner)
         run: echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+      - name: Cache Gradle (Maven Central trả 429 cho IP runner dùng chung)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('bindings/dart/android/build.gradle') }}
+          restore-keys: gradle-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
       - name: APK tối giản phải có libtsulink_dart.so cho mọi ABI (phiếu TB2)
-        run: ./scripts/smoke-flutter-app.sh apk
+        # Thử lại CHỈ khi kho Maven trả 429 (giới hạn tần suất); lỗi dựng/thiếu thư viện thì đỏ ngay.
+        run: |
+          set -uo pipefail
+          for lan in 1 2 3; do
+            ./scripts/smoke-flutter-app.sh apk 2>&1 | tee "$RUNNER_TEMP/apk.log"
+            rc=${PIPESTATUS[0]}
+            [[ "$rc" -eq 0 ]] && exit 0
+            grep -q "status code 429" "$RUNNER_TEMP/apk.log" || exit "$rc"
+            echo "::warning::Maven trả 429 (lần $lan) - chờ $((lan * 90)) giây rồi thử lại"
+            sleep $((lan * 90))
+          done
+          exit 1
