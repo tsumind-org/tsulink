@@ -49,6 +49,8 @@ cargo build --release -p tsulink-capi && (cd bindings/dotnet/TsuMind.Link.Smoke 
   `await RustLib.init()`, rồi `LinkNode.open(...)`; sao lưu `.tsubak`: `tsubakWrite(...)`/`tsubakInspect`/`tsubakRead`/
   `tsubakExtract` (Argon2id chạy luồng nền; tệp lớn đưa bằng `TsubakSource(srcPath: ...)`). Chưa chạy trên Flutter web
   (plugin FFI) - app web cần đường thay thế. Cần Rust trên máy dựng (cargokit dựng lõi theo đích).
+  Android: khám phá cần app giữ `MulticastLock` khi màn đồng bộ mở. App mẫu đầy đủ: `bindings/dart/example`
+  (app thử thật, bảng kiểm `docs/THU_THAT.md`).
 - **.NET**: tham chiếu `bindings/dotnet/TsuMind.Link`, đặt `tsulink.dll`/`libtsulink.so` (dựng từ `tsulink-capi`) cạnh
   tệp chạy; `TsulinkNode.Open(...)`.
 - **C**: `crates/tsulink-capi/include/tsulink.h`.
