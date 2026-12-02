@@ -13,7 +13,7 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: P7 xong trên nhánh `feat/p7-tsubak-luong` (PR → thẻ `v0.9.0` → phiếu TL4 cho qulythuchi). Sau đó:
+> **Bước tiếp (phiên sau)**: P7 xong - PR #26 gộp (`a54ede6`), thẻ `v0.9.0`, phiếu TL4 cho qulythuchi. Tiếp:
 > P6 còn: thử thật Android ↔ Windows (👤 hai máy), CI Windows khi có runner rẻ. Màn "Đồng bộ thiết bị": phiếu TL3 giao `tsudev-ui-flutter`. Dependabot #11, #23 đã gộp (02/12). Fuzz dài trước phát hành: `./fuzz/run.sh 1800` (nightly + cargo-fuzz).
 
 ## Đã hoàn thành (mới nhất trên cùng)
