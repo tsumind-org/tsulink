@@ -13,12 +13,12 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Khi có thẻ bộ quy ước `v12.3.0`** (PR #194 bộ quy ước chờ chủ dự án): `./scripts/sync-standards.sh --ref v12.3.0`,
+> **Khi có thẻ bộ quy ước `v12.3.0`** (03:45 03/12: PR #194 bộ quy ước đã APPROVED + CLEAN, 👤 chủ dự án gộp + gắn thẻ; `gh event listen` trả 403 - bản xem trước chưa bật cho tài khoản): `./scripts/sync-standards.sh --ref v12.3.0`,
 > xoá `scripts/ci-cho.sh` riêng (dùng `.standards/scripts/ci-cho.sh`), `network-egress.json` đặt `"kind": "library"` +
 > `"update_hosts": []` - phiếu `logs/handover/20261203-KN1_ci-cho-v12-3-0-thay-script-rieng.md`.
 >
 > **Bước tiếp (phiên sau)**: P6 còn 👤 thử thật hai máy theo `docs/THU_THAT.md` - tải artifact `tsulink-thu-apk` +
-> `tsulink-thu-windows` ở lần chạy CI trên `main` của commit `7262066` (run 46853812811, giữ 14 ngày), dán nhật ký hai máy vào phiếu.
+> `tsulink-thu-windows` ở lần chạy CI trên `main` của commit `7262066` (run 46853812811, artifact còn tới 16/12/2026), dán nhật ký hai máy vào phiếu.
 > Màn "Đồng bộ thiết bị": phiếu TL3 (chưa bắt đầu ở `tsudev-ui-flutter`). Fuzz dài trước phát hành: `./fuzz/run.sh 1800`.
 
 ## Đã hoàn thành (mới nhất trên cùng)
