@@ -13,12 +13,14 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: P6 - app thử thật `bindings/dart/example` + `docs/THU_THAT.md` + job CI `flutter-windows` (PR
-> nhánh `feat/p6-app-thu-that`; sửa workflow ⇒ chờ chủ dự án duyệt). 👤 chủ dự án: tải artifact `tsulink-thu-apk` +
-> `tsulink-thu-windows`, chạy bảng kiểm `docs/THU_THAT.md`, dán nhật ký hai máy. Màn "Đồng bộ thiết bị": phiếu TL3 (chưa bắt đầu ở
-> `tsudev-ui-flutter`). Fuzz dài trước phát hành: `./fuzz/run.sh 1800`.
+> **Bước tiếp (phiên sau)**: P6 còn 👤 thử thật hai máy theo `docs/THU_THAT.md` - tải artifact `tsulink-thu-apk` +
+> `tsulink-thu-windows` ở lần chạy CI trên `main` của commit `7262066` (run 46853812811, giữ 14 ngày), dán nhật ký hai máy vào phiếu.
+> Màn "Đồng bộ thiết bị": phiếu TL3 (chưa bắt đầu ở `tsudev-ui-flutter`). Fuzz dài trước phát hành: `./fuzz/run.sh 1800`.
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 02/12/2026 - PR #28 merge squash `7262066` (chủ dự án chạy lệnh merge sau khi agent kiểm điều kiện ADR-0002: 15/15 check xanh,
+  CLEAN, workflow chỉ thêm job dựng + artifact). Chủ dự án uỷ quyền agent tự chọn phương án cho các việc còn lại.
 
 - 02/12/2026 - P6: app thử thật `bindings/dart/example` (Android + Windows; ghép đôi QR/so mã số, khám phá + `MulticastLock`,
   bản ghi/tệp, đồng bộ hai lượt để lấy tệp, `.tsubak` xuất/nhập, nhật ký chép được) + bảng kiểm `docs/THU_THAT.md` (đối chiếu
