@@ -74,6 +74,20 @@ internal static unsafe partial class Native
     [LibraryImport(Lib)] internal static partial int tsulink_discovery_next(nint d, ulong waitMs, nint cancel, out nint json);
     [LibraryImport(Lib)] internal static partial void tsulink_discovery_free(nint d);
 
+    [LibraryImport(Lib)] internal static partial int tsulink_last_error_detail();
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int tsulink_tsubak_inspect(string path, out nint json);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int tsulink_tsubak_write_ex(string requestJson, string? password,
+        delegate* unmanaged[Cdecl]<nint, ulong, ulong, void> progress, nint user, nint cancel, out nint json);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int tsulink_tsubak_extract_ex(string path, string app, string? password, string destDir,
+        delegate* unmanaged[Cdecl]<nint, ulong, ulong, void> progress, nint user, nint cancel, out nint json);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int tsulink_tsubak_read(string path, string app, string? password,
+        delegate* unmanaged[Cdecl]<nint, ulong, ulong, void> progress, nint user, nint cancel,
+        out nint manifestJson, out nint data, out nuint len);
+
     /// <summary>Đọc rồi giải phóng chuỗi do thư viện trả (NULL ⇒ null).</summary>
     internal static string? Take(nint p)
     {

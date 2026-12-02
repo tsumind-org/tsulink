@@ -58,6 +58,7 @@ extern "C" {
 #define TSULINK_TSUBAK_CORRUPT 7
 #define TSULINK_TSUBAK_DUPLICATE_PATH 8
 #define TSULINK_TSUBAK_DESTINATION 9
+#define TSULINK_TSUBAK_SOURCE_CHANGED 10
 
 typedef struct TsulinkNode TsulinkNode;
 typedef struct TsulinkCancel TsulinkCancel;
@@ -68,6 +69,8 @@ typedef struct TsulinkDiscovery TsulinkDiscovery;
 
 /* (user, BLAKE3 tệp, byte đã có, tổng byte) */
 typedef void (*TsulinkProgressCb)(void *user, const char *hash, uint64_t done, uint64_t total);
+/* .tsubak: (user, byte đã xử lý, tổng byte) - gọi trên luồng đang chạy hàm, tối đa ~1000 lần */
+typedef void (*TsulinkTsubakProgressCb)(void *user, uint64_t done, uint64_t total);
 
 /* ---- chung ---- */
 const char *tsulink_version(void);
@@ -139,6 +142,17 @@ int32_t tsulink_tsubak_inspect(const char *path, char **out_json);
 int32_t tsulink_tsubak_write(const char *request_json, const char *password_or_null, char **out_manifest_json);
 int32_t tsulink_tsubak_extract(const char *path, const char *app, const char *password_or_null, const char *dest_dir,
                                char **out_manifest_json);
+/* Theo luồng (ADR-0006): bộ nhớ không tỉ lệ kích thước tệp; progress/user/cancel có thể NULL; huỷ ⇒
+ * TSULINK_E_CANCELLED, không để lại tệp/thư mục dở. read: nội dung mọi tệp nối liền theo thứ tự entries của bản kê
+ * (cắt theo size), giải phóng bằng tsulink_bytes_free. */
+int32_t tsulink_tsubak_write_ex(const char *request_json, const char *password_or_null, TsulinkTsubakProgressCb progress,
+                                void *user, const TsulinkCancel *cancel, char **out_manifest_json);
+int32_t tsulink_tsubak_extract_ex(const char *path, const char *app, const char *password_or_null, const char *dest_dir,
+                                  TsulinkTsubakProgressCb progress, void *user, const TsulinkCancel *cancel,
+                                  char **out_manifest_json);
+int32_t tsulink_tsubak_read(const char *path, const char *app, const char *password_or_null,
+                            TsulinkTsubakProgressCb progress, void *user, const TsulinkCancel *cancel,
+                            char **out_manifest_json, uint8_t **out_data, size_t *out_len);
 
 #ifdef __cplusplus
 }
