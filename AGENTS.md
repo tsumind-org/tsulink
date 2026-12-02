@@ -78,5 +78,5 @@ python3 conformance/check_sas_vector.py
   (CI so `git diff`). Mã lỗi `Error::code()` chỉ THÊM. flutter_rust_bridge ghim `=2.13.0` ở crate + pubspec + CI.
 - CI "kẹt" (PR không có check > 10 phút): xem githubstatus TRƯỚC; chạy nền MỘT lần
   `GH_TOKEN=$(gh auth token --user tsudev-tsudev) ./scripts/ci-cho.sh <PR>...` (tự `workflow_dispatch` khi sự kiện PR bị mất).
-  KHÔNG commit rỗng, không đóng/mở PR lặp, không bypass ruleset (AKB `ISS-20261203-0124-95b0`, phiếu bộ quy ước `20261203-KN1`).
+  KHÔNG commit rỗng, không đóng/mở PR lặp, không bypass ruleset (AKB `ISS-20261203-0124-95b0`, phiếu bộ quy ước `20261203-KN3` bổ sung `KN2`).
 - Test mạng (node, C ABI, .NET, Dart) nối qua địa chỉ mạng nội bộ của máy chạy - KHÔNG nới luật L1 cho loopback.
