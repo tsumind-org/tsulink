@@ -25,6 +25,9 @@
 
 - 03/12/2026 - HD1, 0.10.0: `Node::open_with_store(cfg, Arc<dyn RowStore>, ...)` cho app cắm kho mã hoá (tsutmylink D2),
   `RowStore` cho `Box`/`Arc`, `Node::write` vượt mốc phiên bản đang có; test hai `Node` với `InMemoryRowStore` qua mạng nội bộ.
+  PR #31 (`8afaf74`), thẻ + Release `v0.10.0`; phiếu trả lời `20261203-HD1R` đặt ở tsutmylink. PR #32 SYNC12 (`bf9352c`).
+  Sự cố GitHub Actions 02-03/12: thêm `workflow_dispatch` + `scripts/ci-cho.sh` (AKB ISS-20261203-0124-95b0, phiếu bộ quy ước KN3);
+  `pin-project-lite` 0.2.18 bị yank ⇒ 0.2.19 ở CẢ `Cargo.lock` và `fuzz/Cargo.lock` (cargo audit kiểm cả hai).
 - 03/12/2026 - SYNC12: bộ quy ước v11.4.0 → v12.1.0 (ADR-0007/0008/0009); phiếu NB1R (`network-egress.json`, `local_network`,
   app thử `allowBackup="false"`, cargokit `scan_exclude`) và UT1 (không job macOS/iOS/đóng gói Linux; ARCHITECTURE theo ADR-0009) XONG.
   `update_hosts: ["github.com"]` tạm vì cổng chưa có lối thư viện - phiếu `20261203-LO2` ở tsumind-standards (bẫy sync cũ bỏ sót script: phiếu LO1 của tsuguard, cùng gặp).
