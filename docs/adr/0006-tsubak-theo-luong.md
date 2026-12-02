@@ -36,7 +36,7 @@ Không. Ba điểm của bản 1 vốn đọc/ghi tuần tự được:
 6. **Bản rõ ra trước khi xác thực trọn tệp**: từng khối đã xác thực (sửa/tráo khối ⇒ lỗi ngay), chỉ còn cắt cụt chưa
    biết tới cuối ⇒ không API nào công bố dữ liệu trước khi `TAG_FINAL` + SHA-256/kích thước mọi tệp + bản kê khớp:
    `read` trả kết quả ở cuối, `extract` bung vào thư mục tạm rồi mới đổi tên.
-7. **Tiến độ/huỷ**: `tsubak::Control { cancel: Option<&node::CancelToken>, progress: Option<&mut dyn FnMut(Progress)> }`.
+7. **Tiến độ/huỷ**: `tsubak::Control { cancel: Option<node::CancelToken>, progress: Option<Box<dyn FnMut(Progress)>> }`.
    Kiểm huỷ mỗi khối ≤ 64 KiB; huỷ ⇒ `Error::Cancelled` (mã 20 sẵn có), xoá tệp/thư mục tạm. Argon2id (vài giây) không
    ngắt giữa chừng được - kiểm trước và sau. Tiến độ: xuất = byte nguồn đã đọc qua hai lượt / 2 × tổng; nhập/bung =
    byte `.tsubak` đã đọc / kích thước tệp; báo tối đa ~1000 lần (mỗi 0,1 %) + lần cuối.
@@ -51,4 +51,4 @@ Không. Ba điểm của bản 1 vốn đọc/ghi tuần tự được:
 - Nghiệm thu: xuất/bung tệp 1 GiB với bộ nhớ đỉnh < 64 MiB ngoài Argon2id (test `#[ignore]`, chạy tay + CI riêng).
 - Fuzz thêm đích bộ đọc zip tuần tự (đường mã hoá không fuzz xuyên được AEAD).
 - Mã lỗi chỉ THÊM: `Fault::SourceChanged` = 10.
-- Ràng buộc (ADR-0005): C ABI thêm hàm `_ex` nhận callback tiến độ + thẻ huỷ; Dart `Stream` tiến độ; .NET bọc `tsubak`.
+- Ràng buộc (ADR-0005): C ABI thêm hàm `_ex` nhận callback tiến độ + thẻ huỷ; Dart callback `onProgress` + `LinkCancel` (không `Stream`: app tự đẩy vào `StreamController` nếu cần); .NET bọc `tsubak`.

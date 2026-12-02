@@ -3,8 +3,8 @@
 > Mô hình mối đe doạ (STRIDE) cho thư viện `tsulink` theo `LANGUAGE_SELECTION.md` 5.2 điểm 5 và `SECURITY_BASELINE.md`.
 > Chuẩn giao thức: `.standards/docs/LOCAL_SYNC.md`. Cập nhật file này TRƯỚC khi đổi mã chạm mạng, định dạng tệp hay quyền.
 >
-> Phiên bản tài liệu: 1 - 02/12/2026 (Phase SYNC11). Rà lại khi: thêm vận chuyển mới (BLE, WebRTC cho `@tsumind/link`),
-> `.tsubak` v2 theo luồng, đổi bộ mật mã, hay một nền tảng mới tới giai đoạn (`docs/ARCHITECTURE.md`).
+> Phiên bản tài liệu: 2 - 02/12/2026 (Phase P7: `.tsubak` theo luồng, ADR-0006). Rà lại khi: thêm vận chuyển mới (BLE,
+> WebRTC cho `@tsumind/link`), `.tsubak` v2, đổi bộ mật mã, hay một nền tảng mới tới giai đoạn (`docs/ARCHITECTURE.md`).
 
 ## 1. Phạm vi và tài sản
 
@@ -31,7 +31,7 @@ nền tảng (`LOCAL_SYNC.md` mục 2).
 | B4 | Tin ghép đôi (`tsulink-pair/1`): mã, cam kết, nonce | Máy chưa ghép đôi đã qua TLS | `session` (khung JSON ≤ 64 KiB) | gián tiếp qua `frame` trong `sync_session` |
 | B5 | Phiên đồng bộ: khung độ dài + JSON, lô bản ghi, tin Automerge, bảng khối, khối tệp | Thiết bị ĐÃ ghép đôi (có thể bị chiếm/hỏng) | `frame`, `sync`, `sync::file`, `automerge` | `sync_session` |
 | B6 | Tệp `.tsubak` người dùng chọn: zip ngoài, `tsubak.json`, các mục | Bất kỳ ai gửi được tệp cho người dùng | `tsubak::inspect`/`import`/`extract` | `tsubak_open` |
-| B7 | Bản mã `TS 01` (`payload.ts01`) | Như B6 | `tsubak::crypto::decrypt` | `tsubak_payload` |
+| B7 | Bản mã `TS 01` (`payload.ts01`) + zip trong đọc tuần tự | Như B6 | `tsubak::crypto::decrypt`, `StreamDecryptor`, `read_sequential` | `tsubak_payload`, `tsubak_inner` |
 | B8 | Tệp trên đĩa của chính app (`rows.jsonl`, `rows-meta.json`, `devices.json`, tệp `.tsulink-part`) | Mã độc cùng người dùng hệ điều hành, đĩa hỏng | `store`, `sync::file::Receiver::open` | - (test tệp hỏng trong `store`) |
 | B9 | Lời gọi qua C ABI / Dart (con trỏ, độ dài, chuỗi UTF-8) | App gọi sai | `tsulink-capi` (`unsafe` có `// SAFETY:`), mã sinh frb | - (test .NET/Dart trọn đường) |
 
@@ -72,14 +72,18 @@ Giả định: thiết bị bên kia đã ghép đôi nhưng có thể bị chi�
 | D | Hoảng (`panic`) khi dữ liệu hỏng | Không `unwrap` trên dữ liệu vào; fuzz `sync_session` chạy trọn `sync::run` cả hai vai với luồng tuỳ ý | `automerge` là phụ thuộc ngoài - fuzz phủ qua `sync_docs` |
 | E | Khác lược đồ gây hỏng dữ liệu | Bắt tay `proto` + `app` + `schema_version`; khác ⇒ dừng (L5) | - |
 
-### 3.4. Sao lưu `.tsubak` (B6, B7) - ADR-0002
+### 3.4. Sao lưu `.tsubak` (B6, B7) - ADR-0002, ADR-0006
 
 | Mối | Kịch bản | Biện pháp | Còn lại |
 | --- | --- | --- | --- |
 | T | Zip Slip (`../`, đường tuyệt đối, ổ Windows, `\`) | `valid_path` + `enclosed_name`; từ chối tên trùng, tệp lạ ngoài bản kê; `extract` ghi thư mục tạm rồi đổi tên | - |
 | T | Sửa nội dung tệp không mã hoá | SHA-256 + kích thước từng mục theo bản kê | Bản không mã hoá không có chữ ký - ai sửa cả bản kê thì app nhận (người dùng chọn không mã hoá) |
 | T/I | Sửa/đọc bản mã hoá | XChaCha20-Poly1305 secretstream, AAD gắn `app` + loại + id; Argon2id ≥ 64 MiB/3 lượt; sai ⇒ `WrongPassword`/`ChecksumMismatch`, không trả dữ liệu dở | Mật khẩu yếu: chặn < 10 ký tự sau NFKC |
-| D | Bom zip, quá nhiều mục | ≤ 100 000 mục, ≤ 2 GiB sau giải nén, đọc có giới hạn (không tin kích thước khai) | Bản 1 xử lý trong bộ nhớ: tệp 2 GiB làm điện thoại ít RAM hết bộ nhớ - người dùng tự chọn tệp; bản 2 theo luồng (PLAN Phase P6) |
+| D | Bom zip, quá nhiều mục | ≤ 100 000 mục, ≤ 2 GiB sau giải nén đếm trên byte thực (không tin kích thước khai); bản kê ≤ 128 MiB, `payload.ts01` ≤ 2,5 GiB | - |
+| D | Tệp lớn làm điện thoại ít RAM hết bộ nhớ | Theo luồng (ADR-0006, 0.9.0): khối 64 KiB, đỉnh ~1 MiB + Argon2id; `extract_with` cho tệp lớn | `read_file`/`import` vẫn trả nội dung trong bộ nhớ (theo ý nghĩa API) - app dùng `extract` cho tệp lớn |
+| T | Cắt cụt bản mã khi đọc theo luồng (bản rõ ra trước khi biết hết tệp) | Mỗi khối secretstream tự xác thực; phải đọc tới `TAG_FINAL` + khớp SHA-256/bản kê mới trả `Ok`; `extract` bung vào thư mục tạm, chỉ đổi tên khi đạt | - |
+| T | Tệp nguồn bị sửa trong lúc sao lưu (hai lượt) | Lượt ghi tính lại SHA-256/CRC/kích thước/kích thước nén ⇒ `SourceChanged`, xoá tệp tạm | - |
+| D | Zip trong độc sau AEAD (người có mật khẩu tự dựng) | Đọc tuần tự với cùng trần + từ chối data descriptor; fuzz `tsubak_inner` | - |
 | D | Tham số KDF độc (`ops`/`mem` khổng lồ) | `parse_kdf_params` kiểm trần trước khi suy khoá | - |
 | I | Lộ tên/số tệp trong bản mã hoá | Chỉ `tsubak.json` công khai (`format`, `v`, `app`, `kdf`) | Kích thước bản mã lộ cỡ dữ liệu |
 
@@ -110,7 +114,7 @@ Hậu lượng tử: TLS hiện dùng nhà cung cấp `ring` (X25519/P-256, chư
 
 ## 5. Kiểm chứng
 
-- Fuzz (`fuzz/`, nightly + `cargo-fuzz`): `tsubak_open`, `tsubak_payload`, `sync_session`, `discovery_announce`,
+- Fuzz (`fuzz/`, nightly + `cargo-fuzz`): `tsubak_open`, `tsubak_inner`, `tsubak_payload`, `sync_session`, `discovery_announce`,
   `pairing_uri`. CI chạy mỗi đích 45 giây ở mọi PR (job `Fuzz`); trước phát hành chạy dài: `./fuzz/run.sh 1800`.
 - Test tệp hỏng: `tsubak/tests.rs` (Zip Slip, bom, sai mật khẩu, vector chéo), `store` (nhật ký hỏng), `sync/tests.rs`
   (đứt giữa chừng, khối hỏng).

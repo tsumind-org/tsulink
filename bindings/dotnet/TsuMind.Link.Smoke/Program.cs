@@ -21,7 +21,7 @@ void Check(bool ok, string what)
 }
 
 Console.WriteLine($"tsulink {Tsulink.Version}");
-Check(Tsulink.Version == "0.8.1", "phiên bản native = 0.8.1");
+Check(Tsulink.Version == "0.9.0", "phiên bản native = 0.9.0");
 var ip = Tsulink.LocalIps().FirstOrDefault(i => !i.Contains(':'));
 var root = Path.Combine(Path.GetTempPath(), "tsulink-dotnet-" + Guid.NewGuid().ToString("N"));
 

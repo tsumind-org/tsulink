@@ -24,5 +24,5 @@
 ## Hệ quả
 
 - Bản 1 xử lý trong bộ nhớ (trần 2 GiB). App có kho tệp lớn hơn ⇒ bản 2 dùng secretstream theo luồng (khuôn `TS 01`
-  vốn đã chia khối 64 KiB), cần ADR mới.
+  vốn đã chia khối 64 KiB), cần ADR mới. **02/12/2026**: ADR-0006 - đọc/ghi theo luồng mà KHÔNG cần bản 2 (trần giữ 2 GiB).
 - Đổi bất kỳ điểm nào ở mục 1-3 ⇒ `v = 2` + ADR + vector mới; bản 1 vẫn phải mở được.

@@ -4,6 +4,28 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ## [Chưa phát hành]
 
+## [0.9.0] - 02/12/2026
+
+### Thêm
+
+- `.tsubak` theo luồng (ADR-0006, Phase P7): `write_file_with`, `read_file_with`, `extract_with` + `tsubak::Control`
+  (tiến độ `Progress { done, total }`, huỷ bằng `node::CancelToken` ⇒ `Error::Cancelled`, không để lại tệp/thư mục dở).
+  Bộ nhớ đỉnh không tỉ lệ kích thước tệp: tệp 1 GiB ~1 MiB không mã hoá, ~64 MiB có mã hoá (gần như toàn bộ là Argon2id).
+- `Fault::SourceChanged` (mã phụ 10): tệp nguồn bị sửa giữa lượt băm và lượt ghi.
+- C ABI: `tsulink_tsubak_write_ex`, `tsulink_tsubak_extract_ex`, `tsulink_tsubak_read` (+ `TsulinkTsubakProgressCb`,
+  `TSULINK_TSUBAK_SOURCE_CHANGED`).
+- .NET `TsuMind.Link`: `Tsubak.Inspect/ExportAsync/ImportAsync/ExtractAsync`, `TsubakException` (`Code` + `Fault`),
+  `IProgress<TsubakProgress>` + `CancellationToken`.
+- Dart: `onProgress` + `cancel` (`LinkCancel`) cho `tsubakWrite/Read/Extract`; `TsubakProgress`, `TsubakCancelled`,
+  `TsubakSourceChanged`.
+- Vector tệp `conformance/tsubak-v1-mau-*.tsubak` (do v0.8.1 ghi) chạy qua lõi, .NET và Dart; đích fuzz `tsubak_inner`.
+
+### Đổi
+
+- Khuôn `.tsubak` GIỮ `v = 1` (đọc/ghi lẫn nhau với 0.3-0.8). Zip do bộ ghi tất định riêng (`tsubak/zipw.rs`, zip64 khi
+  > 65 535 mục); `payload.ts01` lưu Stored thay vì Deflated (bản mã không nén được). `inspect_file` chỉ đọc thư mục
+  trung tâm + bản kê.
+
 ## [0.8.1] - 02/12/2026
 
 ### Thêm
