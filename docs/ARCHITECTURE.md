@@ -30,8 +30,12 @@ Chuẩn: `LANGUAGE_SELECTION.md` 5.3 (bộ quy ước v11.1.0). Ghi 02/12/2026 (
   nó (sound-db, qulythuchi, ...): thư viện không đi trước app.
 - **GĐ1 (hiện tại)**: Android + Windows - lõi Rust, C ABI cho .NET (Windows), plugin Flutter (Android, Windows).
   Web/PWA qua gói `@tsumind/link` (WebRTC, `LOCAL_SYNC.md` mục 5) chưa làm - mở Phase khi có app web cần.
-- **GĐ2**: Linux (Flutter desktop).
-- **GĐ3**: macOS + iOS - sớm nhất khi có máy Mac + Apple Developer Program (`PRODUCT_POLICY.md` mục 2.1).
+- **Thứ tự TUYỆT ĐỐI (ADR-0009, bộ quy ước v12.0.0, 03/12/2026 - phiếu UT1)**: Windows → Android. Thư viện không có
+  website riêng (mục 3) nên bước "Website" thuộc app dùng `tsulink`. Ngày đạt cổng Windows: chưa (theo app đầu tiên
+  phát hành ổn định trên Windows có dùng `tsulink`).
+- **Linux, macOS, iOS: tạm dừng phát triển - chờ chủ dự án ấn định** (không tự chọn ngày). Có ngày ⇒ Phase `⏰` trong
+  `docs/PLAN.md` + dòng `Lịch nền tảng (ADR-0009): <nền tảng> từ DD/MM/YYYY` ở đây. Lotus Share (ngoại lệ Linux song
+  song) chưa dùng `tsulink`.
 
 **Đã có sẵn, giữ nguyên (điểm 4)**: plugin `bindings/dart` đã khai cả `linux`, `ios`, `macos` (khung cargokit) - giữ, không
 gỡ, không thêm việc mới cho các nền tảng đó trước giai đoạn. Chưa phát hành lên NuGet/pub.dev/crates.io; app dùng qua thẻ git.
@@ -41,8 +45,8 @@ gỡ, không thêm việc mới cho các nền tảng đó trước giai đoạn
 | Job | Nền tảng | Quyết định |
 | --- | --- | --- |
 | `rust`, `dart`, `dotnet`, `fuzz`, `audit` | Kiểm lõi + ràng buộc trên runner Linux (lõi không phụ thuộc nền tảng) | Giữ |
-| `flutter-app` (dựng app tối giản `flutter build linux`) | Linux - GĐ2 | Giữ (điểm 3: job "dựng được" rẻ đã có `MAY` giữ): runner Ubuntu 0 đồng, là job duy nhất bắt lỗi cargokit chép thư viện vào bundle (phiếu TB2) - lỗi đó chung mọi nền tảng |
-| macOS / iOS | GĐ3 | Không thêm |
+| `flutter-app` (dựng app tối giản `flutter build linux`) | Linux - tạm dừng | Giữ (ADR-0009: job dựng/kiểm trên runner Linux không phải đóng gói; không `.deb`/`.rpm`/AppImage): runner Ubuntu 0 đồng, là job duy nhất bắt lỗi cargokit chép thư viện vào bundle (phiếu TB2) - lỗi đó chung mọi nền tảng |
+| macOS / iOS | Tạm dừng (ADR-0009) | Không có, không thêm (cổng 5g) |
 | `flutter-apk` (dựng APK tối giản + APK app thử thật `bindings/dart/example`, kiểm `libtsulink_dart.so` cho arm64-v8a, armeabi-v7a, x86_64) | Android - GĐ1 | Có (Phase P6); APK app thử là artifact `tsulink-thu-apk` (14 ngày) |
 | `flutter-windows` (dựng app thử thật `flutter build windows`, kiểm `tsulink_dart.dll`) | Windows - GĐ1 | Có (Phase P6): repo Public ⇒ runner `windows-2025` của GitHub 0 đồng; artifact `tsulink-thu-windows` (14 ngày). Không bắt buộc trong ruleset (job nặng, như `flutter-apk`) |
 

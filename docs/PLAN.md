@@ -51,6 +51,13 @@ job CI `Fuzz`, `cargo audit`; job `flutter-app` (Linux) giữ; thẻ `v0.8.1`. P
 - [x] Cổng 3c của v11.4.0 (mã nguồn bị `.gitignore` giấu) chạy thử bằng bản cục bộ: đạt
 - [x] Lên v11.4.0 (thẻ được phiên điều phối đẩy 02/12/2026 sau khi báo codeload 404); cổng 3c đạt
 
+## Phase SYNC12 - bộ quy ước v12.1.0: dữ liệu tuyệt đối ở thiết bị (NB1R), thứ tự nền tảng (UT1)
+
+- [x] `./scripts/sync-standards.sh --ref v12.1.0` (gồm `check-network-egress.sh`; cập nhật `scripts/sync-standards.sh`)
+- [x] Kiểm kê đường mạng (phiếu NB1R mục Kết quả); khai `network-egress.json`; app thử `allowBackup="false"`
+- [x] Không có job macOS/iOS hay đóng gói Linux; `docs/ARCHITECTURE.md` mục 2 theo ADR-0009 (Linux/macOS/iOS chờ chủ dự án)
+- [x] Tiêu chí: `check-standards.sh` đạt (5f, 5g), CI xanh
+
 ## Phase P6 - thử thật và màn "Đồng bộ thiết bị" (phiếu TL1)
 
 - [x] App thử thật `bindings/dart/example` (Android + Windows) + bảng kiểm `docs/THU_THAT.md`; CI xuất APK + bản

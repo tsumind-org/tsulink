@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Chạy tay khi sự kiện PR bị GitHub nuốt mất (sự cố Actions/webhook): scripts/ci-cho.sh gọi
+  # `gh workflow run ci.yml --ref <nhánh>` - check gắn vào SHA đầu nhánh nên ruleset vẫn tính.
+  workflow_dispatch:
 
 permissions:
   contents: read
