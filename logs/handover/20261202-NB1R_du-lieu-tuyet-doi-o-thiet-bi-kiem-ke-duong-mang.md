@@ -45,7 +45,7 @@ updater, không website, không cửa hàng.
 | `www.rust-lang.org`, `sh.rustup.rs` | Chuỗi thông báo lỗi của cargokit (công cụ DỰNG chạy trên máy dev, không vào app) | `scan_exclude: bindings/dart/cargokit/**` |
 | `allowBackup` app thử `bindings/dart/example` | Thiếu | Thêm `android:allowBackup="false"` |
 | `CHANGE_WIFI_MULTICAST_STATE` | Khám phá mạng nội bộ (E4) | `local_network: true` |
-| `update_hosts` | Thư viện không có bản kê phiên bản; cổng bắt buộc khác rỗng | Khai `github.com` (nơi phát hành thẻ, app kéo lúc DỰNG) - phiếu `LO` gửi bộ quy ước đề nghị lối cho thư viện |
+| `update_hosts` | Thư viện không có bản kê phiên bản; cổng bắt buộc khác rỗng | Khai `github.com` (nơi phát hành thẻ, app kéo lúc DỰNG) - phiếu `20261203-LO2` gửi bộ quy ước đề nghị lối cho thư viện |
 
 - Phase gỡ: không cần (không có gì để gỡ). Không có tài khoản/Pro ⇒ không áp Luật 91/2025/QH15 mục xoá.
 - Chế độ máy bay/proxy: lõi từ chối mọi địa chỉ công khai bằng mã (test `PublicAddress`, `khong_co_duong_http_thuan`);
