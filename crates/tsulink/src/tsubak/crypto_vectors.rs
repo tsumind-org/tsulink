@@ -94,6 +94,82 @@ fn mo_duoc() {
         let got = decrypt(&key, &ctx_of(c), &from_b64u(s(c, "ciphertext")).unwrap())
             .unwrap_or_else(|e| panic!("{}: {e}", s(c, "name")));
         assert_eq!(got, expected, "{}", s(c, "name"));
+        // Bộ giải mã theo luồng (ADR-0006) cho đúng cùng bản rõ.
+        let ct = from_b64u(s(c, "ciphertext")).unwrap();
+        assert_eq!(
+            stream_dec(&key, &ctx_of(c), &ct),
+            Some(expected),
+            "luồng {}",
+            s(c, "name")
+        );
+    }
+}
+
+/// Giải mã theo luồng, đọc từng mẩu lẻ 1000 byte; `None` khi lỗi hoặc chưa tới `TAG_FINAL`.
+fn stream_dec(key: &[u8; 32], ctx: &CipherContext, ct: &[u8]) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let mut d = StreamDecryptor::new(ct, key, ctx).ok()?.ok()?;
+    let mut out = Vec::new();
+    let mut buf = [0u8; 1000];
+    loop {
+        match d.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => out.extend_from_slice(&buf[..n]),
+            Err(_) => {
+                assert!(d.failed());
+                return None;
+            }
+        }
+    }
+    d.finished().then_some(out)
+}
+
+/// Mã hoá theo luồng, ghi từng mẩu `step` byte.
+fn stream_enc(key: &[u8; 32], ctx: &CipherContext, plain: &[u8], step: usize) -> Vec<u8> {
+    use std::io::Write;
+    let mut e = StreamEncryptor::new(Vec::new(), key, ctx).unwrap();
+    for c in plain.chunks(step.max(1)) {
+        e.write_all(c).unwrap();
+    }
+    e.finish().unwrap()
+}
+
+#[test]
+fn theo_luong_khop_ban_mot_lan() {
+    let key = [7u8; 32];
+    for kind in [Kind::Rec, Kind::File] {
+        let ctx = CipherContext::new("qulythuchi", kind, "tsubak");
+        for n in [
+            0, 1, 255, 256, 4095, 4096, 4097, 65_535, 65_536, 65_537, 131_072, 200_003,
+        ] {
+            let plain = pattern(n);
+            for step in [1, 777, 65_536, 1 << 20] {
+                if step == 1 && n > 5000 {
+                    continue;
+                }
+                let ct = stream_enc(&key, &ctx, &plain, step);
+                // Cùng độ dài như bản một lần (header ngẫu nhiên nên byte khác) và giải mã chéo được.
+                assert_eq!(
+                    ct.len(),
+                    encrypt(&key, &ctx, &plain).unwrap().len(),
+                    "{n}/{step}"
+                );
+                assert_eq!(decrypt(&key, &ctx, &ct).unwrap(), plain, "{n}/{step}");
+            }
+            let one = encrypt(&key, &ctx, &plain).unwrap();
+            assert_eq!(stream_dec(&key, &ctx, &one), Some(plain.clone()), "{n}");
+            // Cắt cụt ở mọi ranh giới khối, nối thêm ⇒ từ chối như bản một lần.
+            let full = CHUNK_BYTES + ABYTES;
+            for cut in [PREFIX_BYTES + HEADER_BYTES + full, one.len() - 1] {
+                if cut < one.len() {
+                    assert_eq!(stream_dec(&key, &ctx, &one[..cut]), None, "{n} cắt {cut}");
+                    assert!(decrypt(&key, &ctx, &one[..cut]).is_err());
+                }
+            }
+            let mut longer = one.clone();
+            longer.push(0);
+            assert_eq!(stream_dec(&key, &ctx, &longer), None, "{n} nối");
+        }
     }
 }
 
@@ -125,6 +201,16 @@ fn tu_choi() {
         assert!(
             matches!(r, Err(Error::Crypto(_))),
             "{}: lẽ ra phải thất bại",
+            s(f, "name")
+        );
+        assert_eq!(
+            stream_dec(
+                &k,
+                &ctx,
+                &mutate(&from_b64u(s(base, "ciphertext")).unwrap(), m)
+            ),
+            None,
+            "luồng {}: lẽ ra phải thất bại",
             s(f, "name")
         );
     }

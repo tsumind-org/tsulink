@@ -6,6 +6,29 @@ const APP: &str = "qulythuchi";
 const PW: &str = "Mật khẩu sao lưu 2026";
 const NOW: u64 = 1_795_000_000;
 
+/// Zip dựng tay cho test (crate `zip`, như bản 0.3-0.8 ghi).
+fn write_zip(files: &[(&str, &[u8])]) -> Result<Vec<u8>, Error> {
+    let mut w = ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, data) in files {
+        w.start_file(*name, opts()).unwrap();
+        w.write_all(data).unwrap();
+    }
+    Ok(w.finish().unwrap().into_inner())
+}
+
+/// Mọi tệp của một zip: (tên, nội dung).
+fn read_zip(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, Error> {
+    let mut z = ZipArchive::new(Cursor::new(bytes)).unwrap();
+    Ok((0..z.len())
+        .map(|i| {
+            let mut f = z.by_index(i).unwrap();
+            let mut d = Vec::new();
+            f.read_to_end(&mut d).unwrap();
+            (f.name().unwrap().into_owned(), d)
+        })
+        .collect())
+}
+
 fn entries() -> Vec<Entry> {
     vec![
         Entry {
@@ -357,4 +380,376 @@ fn sua_mot_byte_khong_bao_gio_la_loi_dia_hay_tra_du_lieu() {
             Err(_) => {}
         }
     }
+}
+
+// ---------------------------------------------------------------- theo luồng (ADR-0006, Phase P7)
+
+fn noise(n: usize, seed: u64) -> Vec<u8> {
+    let mut x = seed | 1;
+    (0..n)
+        .map(|_| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x as u8
+        })
+        .collect()
+}
+
+fn mau(name: &str) -> Vec<u8> {
+    std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../conformance")
+            .join(name),
+    )
+    .unwrap()
+}
+
+fn ls(d: &std::path::Path) -> Vec<String> {
+    let mut v: Vec<_> = std::fs::read_dir(d)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    v.sort();
+    v
+}
+
+#[test]
+fn mo_duoc_tep_mau_do_v081_ghi() {
+    // Sinh bằng v0.8.1 (`79a40e3`, crate `zip` trong bộ nhớ) - bộ đọc theo luồng phải mở được tệp cũ.
+    let plain = import(&mau("tsubak-v1-mau-plain.tsubak"), APP, None).unwrap();
+    assert_eq!(plain.entries, entries());
+    assert_eq!(plain.manifest.created_at, NOW);
+    let enc = import(&mau("tsubak-v1-mau-enc.tsubak"), APP, Some(PW)).unwrap();
+    assert_eq!(enc.entries, entries());
+    let many = import(&mau("tsubak-v1-mau-enc-nhieu-khoi.tsubak"), APP, Some(PW)).unwrap();
+    let mut want = entries();
+    want.push(Entry {
+        path: "files/nhieu.bin".into(),
+        data: noise(150_000, 0x9E37_79B9_7F4A_7C15),
+    });
+    assert_eq!(many.entries, want);
+    // Qua đĩa: bung ra thư mục theo luồng.
+    let d = tmp_dir("mau");
+    let p = d.join("cu.tsubak");
+    std::fs::write(&p, mau("tsubak-v1-mau-enc-nhieu-khoi.tsubak")).unwrap();
+    extract(&p, APP, Some(PW), &d.join("ra")).unwrap();
+    assert_eq!(
+        std::fs::read(d.join("ra/files/nhieu.bin")).unwrap(),
+        want[4].data
+    );
+    assert_eq!(
+        import(
+            &mau("tsubak-v1-mau-enc.tsubak"),
+            APP,
+            Some("sai mật khẩu rồi")
+        ),
+        Err(Error::WrongPassword)
+    );
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn ghi_theo_luong_khop_tung_byte_ban_trong_bo_nho_va_tat_dinh() {
+    let d = tmp_dir("khop");
+    let mut sources = Vec::new();
+    for (i, e) in entries().into_iter().enumerate() {
+        // Nửa từ đĩa, nửa từ bộ nhớ.
+        if i % 2 == 0 {
+            let p = d.join(format!("nguon-{i}"));
+            std::fs::write(&p, &e.data).unwrap();
+            sources.push((e.path, Source::File(p)));
+        } else {
+            sources.push((e.path, Source::Bytes(e.data)));
+        }
+    }
+    let out = d.join("a.tsubak");
+    write_file(&out, APP, 3, sources, None, NOW).unwrap();
+    let mem = export(APP, 3, &entries(), None, NOW).unwrap();
+    assert_eq!(std::fs::read(&out).unwrap(), mem);
+    assert_eq!(export(APP, 3, &entries(), None, NOW).unwrap(), mem);
+    // Zip chuẩn: crate `zip` (bộ đọc của bản 0.3-0.8) đọc đủ, đúng quyền 0600.
+    let mut z = ZipArchive::new(Cursor::new(&mem)).unwrap();
+    assert_eq!(z.len(), 5);
+    assert_eq!(z.by_index(3).unwrap().unix_mode(), Some(0o100_600));
+    let files = read_zip(&mem).unwrap();
+    assert_eq!(files[3].1, entries()[2].data);
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn co_ma_hoa_payload_stored_va_zip_trong_doc_duoc_bang_crate_zip() {
+    let bytes = export_fast(Some(PW));
+    let mut z = ZipArchive::new(Cursor::new(&bytes)).unwrap();
+    assert_eq!(
+        z.by_name(PAYLOAD).unwrap().compression(),
+        CompressionMethod::Stored
+    );
+    // Bản rõ bên trong (giải mã một lần) là zip chuẩn đọc được bằng ZipArchive như bản cũ.
+    let (_, v) = {
+        let files = read_zip(&bytes).unwrap();
+        let m: serde_json::Value = serde_json::from_slice(&files[0].1).unwrap();
+        (files, m)
+    };
+    let keys = crypto::unlock_keys(PW, &v["kdf"]).unwrap();
+    let ct = read_zip(&bytes).unwrap().remove(1).1;
+    let inner = crypto::decrypt(&keys.data_key, &payload_ctx(APP), &ct).unwrap();
+    let files = read_zip(&inner).unwrap();
+    assert_eq!(files.len(), 5);
+    assert_eq!(files[0].0, MANIFEST);
+}
+
+#[test]
+fn tien_do_tang_dan_va_ket_thuc_o_tong() {
+    let d = tmp_dir("tiendo");
+    let big = noise(1_000_000, 3);
+    let src = d.join("lon.bin");
+    std::fs::write(&src, &big).unwrap();
+    let mut seen: Vec<Progress> = Vec::new();
+    let out = d.join("a.tsubak");
+    {
+        let mut ctl = Control {
+            cancel: None,
+            progress: Some(Box::new(|p| seen.push(p))),
+        };
+        write_file_cost(
+            &out,
+            APP,
+            1,
+            &[("lon.bin".into(), Source::File(src))],
+            Some(PW),
+            NOW,
+            crypto::KDF_MIN,
+            &mut ctl,
+        )
+        .unwrap();
+    }
+    assert!(seen.windows(2).all(|w| w[0].done <= w[1].done));
+    assert_eq!(seen.last().unwrap().done, 2_000_000);
+    assert_eq!(seen.last().unwrap().total, 2_000_000);
+    assert!(seen.len() > 10 && seen.len() <= 1002, "{}", seen.len());
+
+    let mut seen: Vec<Progress> = Vec::new();
+    {
+        let mut ctl = Control {
+            cancel: None,
+            progress: Some(Box::new(|p| seen.push(p))),
+        };
+        extract_with(&out, APP, Some(PW), &d.join("ra"), &mut ctl).unwrap();
+    }
+    let len = std::fs::metadata(&out).unwrap().len();
+    assert!(seen.windows(2).all(|w| w[0].done <= w[1].done));
+    assert_eq!(
+        *seen.last().unwrap(),
+        Progress {
+            done: len,
+            total: len
+        }
+    );
+    assert_eq!(std::fs::read(d.join("ra/lon.bin")).unwrap(), big);
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn huy_giua_chung_khong_de_rac() {
+    let d = tmp_dir("huy");
+    let src = d.join("lon.bin");
+    std::fs::write(&src, noise(3_000_000, 5)).unwrap();
+    let sources = [("lon.bin".to_owned(), Source::File(src.clone()))];
+    for pw in [None, Some(PW)] {
+        // Huỷ khi đang ghi (lượt 2).
+        let t = crate::node::CancelToken::new();
+        let t2 = t.clone();
+        let mut ctl = Control {
+            cancel: Some(t),
+            progress: Some(Box::new(move |p| {
+                if p.done > p.total * 3 / 4 {
+                    t2.cancel();
+                }
+            })),
+        };
+        let out = d.join("huy.tsubak");
+        let r = write_file_cost(&out, APP, 1, &sources, pw, NOW, crypto::KDF_MIN, &mut ctl);
+        assert_eq!(r, Err(Error::Cancelled));
+        assert_eq!(ls(&d), ["lon.bin"], "không để tệp tạm");
+    }
+    // Huỷ khi đang bung.
+    let out = d.join("a.tsubak");
+    write_file_cost(
+        &out,
+        APP,
+        1,
+        &sources,
+        Some(PW),
+        NOW,
+        crypto::KDF_MIN,
+        &mut Control::default(),
+    )
+    .unwrap();
+    let t = crate::node::CancelToken::new();
+    let t2 = t.clone();
+    let mut ctl = Control {
+        cancel: Some(t),
+        progress: Some(Box::new(move |p| {
+            if p.done > p.total / 2 {
+                t2.cancel();
+            }
+        })),
+    };
+    assert_eq!(
+        extract_with(&out, APP, Some(PW), &d.join("ra"), &mut ctl),
+        Err(Error::Cancelled)
+    );
+    assert_eq!(ls(&d), ["a.tsubak", "lon.bin"], "không để thư mục dở");
+    // Huỷ trước khi bắt đầu.
+    let t = crate::node::CancelToken::new();
+    t.cancel();
+    let mut ctl = Control {
+        cancel: Some(t),
+        progress: None,
+    };
+    assert_eq!(
+        read_file_with(&out, APP, Some(PW), &mut ctl),
+        Err(Error::Cancelled)
+    );
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn nguon_bi_sua_giua_hai_luot_bi_tu_choi() {
+    let d = tmp_dir("sua");
+    let src = d.join("a.csv");
+    std::fs::write(&src, noise(500_000, 9)).unwrap();
+    for pw in [None, Some(PW)] {
+        std::fs::write(&src, noise(500_000, 9)).unwrap();
+        let s2 = src.clone();
+        let mut done = false;
+        let mut ctl = Control {
+            cancel: None,
+            // Xong lượt băm (nửa tổng) ⇒ sửa tệp nguồn: cùng cỡ, khác nội dung.
+            progress: Some(Box::new(move |p| {
+                if !done && p.done >= p.total / 2 {
+                    done = true;
+                    std::fs::write(&s2, noise(500_000, 10)).unwrap();
+                }
+            })),
+        };
+        let out = d.join("x.tsubak");
+        let r = write_file_cost(
+            &out,
+            APP,
+            1,
+            &[("a.csv".into(), Source::File(src.clone()))],
+            pw,
+            NOW,
+            crypto::KDF_MIN,
+            &mut ctl,
+        );
+        assert_eq!(r, Err(Error::Backup(Fault::SourceChanged)));
+        assert!(!out.exists());
+        assert_eq!(Fault::SourceChanged.code(), 10);
+    }
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn hon_65535_muc_dung_zip64_va_mo_lai_duoc() {
+    let es: Vec<Entry> = (0..70_000)
+        .map(|i| Entry {
+            path: format!("d/{i}.txt"),
+            data: i.to_string().into_bytes(),
+        })
+        .collect();
+    let bytes = export_with_cost(APP, 1, &es, None, NOW, crypto::KDF_MIN).unwrap();
+    assert_eq!(ZipArchive::new(Cursor::new(&bytes)).unwrap().len(), 70_001);
+    assert_eq!(import(&bytes, APP, None).unwrap().entries, es);
+    let enc = export_with_cost(APP, 1, &es, Some(PW), NOW, crypto::KDF_MIN).unwrap();
+    assert_eq!(import(&enc, APP, Some(PW)).unwrap().entries.len(), 70_000);
+}
+
+#[test]
+fn doc_tuan_tu_tu_choi_data_descriptor_va_rac() {
+    // Zip ghi kiểu luồng (data descriptor) - bản 1 chưa từng ghi - bị từ chối, không hoảng.
+    let mut w = ZipWriter::new_stream(Vec::new());
+    w.start_file(MANIFEST, opts()).unwrap();
+    w.write_all(b"{}").unwrap();
+    let dd = w.finish().unwrap().into_inner();
+    assert!(matches!(
+        fuzzing::read_inner(&dd, APP),
+        Err(Error::Backup(_))
+    ));
+    let good = export(APP, 3, &entries(), None, NOW).unwrap();
+    assert!(fuzzing::read_inner(&good, APP).is_ok());
+    for cut in [0, 10, 100, good.len() / 2] {
+        assert!(
+            matches!(
+                fuzzing::read_inner(&good[..cut], APP),
+                Err(Error::Backup(_))
+            ),
+            "{cut}"
+        );
+    }
+}
+
+/// Bộ nhớ đỉnh khi xuất + bung tệp 1 GiB (nghiệm thu P7: < 64 MiB ngoài Argon2id). Chạy riêng, bản release:
+/// `cargo test --release -p tsulink --lib bo_nho_dinh -- --ignored --test-threads=1 --nocapture`.
+#[test]
+#[ignore]
+fn bo_nho_dinh_tep_1gib() {
+    fn hwm_kib() -> u64 {
+        let s = std::fs::read_to_string("/proc/self/status").unwrap();
+        let l = s.lines().find(|l| l.starts_with("VmHWM:")).unwrap();
+        l.split_whitespace().nth(1).unwrap().parse().unwrap()
+    }
+    fn reset_hwm() {
+        std::fs::write("/proc/self/clear_refs", "5").unwrap();
+    }
+    let d = tmp_dir("1gib");
+    let src = d.join("lon.bin");
+    {
+        let mut f = std::io::BufWriter::new(std::fs::File::create(&src).unwrap());
+        for i in 0..1024u64 {
+            f.write_all(&noise(1 << 20, i + 1)).unwrap();
+        }
+    }
+    let sources = [("files/lon.bin".to_owned(), Source::File(src.clone()))];
+    for (pw, cost) in [(None, crypto::KDF_MIN), (Some(PW), crypto::KDF_DEFAULT)] {
+        let out = d.join("a.tsubak");
+        let ra = d.join("ra");
+        let argon = if pw.is_some() { cost.mem / 1024 } else { 0 };
+        reset_hwm();
+        let base = hwm_kib();
+        write_file_cost(
+            &out,
+            APP,
+            1,
+            &sources,
+            pw,
+            NOW,
+            cost,
+            &mut Control::default(),
+        )
+        .unwrap();
+        let w = hwm_kib() - base;
+        reset_hwm();
+        let base = hwm_kib();
+        extract(&out, APP, pw, &ra).unwrap();
+        let r = hwm_kib() - base;
+        println!(
+            "mã hoá {}: đỉnh ghi {} KiB, đỉnh bung {} KiB (Argon2id {} KiB)",
+            pw.is_some(),
+            w,
+            r,
+            argon
+        );
+        assert!(w < 64 * 1024 + argon, "ghi {w} KiB");
+        assert!(r < 64 * 1024 + argon, "bung {r} KiB");
+        assert_eq!(
+            std::fs::metadata(ra.join("files/lon.bin")).unwrap().len(),
+            1 << 30
+        );
+        std::fs::remove_file(&out).unwrap();
+        std::fs::remove_dir_all(&ra).unwrap();
+    }
+    std::fs::remove_dir_all(d).unwrap();
 }
