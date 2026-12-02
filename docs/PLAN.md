@@ -26,9 +26,10 @@ Tiêu chí nghiệm thu: `cargo fmt/clippy/test` xanh, vector Python, .NET smoke
 
 ## Phase TM7b - phần chờ điều kiện
 
-- [ ] B10 updater/gói: không áp dụng (thư viện không có updater, chưa phát hành lên NuGet/pub.dev/crates.io)
+- [x] B10 updater/gói: không áp dụng (thư viện không có updater, chưa phát hành lên NuGet/pub.dev/crates.io) - chốt 02/12/2026
 - [x] Đổi tên job bắt buộc (xem TM7) - ruleset `main-bao-ve` đã đổi 02/12/2026
-- [ ] Email `@tsumind.com` (TM10): repo không có địa chỉ email nào - kiểm lại khi TM10 báo xong
+- [x] Email `@tsumind.com` (TM10): không áp dụng - `git grep` 02/12/2026 không có địa chỉ email nào ngoài `.standards`
+      (TM10 xong không đổi gì ở repo này; phiếu TM10M vẫn MỞ ở `tsumind`)
 
 ## Phase SYNC11 - đồng bộ bộ quy ước v11.x (phiếu NN1, PH1)
 
@@ -45,7 +46,9 @@ job CI `Fuzz`, `cargo audit`; job `flutter-app` (Linux) giữ; thẻ `v0.8.1`. P
 ## Phase P6 - thử thật và màn "Đồng bộ thiết bị" (phiếu TL1)
 
 - [ ] Test mục 10 `LOCAL_SYNC.md` trên thiết bị thật Android ↔ Windows (cần chủ dự án cầm hai máy)
-- [ ] `tsumind-ui-flutter` màn "Đồng bộ thiết bị" dùng `bindings/dart` (việc của phiên `tsumind-ui-flutter`)
+- [ ] `tsumind-ui-flutter` màn "Đồng bộ thiết bị" dùng `bindings/dart` (việc của phiên `tsudev-ui-flutter`) - phiếu
+      `20261202-TL3` đã giao 02/12/2026
 - [ ] Ghi/đọc `.tsubak` theo luồng + tiến độ/huỷ (qulythuchi), .NET bọc `tsubak` - chưa có phiếu
-- [ ] CI dựng thử nền tảng GĐ1 cho plugin: `flutter build apk` app tối giản (+ Windows khi có runner rẻ) - khoảng trống
+- [x] CI dựng thử nền tảng GĐ1 cho plugin: `flutter build apk` app tối giản - job `flutter-apk` (02/12/2026)
+- [ ] CI dựng thử Windows khi có runner rẻ - khoảng trống
       5.3 ghi ở `docs/ARCHITECTURE.md` mục 2 (phiếu NN1); `.tsubak` v2 theo luồng gỡ rủi ro bộ nhớ ở `THREAT_MODEL.md` 3.4
