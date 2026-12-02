@@ -2,7 +2,7 @@
 # ci-cho.sh - chờ CI của PR một cách bền vững khi GitHub Actions/webhook gặp sự cố (sự kiện PR bị trễ hoặc mất).
 #
 # Dùng (chạy NỀN một lần, không để agent kiểm lặp):
-#   GH_TOKEN=$(gh auth token --user <tk>) ./scripts/ci-cho.sh <số PR> [<số PR>...]
+#   GH_TOKEN=$(gh auth token --user <tài khoản admin org>) ./scripts/ci-cho.sh <số PR> [<số PR>...]
 #
 # Mỗi vòng (5 phút, tối đa CI_CHO_GIO giờ, mặc định 6):
 #   1. githubstatus.com: ghi trạng thái Actions vào nhật ký (chẩn đoán).
