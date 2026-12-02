@@ -232,10 +232,11 @@ void main() {
       expect(root.listSync().where((e) => e.path.endsWith('.tmp')), isEmpty);
 
       // Vector tệp: do v0.8.1 ghi (conformance/, chỉ THÊM).
+      final meta = jsonDecode(File('../../conformance/tsubak-v1-mau.json').readAsStringSync()) as Map<String, dynamic>;
       final old = await tsubakRead(
         path: '../../conformance/tsubak-v1-mau-enc-nhieu-khoi.tsubak',
-        app: 'qulythuchi',
-        password: 'Mật khẩu sao lưu 2026',
+        app: meta['app'] as String,
+        password: meta['password'] as String,
       );
       expect(old.entries.length, 5);
       expect(old.entries[2].data, _pattern(200000));

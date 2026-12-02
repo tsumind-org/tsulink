@@ -18,7 +18,8 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
   `IProgress<TsubakProgress>` + `CancellationToken`.
 - Dart: `onProgress` + `cancel` (`LinkCancel`) cho `tsubakWrite/Read/Extract`; `TsubakProgress`, `TsubakCancelled`,
   `TsubakSourceChanged`.
-- Vector tệp `conformance/tsubak-v1-mau-*.tsubak` (do v0.8.1 ghi) chạy qua lõi, .NET và Dart; đích fuzz `tsubak_inner`.
+- Vector tệp `conformance/tsubak-v1-mau-*.tsubak` (do v0.8.1 ghi) + mô tả `tsubak-v1-mau.json` chạy qua lõi, .NET và Dart;
+  đích fuzz `tsubak_inner`.
 
 ### Đổi
 

@@ -124,7 +124,10 @@ using (var b = TsulinkNode.Open(Path.Combine(root, "b"), "qulythuchi", "Máy B",
     else
     {
         var mau = Path.Combine(conf, "conformance", "tsubak-v1-mau-enc-nhieu-khoi.tsubak");
-        var old = await Tsubak.ImportAsync(mau, "qulythuchi", "Mật khẩu sao lưu 2026");
+        // Mật khẩu thử công khai của tệp mẫu đọc từ vector (không gõ cứng trong mã).
+        using var meta = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(conf, "conformance", "tsubak-v1-mau.json")));
+        var old = await Tsubak.ImportAsync(mau, meta.RootElement.GetProperty("app").GetString()!,
+            meta.RootElement.GetProperty("password").GetString());
         Check(old.Entries.Length == 5 && old.Entries[4].Data.Length == 150_000 && old.Manifest.CreatedAt == 1_795_000_000,
             "tsubak: mở tệp mẫu v0.8.1 (nhiều khối secretstream)");
     }

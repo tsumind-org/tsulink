@@ -3,7 +3,21 @@
 use super::*;
 
 const APP: &str = "qulythuchi";
-const PW: &str = "Mật khẩu sao lưu 2026";
+/// Mật khẩu thử công khai của tệp mẫu `conformance/tsubak-v1-mau.json` (đọc lúc chạy, không gõ cứng trong mã).
+static PW_BUF: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../conformance/tsubak-v1-mau.json"
+    );
+    let v: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).expect("đọc vector"))
+            .expect("JSON vector");
+    v["password"].as_str().expect("password").to_owned()
+});
+
+fn pw() -> &'static str {
+    &PW_BUF
+}
 const NOW: u64 = 1_795_000_000;
 
 /// Zip dựng tay cho test (crate `zip`, như bản 0.3-0.8 ghi).
@@ -85,7 +99,7 @@ fn khong_ma_hoa_khu_hoi_tung_byte_va_mo_bang_trinh_giai_nen_thuong() {
 
 #[test]
 fn co_ma_hoa_khu_hoi_tung_byte_va_khong_lo_ten_tep() {
-    let bytes = export_fast(Some(PW));
+    let bytes = export_fast(Some(pw()));
     let info = inspect(&bytes).unwrap();
     assert!(info.encrypted);
     assert_eq!(info.schema_version, None, "bản mã giấu lược đồ");
@@ -93,18 +107,18 @@ fn co_ma_hoa_khu_hoi_tung_byte_va_khong_lo_ten_tep() {
     let names: Vec<_> = z.file_names().map(|n| n.unwrap().into_owned()).collect();
     assert_eq!(names.len(), 2, "{names:?}");
     assert!(!String::from_utf8_lossy(&bytes).contains("thu-chi"));
-    let b = import(&bytes, APP, Some(PW)).unwrap();
+    let b = import(&bytes, APP, Some(pw())).unwrap();
     assert_eq!(b.entries, entries());
     // Mật khẩu gõ dạng NFD (macOS/iOS) vẫn mở được.
     use unicode_normalization::UnicodeNormalization;
-    let nfd: String = PW.nfd().collect();
-    assert_ne!(nfd, PW);
+    let nfd: String = pw().nfd().collect();
+    assert_ne!(nfd, pw());
     assert_eq!(import(&bytes, APP, Some(&nfd)).unwrap().entries, entries());
 }
 
 #[test]
 fn mac_dinh_dung_argon2id_64mib_3_luot() {
-    let bytes = export(APP, 1, &entries()[..1], Some(PW), NOW).unwrap();
+    let bytes = export(APP, 1, &entries()[..1], Some(pw()), NOW).unwrap();
     let mut z = ZipArchive::new(Cursor::new(&bytes)).unwrap();
     let mut m = String::new();
     z.by_name(MANIFEST).unwrap().read_to_string(&mut m).unwrap();
@@ -116,14 +130,14 @@ fn mac_dinh_dung_argon2id_64mib_3_luot() {
 
 #[test]
 fn sai_hoac_thieu_mat_khau_bao_loi_ro() {
-    let bytes = export_fast(Some(PW));
+    let bytes = export_fast(Some(pw()));
     assert_eq!(
         import(&bytes, APP, Some("mật khẩu sai hoàn toàn")).unwrap_err(),
         Error::WrongPassword
     );
     assert_eq!(import(&bytes, APP, None).unwrap_err(), Error::WrongPassword);
     // Tệp không bị đổi sau lần mở sai.
-    assert_eq!(import(&bytes, APP, Some(PW)).unwrap().entries, entries());
+    assert_eq!(import(&bytes, APP, Some(pw())).unwrap().entries, entries());
 }
 
 #[test]
@@ -150,7 +164,7 @@ fn rewrite(bytes: &[u8], f: impl Fn(&str, &mut Vec<u8>)) -> Vec<u8> {
 
 #[test]
 fn ban_ma_bi_sua_bi_tu_choi() {
-    let bytes = export_fast(Some(PW));
+    let bytes = export_fast(Some(pw()));
     let bad = rewrite(&bytes, |n, d| {
         if n == PAYLOAD {
             let i = d.len() - 5;
@@ -158,7 +172,7 @@ fn ban_ma_bi_sua_bi_tu_choi() {
         }
     });
     assert_eq!(
-        import(&bad, APP, Some(PW)).unwrap_err(),
+        import(&bad, APP, Some(pw())).unwrap_err(),
         Error::Backup(Fault::ChecksumMismatch)
     );
 }
@@ -192,8 +206,8 @@ fn sai_app_bi_tu_choi() {
         import(&bytes, "sound-db", None).unwrap_err(),
         Error::Backup(Fault::WrongApp)
     );
-    let enc = export_fast(Some(PW));
-    assert!(import(&enc, "sound-db", Some(PW)).is_err());
+    let enc = export_fast(Some(pw()));
+    assert!(import(&enc, "sound-db", Some(pw())).is_err());
 }
 
 #[test]
@@ -420,9 +434,9 @@ fn mo_duoc_tep_mau_do_v081_ghi() {
     let plain = import(&mau("tsubak-v1-mau-plain.tsubak"), APP, None).unwrap();
     assert_eq!(plain.entries, entries());
     assert_eq!(plain.manifest.created_at, NOW);
-    let enc = import(&mau("tsubak-v1-mau-enc.tsubak"), APP, Some(PW)).unwrap();
+    let enc = import(&mau("tsubak-v1-mau-enc.tsubak"), APP, Some(pw())).unwrap();
     assert_eq!(enc.entries, entries());
-    let many = import(&mau("tsubak-v1-mau-enc-nhieu-khoi.tsubak"), APP, Some(PW)).unwrap();
+    let many = import(&mau("tsubak-v1-mau-enc-nhieu-khoi.tsubak"), APP, Some(pw())).unwrap();
     let mut want = entries();
     want.push(Entry {
         path: "files/nhieu.bin".into(),
@@ -433,7 +447,7 @@ fn mo_duoc_tep_mau_do_v081_ghi() {
     let d = tmp_dir("mau");
     let p = d.join("cu.tsubak");
     std::fs::write(&p, mau("tsubak-v1-mau-enc-nhieu-khoi.tsubak")).unwrap();
-    extract(&p, APP, Some(PW), &d.join("ra")).unwrap();
+    extract(&p, APP, Some(pw()), &d.join("ra")).unwrap();
     assert_eq!(
         std::fs::read(d.join("ra/files/nhieu.bin")).unwrap(),
         want[4].data
@@ -479,7 +493,7 @@ fn ghi_theo_luong_khop_tung_byte_ban_trong_bo_nho_va_tat_dinh() {
 
 #[test]
 fn co_ma_hoa_payload_stored_va_zip_trong_doc_duoc_bang_crate_zip() {
-    let bytes = export_fast(Some(PW));
+    let bytes = export_fast(Some(pw()));
     let mut z = ZipArchive::new(Cursor::new(&bytes)).unwrap();
     assert_eq!(
         z.by_name(PAYLOAD).unwrap().compression(),
@@ -491,7 +505,7 @@ fn co_ma_hoa_payload_stored_va_zip_trong_doc_duoc_bang_crate_zip() {
         let m: serde_json::Value = serde_json::from_slice(&files[0].1).unwrap();
         (files, m)
     };
-    let keys = crypto::unlock_keys(PW, &v["kdf"]).unwrap();
+    let keys = crypto::unlock_keys(pw(), &v["kdf"]).unwrap();
     let ct = read_zip(&bytes).unwrap().remove(1).1;
     let inner = crypto::decrypt(&keys.data_key, &payload_ctx(APP), &ct).unwrap();
     let files = read_zip(&inner).unwrap();
@@ -517,7 +531,7 @@ fn tien_do_tang_dan_va_ket_thuc_o_tong() {
             APP,
             1,
             &[("lon.bin".into(), Source::File(src))],
-            Some(PW),
+            Some(pw()),
             NOW,
             crypto::KDF_MIN,
             &mut ctl,
@@ -535,7 +549,7 @@ fn tien_do_tang_dan_va_ket_thuc_o_tong() {
             cancel: None,
             progress: Some(Box::new(|p| seen.push(p))),
         };
-        extract_with(&out, APP, Some(PW), &d.join("ra"), &mut ctl).unwrap();
+        extract_with(&out, APP, Some(pw()), &d.join("ra"), &mut ctl).unwrap();
     }
     let len = std::fs::metadata(&out).unwrap().len();
     assert!(seen.windows(2).all(|w| w[0].done <= w[1].done));
@@ -556,7 +570,7 @@ fn huy_giua_chung_khong_de_rac() {
     let src = d.join("lon.bin");
     std::fs::write(&src, noise(3_000_000, 5)).unwrap();
     let sources = [("lon.bin".to_owned(), Source::File(src.clone()))];
-    for pw in [None, Some(PW)] {
+    for pw in [None, Some(pw())] {
         // Huỷ khi đang ghi (lượt 2).
         let t = crate::node::CancelToken::new();
         let t2 = t.clone();
@@ -580,7 +594,7 @@ fn huy_giua_chung_khong_de_rac() {
         APP,
         1,
         &sources,
-        Some(PW),
+        Some(pw()),
         NOW,
         crypto::KDF_MIN,
         &mut Control::default(),
@@ -597,7 +611,7 @@ fn huy_giua_chung_khong_de_rac() {
         })),
     };
     assert_eq!(
-        extract_with(&out, APP, Some(PW), &d.join("ra"), &mut ctl),
+        extract_with(&out, APP, Some(pw()), &d.join("ra"), &mut ctl),
         Err(Error::Cancelled)
     );
     assert_eq!(ls(&d), ["a.tsubak", "lon.bin"], "không để thư mục dở");
@@ -609,7 +623,7 @@ fn huy_giua_chung_khong_de_rac() {
         progress: None,
     };
     assert_eq!(
-        read_file_with(&out, APP, Some(PW), &mut ctl),
+        read_file_with(&out, APP, Some(pw()), &mut ctl),
         Err(Error::Cancelled)
     );
     std::fs::remove_dir_all(d).unwrap();
@@ -620,7 +634,7 @@ fn nguon_bi_sua_giua_hai_luot_bi_tu_choi() {
     let d = tmp_dir("sua");
     let src = d.join("a.csv");
     std::fs::write(&src, noise(500_000, 9)).unwrap();
-    for pw in [None, Some(PW)] {
+    for pw in [None, Some(pw())] {
         std::fs::write(&src, noise(500_000, 9)).unwrap();
         let s2 = src.clone();
         let mut done = false;
@@ -663,8 +677,8 @@ fn hon_65535_muc_dung_zip64_va_mo_lai_duoc() {
     let bytes = export_with_cost(APP, 1, &es, None, NOW, crypto::KDF_MIN).unwrap();
     assert_eq!(ZipArchive::new(Cursor::new(&bytes)).unwrap().len(), 70_001);
     assert_eq!(import(&bytes, APP, None).unwrap().entries, es);
-    let enc = export_with_cost(APP, 1, &es, Some(PW), NOW, crypto::KDF_MIN).unwrap();
-    assert_eq!(import(&enc, APP, Some(PW)).unwrap().entries.len(), 70_000);
+    let enc = export_with_cost(APP, 1, &es, Some(pw()), NOW, crypto::KDF_MIN).unwrap();
+    assert_eq!(import(&enc, APP, Some(pw())).unwrap().entries.len(), 70_000);
 }
 
 #[test]
@@ -713,7 +727,7 @@ fn bo_nho_dinh_tep_1gib() {
         }
     }
     let sources = [("files/lon.bin".to_owned(), Source::File(src.clone()))];
-    for (pw, cost) in [(None, crypto::KDF_MIN), (Some(PW), crypto::KDF_DEFAULT)] {
+    for (pw, cost) in [(None, crypto::KDF_MIN), (Some(pw()), crypto::KDF_DEFAULT)] {
         let out = d.join("a.tsubak");
         let ra = d.join("ra");
         let argon = if pw.is_some() { cost.mem / 1024 } else { 0 };
