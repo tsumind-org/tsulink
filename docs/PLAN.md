@@ -48,7 +48,26 @@ job CI `Fuzz`, `cargo audit`; job `flutter-app` (Linux) giữ; thẻ `v0.8.1`. P
 - [ ] Test mục 10 `LOCAL_SYNC.md` trên thiết bị thật Android ↔ Windows (cần chủ dự án cầm hai máy)
 - [ ] `tsumind-ui-flutter` màn "Đồng bộ thiết bị" dùng `bindings/dart` (việc của phiên `tsudev-ui-flutter`) - phiếu
       `20261202-TL3` đã giao 02/12/2026
-- [ ] Ghi/đọc `.tsubak` theo luồng + tiến độ/huỷ (qulythuchi), .NET bọc `tsubak` - chưa có phiếu
+- [ ] Ghi/đọc `.tsubak` theo luồng + tiến độ/huỷ (qulythuchi), .NET bọc `tsubak` - tách thành Phase P7
 - [x] CI dựng thử nền tảng GĐ1 cho plugin: `flutter build apk` app tối giản - job `flutter-apk` (02/12/2026)
 - [ ] CI dựng thử Windows khi có runner rẻ - khoảng trống
       5.3 ghi ở `docs/ARCHITECTURE.md` mục 2 (phiếu NN1); `.tsubak` v2 theo luồng gỡ rủi ro bộ nhớ ở `THREAT_MODEL.md` 3.4
+
+## Phase P7 - `.tsubak` theo luồng, tiến độ/huỷ, .NET bọc `tsubak`
+
+Lý do: `THREAT_MODEL.md` 3.4 - bản 1 xử lý trong bộ nhớ, tệp 2 GiB làm điện thoại ít RAM hết bộ nhớ; qulythuchi cần sao lưu
+có tiến độ/huỷ (phiếu `20261202-TL2` ở qulythuchi). Việc mật mã + định dạng ⇒ lập phương án bằng Opus (Plan Mode) trước mã.
+
+- [ ] Khảo sát: khuôn bản 1 (ADR-0002) đọc/ghi theo luồng được tới đâu mà KHÔNG đổi định dạng (zip + secretstream theo khối);
+      chỉ đổi định dạng (bản 2) nếu bắt buộc - khi đó ADR mới, giữ đọc bản 1, vector bản 1 không đổi
+- [ ] Lõi: API ghi/đọc/giải nén theo luồng (`Read`/`Write`), bộ nhớ đỉnh không tỉ lệ kích thước tệp; báo tiến độ (byte
+      đã xử lý / tổng) + huỷ (`CancelToken`); huỷ hoặc lỗi giữa chừng ⇒ không để tệp dở (ghi tạm rồi đổi tên)
+- [ ] Giữ mọi giới hạn chống bom zip (≤ 100 000 mục, ≤ 2 GiB, không tin kích thước khai) + fuzz đích mới cho bộ đọc theo luồng
+- [ ] Ràng buộc (ADR-0005): C ABI + `tsulink.h`, Dart (`scripts/gen-dart-bridge.sh`, stream tiến độ), .NET `TsuMind.Link`
+      bọc `tsubak` (export/import/inspect/extract + lỗi có kiểu); mã lỗi chỉ THÊM
+- [ ] Test: khớp từng byte với bản trong bộ nhớ, vector `tsubak-vectors-v1.json` vẫn đạt qua mọi ràng buộc; đo bộ nhớ đỉnh
+      với tệp lớn (≥ 1 GiB, sinh lúc test, không commit); huỷ giữa chừng không để rác
+- [ ] Cập nhật `THREAT_MODEL.md` 3.4, CHANGELOG, thẻ phiên bản; phiếu thông tin cho qulythuchi
+
+Nghiệm thu: `cargo test`, clippy/fmt, `python3 conformance/check_sas_vector.py`, .NET + Dart test xanh; CI xanh; bộ nhớ đỉnh
+khi xuất/nhập tệp 1 GiB < 64 MiB ngoài Argon2id.
