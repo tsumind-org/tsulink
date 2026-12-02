@@ -13,15 +13,16 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase P6 trong `docs/PLAN.md` (thử thật Android ↔ Windows cần chủ dự án; `.tsubak` theo luồng; CI Windows
-> khi có runner rẻ). Màn "Đồng bộ thiết bị": phiếu TL3 giao `tsudev-ui-flutter`. Chờ chủ dự án: Dependabot #11 (codeql-action/upload-sarif 4.39.4 → 4.39.5) và #12 (blake3 1.8.7 →
+> **Bước tiếp (phiên sau)**: Phase P7 trong `docs/PLAN.md` (`.tsubak` theo luồng + tiến độ/huỷ, .NET bọc `tsubak` - lập phương án bằng Opus).
+> P6 còn: thử thật Android ↔ Windows (👤 hai máy), CI Windows khi có runner rẻ. Màn "Đồng bộ thiết bị": phiếu TL3 giao `tsudev-ui-flutter`. Chờ chủ dự án: Dependabot #11 (codeql-action/upload-sarif 4.39.4 → 4.39.5) và #12 (blake3 1.8.7 →
 > 1.8.8, zip 9.8.2 → 9.9.0), cả hai CI xanh 6/6. Fuzz dài trước phát hành: `./fuzz/run.sh 1800` (nightly + cargo-fuzz).
 
 ## Đã hoàn thành (mới nhất trên cùng)
 
 - 02/12/2026 - TM7b đóng (B10 + email TM10: không áp dụng - repo không có updater, không có địa chỉ email); P6: job CI
   `flutter-apk` dựng APK tối giản, kiểm `libtsulink_dart.so` arm64-v8a/armeabi-v7a/x86_64 (`scripts/smoke-flutter-app.sh apk`), không bắt buộc trong ruleset (job nặng
-  ~20 phút, như `flutter-app`). Phiếu TL3 → `tsudev-ui-flutter` (màn "Đồng bộ thiết bị"), đã báo điều phối `projects-20`.
+  ~20 phút, như `flutter-app`). Phiếu TL3 → `tsudev-ui-flutter` (màn "Đồng bộ thiết bị"), đã báo điều phối `projects-20`. PR #24 tự merge theo
+  ADR-0002 (`2acbb44`, mọi check xanh; `flutter-apk` 9m38s, cache Gradle + thử lại khi Maven 429 - AKB ISS-20261202-1204-8c52).
 
 - 02/12/2026 - SYNC11, 0.8.1: PR #22 - bộ quy ước v11.1.0 (phiếu NN1, PH1); `docs/THREAT_MODEL.md` (STRIDE), `docs/ARCHITECTURE.md`
   (nền tảng theo giai đoạn: GĐ1 Android + Windows; website không áp dụng); `fuzz/` 5 đích + job CI `Fuzz`, `cargo audit`; thẻ `v0.8.1`
