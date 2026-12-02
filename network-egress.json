@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "product": "tsulink",
+  "update_hosts": ["github.com"],
+  "store": [],
+  "local_network": true,
+  "allow_open_in_browser": [],
+  "exceptions": [],
+  "scan_exclude": ["bindings/dart/cargokit/**"]
+}

@@ -19,6 +19,10 @@
 
 ## Đã hoàn thành (mới nhất trên cùng)
 
+- 03/12/2026 - SYNC12: bộ quy ước v11.4.0 → v12.1.0 (ADR-0007/0008/0009); phiếu NB1R (`network-egress.json`, `local_network`,
+  app thử `allowBackup="false"`, cargokit `scan_exclude`) và UT1 (không job macOS/iOS/đóng gói Linux; ARCHITECTURE theo ADR-0009) XONG.
+  `update_hosts: ["github.com"]` tạm vì cổng chưa có lối thư viện - phiếu `LO1` ở tsumind-standards.
+
 - 02/12/2026 - SYNC11b: `.standards` v11.1.0 → v11.4.0 (ADR-0004/0005, cổng 3c GI1, `check-naming` UTF-16), `dependabot.yml` thêm `cooldown` 3 ngày;
   thẻ v11.4.0 lúc đầu chưa có trên remote (codeload 404) - báo điều phối, đã đẩy. `kiem-tai-khoan-may.sh` chưa phân phối vào `.standards` (v11.4.1 sẽ vá).
 
