@@ -183,6 +183,29 @@ fi
 
 # ------------------------------------------------------------------
 echo
+echo "3c. Mã nguồn bị .gitignore giấu (GI1)"
+# ------------------------------------------------------------------
+# Mẫu theo TÊN ở base.gitignore (*secret*, .npmrc...) từng nuốt src/secret.rs của tsuguard: build cục bộ xanh, git add -A im
+# lặng, chỉ CI (clone sạch) mới đỏ. Chỉ LƯU Ý (chưa TRƯỢT) để không đỏ hàng loạt; chỉ xét TÊN tệp, không đọc nội dung.
+if git rev-parse --git-dir >/dev/null 2>&1; then
+  SRC_RE='(^|/)(src|lib|crates|app|apps|packages|tools|scripts|workers|cmd|internal)/'
+  EXT_RE='\.(rs|ts|tsx|mts|cts|js|mjs|cjs|dart|cs|go|py|kt|kts|swift|java|sh|ps1|toml|ya?ml)$'
+  SKIP_RE='(^|/)(node_modules|target|build|dist|out|obj|bin|\.next|\.open-next|\.dart_tool|\.venv|venv|__pycache__|\.wrangler|\.gradle|ephemeral|Pods|\.svelte-kit|\.astro|coverage)/|\.g\.dart$|\.freezed\.dart$|(^|/)generated_plugin'
+  an="$(git ls-files --others --ignored --exclude-standard 2>/dev/null | grep -E "$SRC_RE" | grep -E "$EXT_RE" | grep -vE "$SKIP_RE" | head -20 || true)"
+  # Chỉ luật ở .gitignore GỐC (nơi chép mẫu bộ quy ước); .gitignore con do công cụ sinh (Flutter, Gradle) ignore tệp sinh có chủ đích.
+  co=0
+  while IFS= read -r f; do
+    [[ -z "$f" ]] && continue
+    luat="$(git check-ignore -v -- "$f" 2>/dev/null | cut -f1)"
+    [[ "$luat" == .gitignore:* ]] || continue
+    co=1
+    warn "mã nguồn bị ignore: $f ($luat) - đổi tên tệp, hoặc ngoại lệ hẹp '!$f' SAU mẫu chặn (GITIGNORE_POLICY.md mục 8)"
+  done <<< "$an"
+  [[ $co == 0 ]] && pass "không có tệp mã nguồn bị .gitignore gốc giấu"
+fi
+
+# ------------------------------------------------------------------
+echo
 echo "4. Quy ước gạch ngang (AGENTS.md mục 7.1)"
 # ------------------------------------------------------------------
 if git rev-parse --git-dir >/dev/null 2>&1; then
