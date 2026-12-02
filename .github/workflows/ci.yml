@@ -61,6 +61,52 @@ jobs:
           cc -std=c99 -Wall -Wextra -Werror -fsyntax-only -x c crates/tsulink-capi/include/tsulink.h
           c++ -Wall -Wextra -Werror -fsyntax-only -x c++ crates/tsulink-capi/include/tsulink.h
 
+  fuzz:
+    name: Fuzz (bộ đọc dữ liệu không tin cậy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      # LANGUAGE_SELECTION.md 5.2 điểm 2; đích + lý do: docs/THREAT_MODEL.md mục 2. Ghim nightly theo ngày + cargo-fuzz.
+      FUZZ_TOOLCHAIN: nightly-2026-12-02
+      CARGO_FUZZ_VERSION: '0.13.2'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Nightly + cargo-fuzz (ghim)
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$FUZZ_TOOLCHAIN" --profile minimal
+          cargo +"$FUZZ_TOOLCHAIN" install cargo-fuzz --locked --version "$CARGO_FUZZ_VERSION"
+      - name: Mỗi đích 45 giây
+        run: |
+          set -euo pipefail
+          cd fuzz
+          cargo +"$FUZZ_TOOLCHAIN" fuzz build -O
+          for t in $(cargo +"$FUZZ_TOOLCHAIN" fuzz list); do
+            echo "::group::$t"
+            cargo +"$FUZZ_TOOLCHAIN" fuzz run -O "$t" -- -max_total_time=45 -max_len=65536 -timeout=10 -rss_limit_mb=2048
+            echo "::endgroup::"
+          done
+      - name: Tệp tái hiện lỗi
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: fuzz-artifacts, path: fuzz/artifacts, if-no-files-found: ignore, retention-days: 14 }
+
+  audit:
+    name: Lỗ hổng phụ thuộc (cargo audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CARGO_AUDIT_VERSION: '0.23.0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Cài toolchain ghim trong rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo install cargo-audit --locked --version "$CARGO_AUDIT_VERSION"
+      - run: cargo audit --deny warnings --file Cargo.lock
+      - run: cargo audit --deny warnings --file fuzz/Cargo.lock
+
   dotnet:
     name: .NET (C ABI, TsuMind.Link)
     runs-on: ubuntu-24.04

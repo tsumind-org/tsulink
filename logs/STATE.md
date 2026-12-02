@@ -13,10 +13,15 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase SYNC11 trong `docs/PLAN.md` (đồng bộ v11.x, THREAT_MODEL + fuzz). Chờ chủ dự án: Dependabot
-> #11 #12 (thống kê trong phiếu AM1 mục 4). sound-db: phiếu `sound-db/logs/handover/20261202-TL8` (ghim `c694da6`).
+> **Bước tiếp (phiên sau)**: Phase P6 trong `docs/PLAN.md` (thử thật Android ↔ Windows cần chủ dự án; CI dựng thử `flutter build
+> apk`; `.tsubak` theo luồng). Chờ chủ dự án: Dependabot #11 (codeql-action/upload-sarif 4.39.4 → 4.39.5) và #12 (blake3 1.8.7 →
+> 1.8.8, zip 9.8.2 → 9.9.0), cả hai CI xanh 6/6. Fuzz dài trước phát hành: `./fuzz/run.sh 1800` (nightly + cargo-fuzz).
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 02/12/2026 - SYNC11, 0.8.1: PR #22 - bộ quy ước v11.1.0 (phiếu NN1, PH1); `docs/THREAT_MODEL.md` (STRIDE), `docs/ARCHITECTURE.md`
+  (nền tảng theo giai đoạn: GĐ1 Android + Windows; website không áp dụng); `fuzz/` 5 đích + job CI `Fuzz`, `cargo audit`; thẻ `v0.8.1`
+  (gồm vá RUSTSEC-2026-0620). Phiếu NN1 XONG.
 
 - 02/12/2026 - TM7, 0.8.0: PR #18 đổi tên TsuDEV → TsuMIND (merge `0393e21`, thẻ `v0.8.0`; `v0.7.0` = `f245a3b`); #19 job CI
   `Quy ước` (ruleset đổi theo phiếu `TM7XR-CK4`); #20 vá RUSTSEC-2026-0620 (`curve25519-dalek` 5.1.0, `c694da6`). Tự merge theo

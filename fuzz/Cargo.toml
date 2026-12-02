@@ -1,0 +1,57 @@
+# Đích fuzz cho mã đọc dữ liệu không tin cậy (LANGUAGE_SELECTION.md 5.2 điểm 2, docs/THREAT_MODEL.md).
+# Workspace riêng: cần nightly + cargo-fuzz, không vào workspace chính (không ảnh hưởng `cargo test --locked`).
+# Chạy: ./fuzz/run.sh [giây mỗi đích]   hoặc   cd fuzz && cargo +nightly fuzz run tsubak_open -- -max_total_time=60
+[package]
+name = "tsulink-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4.12"
+tsulink = { path = "../crates/tsulink" }
+tokio = { version = "1.54.1", features = ["rt", "io-util", "time"] }
+
+[[bin]]
+name = "tsubak_open"
+path = "fuzz_targets/tsubak_open.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "tsubak_payload"
+path = "fuzz_targets/tsubak_payload.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sync_session"
+path = "fuzz_targets/sync_session.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "discovery_announce"
+path = "fuzz_targets/discovery_announce.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pairing_uri"
+path = "fuzz_targets/pairing_uri.rs"
+test = false
+doc = false
+bench = false
+
+[profile.release]
+debug = 1

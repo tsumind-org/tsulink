@@ -4,7 +4,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'tsulink'
-  s.version          = '0.8.0'
+  s.version          = '0.8.1'
   s.summary          = 'TsuLink - đồng bộ trực tiếp giữa thiết bị qua mạng nội bộ (lõi Rust).'
   s.description      = <<-DESC
 TsuLink - đồng bộ trực tiếp giữa thiết bị qua mạng nội bộ (lõi Rust).
