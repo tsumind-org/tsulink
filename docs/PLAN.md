@@ -32,15 +32,20 @@ Tiêu chí nghiệm thu: `cargo fmt/clippy/test` xanh, vector Python, .NET smoke
 
 ## Phase SYNC11 - đồng bộ bộ quy ước v11.x (phiếu NN1, PH1)
 
-- [ ] `./scripts/sync-standards.sh` lên v11.x, làm theo "Hướng dẫn nâng cấp" trong CHANGELOG bộ quy ước
-- [ ] LANGUAGE_SELECTION 5.2: `THREAT_MODEL.md` (lõi đọc dữ liệu không tin cậy: khung mạng, `.tsubak`, đồng bộ) + fuzz
+- [x] `./scripts/sync-standards.sh` lên v11.x, làm theo "Hướng dẫn nâng cấp" trong CHANGELOG bộ quy ước
+- [x] LANGUAGE_SELECTION 5.2: `THREAT_MODEL.md` (lõi đọc dữ liệu không tin cậy: khung mạng, `.tsubak`, đồng bộ) + fuzz
       (`cargo fuzz` cho bộ giải mã `.tsubak`, khung tin nhắn đồng bộ); cảnh báo = lỗi trong CI (đã có `-D warnings`, `--fatal-infos`)
-- [ ] 5.3 nền tảng theo giai đoạn: rà job CI (Linux desktop đang có - giữ hay hoãn theo giai đoạn của app dùng plugin)
-- [ ] PRODUCT_POLICY 5.1: thư viện - không bắt buộc website riêng (ghi rõ trong `docs/ARCHITECTURE.md` nếu có)
-- [ ] Thẻ `v0.8.1` (gồm vá RUSTSEC-2026-0620, `c694da6`) khi có thay đổi phát hành kế
+- [x] 5.3 nền tảng theo giai đoạn: rà job CI (Linux desktop đang có - giữ hay hoãn theo giai đoạn của app dùng plugin)
+- [x] PRODUCT_POLICY 5.1: thư viện - không bắt buộc website riêng (ghi rõ trong `docs/ARCHITECTURE.md` nếu có)
+- [x] Thẻ `v0.8.1` (gồm vá RUSTSEC-2026-0620, `c694da6`) khi có thay đổi phát hành kế
+
+Kết quả 02/12/2026: PR #22 - `.standards` v11.1.0; `docs/THREAT_MODEL.md`, `docs/ARCHITECTURE.md`; `fuzz/` 5 đích (0 lỗi) +
+job CI `Fuzz`, `cargo audit`; job `flutter-app` (Linux) giữ; thẻ `v0.8.1`. Phiếu NN1 mục 7 đã điền.
 
 ## Phase P6 - thử thật và màn "Đồng bộ thiết bị" (phiếu TL1)
 
 - [ ] Test mục 10 `LOCAL_SYNC.md` trên thiết bị thật Android ↔ Windows (cần chủ dự án cầm hai máy)
 - [ ] `tsumind-ui-flutter` màn "Đồng bộ thiết bị" dùng `bindings/dart` (việc của phiên `tsumind-ui-flutter`)
 - [ ] Ghi/đọc `.tsubak` theo luồng + tiến độ/huỷ (qulythuchi), .NET bọc `tsubak` - chưa có phiếu
+- [ ] CI dựng thử nền tảng GĐ1 cho plugin: `flutter build apk` app tối giản (+ Windows khi có runner rẻ) - khoảng trống
+      5.3 ghi ở `docs/ARCHITECTURE.md` mục 2 (phiếu NN1); `.tsubak` v2 theo luồng gỡ rủi ro bộ nhớ ở `THREAT_MODEL.md` 3.4

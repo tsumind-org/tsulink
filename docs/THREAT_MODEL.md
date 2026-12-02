@@ -1,0 +1,117 @@
+# THREAT_MODEL - tsulink
+
+> Mô hình mối đe doạ (STRIDE) cho thư viện `tsulink` theo `LANGUAGE_SELECTION.md` 5.2 điểm 5 và `SECURITY_BASELINE.md`.
+> Chuẩn giao thức: `.standards/docs/LOCAL_SYNC.md`. Cập nhật file này TRƯỚC khi đổi mã chạm mạng, định dạng tệp hay quyền.
+>
+> Phiên bản tài liệu: 1 - 02/12/2026 (Phase SYNC11). Rà lại khi: thêm vận chuyển mới (BLE, WebRTC cho `@tsumind/link`),
+> `.tsubak` v2 theo luồng, đổi bộ mật mã, hay một nền tảng mới tới giai đoạn (`docs/ARCHITECTURE.md`).
+
+## 1. Phạm vi và tài sản
+
+`tsulink` là thư viện; app (Flutter qua `bindings/dart`, .NET qua `crates/tsulink-capi`) gọi vào. Thư viện không có máy
+chủ, không gọi internet (luật L1), không giữ khoá riêng của thiết bị lâu dài - app đưa vào dạng DER và giữ trong kho khoá
+nền tảng (`LOCAL_SYNC.md` mục 2).
+
+| Tài sản | Mức | Ở đâu |
+| --- | --- | --- |
+| Dữ liệu người dùng đi qua (bản ghi, tài liệu Automerge, tệp) | D3 | Trên dây (mTLS), trong bộ nhớ khi gộp, trên đĩa trong thư mục dữ liệu app (`store`) |
+| Khoá riêng ECDSA P-256 của thiết bị | Bí mật | App cấp vào `node` dạng PKCS#8 DER; lõi chỉ giữ trong bộ nhớ |
+| Danh sách vân tay đã ghép đôi (`devices.json`) | Toàn vẹn | Thư mục dữ liệu app; sửa được ⇒ ghép đôi giả |
+| Mã ghép đôi QR (128 bit, 120 giây, một lần), nonce so mã số | Bí mật ngắn hạn | Bộ nhớ |
+| Mật khẩu + khoá suy ra của `.tsubak` mã hoá | Bí mật | Bộ nhớ, xoá bằng `Zeroizing` |
+| Tính sẵn sàng của app khi nhận dữ liệu hỏng | Sẵn sàng | Mọi bộ đọc bên dưới |
+
+## 2. Ranh giới tin cậy và mã đọc dữ liệu không tin cậy
+
+| # | Đầu vào không tin cậy | Ai gửi được | Mã đọc | Fuzz (`fuzz/`) |
+| --- | --- | --- | --- | --- |
+| B1 | Lời rao multicast UDP (`224.0.0.168:53420`, `ff12::1075:5ea0`) | Mọi máy cùng mạng | `discovery::parse` (JSON, ≤ 2048 byte) | `discovery_announce` |
+| B2 | Chuỗi quét từ mã QR `tsulink:1?...` | Ai in được mã QR | `pairing::PairingOffer::parse` | `pairing_uri` |
+| B3 | Bắt tay TLS 1.3 trên cổng nghe | Mọi máy cùng mạng khi màn đồng bộ mở | rustls (không tự viết) + `tls` ghim vân tay | - (rustls tự fuzz) |
+| B4 | Tin ghép đôi (`tsulink-pair/1`): mã, cam kết, nonce | Máy chưa ghép đôi đã qua TLS | `session` (khung JSON ≤ 64 KiB) | gián tiếp qua `frame` trong `sync_session` |
+| B5 | Phiên đồng bộ: khung độ dài + JSON, lô bản ghi, tin Automerge, bảng khối, khối tệp | Thiết bị ĐÃ ghép đôi (có thể bị chiếm/hỏng) | `frame`, `sync`, `sync::file`, `automerge` | `sync_session` |
+| B6 | Tệp `.tsubak` người dùng chọn: zip ngoài, `tsubak.json`, các mục | Bất kỳ ai gửi được tệp cho người dùng | `tsubak::inspect`/`import`/`extract` | `tsubak_open` |
+| B7 | Bản mã `TS 01` (`payload.ts01`) | Như B6 | `tsubak::crypto::decrypt` | `tsubak_payload` |
+| B8 | Tệp trên đĩa của chính app (`rows.jsonl`, `rows-meta.json`, `devices.json`, tệp `.tsulink-part`) | Mã độc cùng người dùng hệ điều hành, đĩa hỏng | `store`, `sync::file::Receiver::open` | - (test tệp hỏng trong `store`) |
+| B9 | Lời gọi qua C ABI / Dart (con trỏ, độ dài, chuỗi UTF-8) | App gọi sai | `tsulink-capi` (`unsafe` có `// SAFETY:`), mã sinh frb | - (test .NET/Dart trọn đường) |
+
+Ngôn ngữ: lõi Rust `#![forbid(unsafe_code)]`; `unsafe` chỉ ở `tsulink-capi` và `frb_generated.rs` (mã sinh). Không có
+C/C++ tự viết; phụ thuộc mật mã: rustls + ring (TLS), dryoc thuần Rust (`.tsubak`, vector chéo libsodium).
+
+## 3. STRIDE theo thành phần
+
+### 3.1. Khám phá + vận chuyển (B1, B3)
+
+| Mối | Kịch bản | Biện pháp | Còn lại |
+| --- | --- | --- | --- |
+| S - giả thiết bị | Máy lạ rao trùng tên/vân tay máy đã ghép đôi | Lời rao chỉ là gợi ý địa chỉ; kết nối luôn qua mTLS 1.3 ghim vân tay hai chiều (L3), sai ⇒ đóng | Lộ tên máy, vân tay, cổng trong mạng (công khai theo thiết kế Lotus v2) |
+| T - sửa trên dây | Kẻ đứng giữa trong Wi-Fi | TLS 1.3 + ghim chứng thư, không có đường `http` | - |
+| I - lộ | Nghe lén Wi-Fi | Mã hoá TLS; lời rao không chứa dữ liệu người dùng | Siêu dữ liệu: thời điểm, kích thước luồng |
+| D - từ chối dịch vụ | Dội lời rao/kết nối | Datagram > 2048 byte bỏ; IP công cộng bỏ (L1, `addr`); cổng chỉ mở khi màn đồng bộ mở, tự đóng sau 10 phút (L4) | Dội trong mạng nội bộ vẫn làm chậm được khi màn mở |
+| E - leo quyền | Máy chưa ghép đôi gọi API đồng bộ | ALPN `tsulink/1` chỉ chấp nhận vân tay đã ghim (L2); máy lạ chỉ vào được ALPN ghép đôi | - |
+
+### 3.2. Ghép đôi (B2, B4)
+
+| Mối | Kịch bản | Biện pháp | Còn lại |
+| --- | --- | --- | --- |
+| S | QR giả trỏ tới máy kẻ gian | QR chứa vân tay `fp` bên hiện mã; bên quét ghim đúng `fp`; app hiện tên máy để người dùng xác nhận | Người dùng quét QR của kẻ gian chủ động đưa ra |
+| S | Kẻ đứng giữa so mã số | Cam kết SHA-256 nonce TRƯỚC khi lộ nonce; 6 chữ số so trên CẢ HAI máy (vector `conformance/sas-vector-1.txt`) | Xác suất trùng ngẫu nhiên 1/10⁶ mỗi lần thử |
+| T/R | Dùng lại mã ghép đôi | Mã 128 bit một lần, hạn 120 giây, `exp` quá xa bị từ chối | - |
+| D/E | Đoán mã / so mã số | 5 lần sai / 10 phút ⇒ khoá 10 phút (`session`) | - |
+
+### 3.3. Đồng bộ (B5)
+
+Giả định: thiết bị bên kia đã ghép đôi nhưng có thể bị chiếm, cài bản app hỏng hoặc gửi nhầm dữ liệu.
+
+| Mối | Kịch bản | Biện pháp | Còn lại |
+| --- | --- | --- | --- |
+| T | Gửi bản ghi ghi đè dữ liệu | LWW theo HLC là thiết kế (thiết bị ghép đôi được tin để ghi); bia mộ 180 ngày | Thiết bị bị chiếm sửa/xoá được dữ liệu - giới hạn bởi gỡ ghép đôi |
+| T | Tệp nhận về bị tráo | Bảng khối BLAKE3 1 MiB, tệp chỉ thay khi đủ khối và khớp; ghi tệp tạm rồi đổi tên | - |
+| T | Đường dẫn trong tin tệp thoát thư mục | App chọn đường lưu (`wanted`); bên kia chỉ gửi BLAKE3 | - |
+| D | Khung khổng lồ / lồng sâu / vòng lặp | Trần khung: 64 KiB (ghép đôi), 1 MiB (lô bản ghi), 32 MiB (`MAX_BLOB`); ≤ 512 bản ghi/lô; ≤ 64 vòng Automerge/tài liệu; chờ mỗi tin ≤ 60 giây; `serde_json` giới hạn độ sâu 128 | Bộ nhớ đỉnh ~ 32 MiB/khung từ thiết bị đã ghép đôi |
+| D | Hoảng (`panic`) khi dữ liệu hỏng | Không `unwrap` trên dữ liệu vào; fuzz `sync_session` chạy trọn `sync::run` cả hai vai với luồng tuỳ ý | `automerge` là phụ thuộc ngoài - fuzz phủ qua `sync_docs` |
+| E | Khác lược đồ gây hỏng dữ liệu | Bắt tay `proto` + `app` + `schema_version`; khác ⇒ dừng (L5) | - |
+
+### 3.4. Sao lưu `.tsubak` (B6, B7) - ADR-0002
+
+| Mối | Kịch bản | Biện pháp | Còn lại |
+| --- | --- | --- | --- |
+| T | Zip Slip (`../`, đường tuyệt đối, ổ Windows, `\`) | `valid_path` + `enclosed_name`; từ chối tên trùng, tệp lạ ngoài bản kê; `extract` ghi thư mục tạm rồi đổi tên | - |
+| T | Sửa nội dung tệp không mã hoá | SHA-256 + kích thước từng mục theo bản kê | Bản không mã hoá không có chữ ký - ai sửa cả bản kê thì app nhận (người dùng chọn không mã hoá) |
+| T/I | Sửa/đọc bản mã hoá | XChaCha20-Poly1305 secretstream, AAD gắn `app` + loại + id; Argon2id ≥ 64 MiB/3 lượt; sai ⇒ `WrongPassword`/`ChecksumMismatch`, không trả dữ liệu dở | Mật khẩu yếu: chặn < 10 ký tự sau NFKC |
+| D | Bom zip, quá nhiều mục | ≤ 100 000 mục, ≤ 2 GiB sau giải nén, đọc có giới hạn (không tin kích thước khai) | Bản 1 xử lý trong bộ nhớ: tệp 2 GiB làm điện thoại ít RAM hết bộ nhớ - người dùng tự chọn tệp; bản 2 theo luồng (PLAN Phase P6) |
+| D | Tham số KDF độc (`ops`/`mem` khổng lồ) | `parse_kdf_params` kiểm trần trước khi suy khoá | - |
+| I | Lộ tên/số tệp trong bản mã hoá | Chỉ `tsubak.json` công khai (`format`, `v`, `app`, `kdf`) | Kích thước bản mã lộ cỡ dữ liệu |
+
+### 3.5. Kho trên đĩa + ranh giới FFI (B8, B9)
+
+| Mối | Kịch bản | Biện pháp | Còn lại |
+| --- | --- | --- | --- |
+| T | Sửa `devices.json` để thêm vân tay | Nằm trong thư mục dữ liệu riêng của app (sandbox Android/MSIX); ghi nguyên tử | Mã độc cùng tài khoản hệ điều hành trên máy tính - ngoài phạm vi |
+| I | Dữ liệu D3 lưu rõ trên đĩa | App chịu mã hoá khi lưu (`LOCAL_SYNC.md` mục 6); thư viện không ghi nội dung vào nhật ký | `rows.jsonl` của `FileRowStore` là JSON rõ - app có dữ liệu D2+ dùng kho riêng mã hoá (`RowStore`) |
+| D | Tệp `.tsulink-part`/nhật ký hỏng | Khối không khớp BLAKE3 bị cắt; dòng nhật ký hỏng ⇒ `Error::Corrupt` | - |
+| E | Con trỏ sai qua C ABI | Kiểm null/độ dài/UTF-8 ở biên, mỗi khối `unsafe` có `// SAFETY:`; test header `header_khop_ham_xuat` | App gọi sai hợp đồng ⇒ hành vi không xác định ở phía app |
+
+## 4. Phòng thủ cho tương lai (crypto-agility)
+
+Mọi định dạng/giao thức mang số phiên bản + tên thuật toán (`LANGUAGE_SELECTION.md` 5.2 điểm 6):
+
+| Định dạng / giao thức | Phiên bản | Tên thuật toán |
+| --- | --- | --- |
+| URI QR | `tsulink:1?...` | vân tay SHA-256 (64 hex) |
+| ALPN | `tsulink/1`, `tsulink-pair/1` | TLS 1.3 do rustls thương lượng |
+| Khung đồng bộ | `hello.proto = 1` + `schema_version` | - |
+| Lời rao | `tsulink.v = 1` | - |
+| `.tsubak` | `format = "tsubak"`, `v = 1` | `kdf.alg = "argon2id13"`, `kdf.v = 1`; payload `TS 01` (XChaCha20-Poly1305 secretstream) |
+
+Hậu lượng tử: TLS hiện dùng nhà cung cấp `ring` (X25519/P-256, chưa có ML-KEM). Khi `rustls` + nhà cung cấp hỗ trợ
+`X25519MLKEM768` ổn định cho mọi đích (Android, Windows, Linux) ⇒ bật chế độ lai, không đổi ALPN (TLS tự thương lượng).
+`.tsubak` dùng mật khẩu đối xứng (Argon2id + XChaCha20) - không phụ thuộc mật mã khoá công khai.
+
+## 5. Kiểm chứng
+
+- Fuzz (`fuzz/`, nightly + `cargo-fuzz`): `tsubak_open`, `tsubak_payload`, `sync_session`, `discovery_announce`,
+  `pairing_uri`. CI chạy mỗi đích 45 giây ở mọi PR (job `Fuzz`); trước phát hành chạy dài: `./fuzz/run.sh 1800`.
+- Test tệp hỏng: `tsubak/tests.rs` (Zip Slip, bom, sai mật khẩu, vector chéo), `store` (nhật ký hỏng), `sync/tests.rs`
+  (đứt giữa chừng, khối hỏng).
+- CI: `cargo clippy -D warnings`, `cargo audit` (RUSTSEC), gitleaks, Scorecard; `flutter analyze --fatal-infos`.

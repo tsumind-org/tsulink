@@ -4,6 +4,21 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ## [Chưa phát hành]
 
+## [0.8.1] - 02/12/2026
+
+### Thêm
+
+- `docs/THREAT_MODEL.md` (STRIDE): khám phá, ghép đôi, khung đồng bộ, `.tsubak`, kho đĩa, biên FFI; bảng phiên bản + tên
+  thuật toán của mọi định dạng/giao thức (`LANGUAGE_SELECTION.md` 5.2).
+- Fuzz `fuzz/` (cargo-fuzz, workspace riêng): `tsubak_open`, `tsubak_payload` (`TS 01`), `sync_session` (trọn
+  `sync::run` hai vai với luồng tuỳ ý), `discovery_announce`, `pairing_uri`; `fuzz/run.sh` chạy dài trước phát hành.
+- CI: job `Fuzz` (mỗi đích 45 giây, nightly + cargo-fuzz ghim) và `cargo audit --deny warnings` (cả `fuzz/Cargo.lock`).
+- `docs/ARCHITECTURE.md`: lớp thư viện, "Nền tảng theo giai đoạn" (GĐ1 Android + Windows), website: không áp dụng.
+
+### Đổi
+
+- Bộ quy ước v10.10.0 → v11.1.0 (phiếu NN1, PH1).
+
 ### Bảo mật
 
 - Nâng `curve25519-dalek` 5.0.0 → 5.1.0 (phụ thuộc gián tiếp qua `dryoc`, mật mã `.tsubak`): vá RUSTSEC-2026-0620 (sai số
