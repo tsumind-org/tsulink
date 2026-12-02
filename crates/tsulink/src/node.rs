@@ -7,6 +7,9 @@
 //!   `devices.json` ([`FileDeviceStore`]), `docs/<hex mã>.automerge`, `blobs/<BLAKE3>` (kho tệp định danh theo nội
 //!   dung - tệp nhận về cũng vào đây). Khoá riêng của thiết bị KHÔNG nằm ở đây: app giữ trong kho bí mật của hệ điều
 //!   hành và truyền vào [`Node::open`].
+//! - **Kho bản ghi của app**: [`FileRowStore`] lưu JSON RÕ. App có dữ liệu D2+ (hoặc đã có LWW riêng) cắm kho mã hoá
+//!   của mình qua [`Node::open_with_store`] - khi đó không có `rows.jsonl`; `devices.json`, `docs/`, `blobs/` vẫn ở
+//!   `data_dir` và vẫn là dữ liệu rõ, nên app D2+ không đưa dữ liệu nhạy cảm vào tài liệu Automerge/tệp.
 //! - **Runtime**: một tokio đa luồng (2 luồng) dùng chung cho mọi `Node` ([`runtime`]); hàm `async` ở đây chạy được
 //!   từ bất kỳ executor nào vì phần việc mạng được [`spawn`] lên runtime đó.
 //! - **Huỷ**: các thao tác chờ lâu nhận [`CancelToken`]; huỷ ⇒ [`Error::Cancelled`], dữ liệu cục bộ không hỏng
@@ -159,7 +162,7 @@ pub struct Change {
 pub struct Node {
     cfg: NodeConfig,
     identity: DeviceIdentity,
-    replica: Replica<FileRowStore>,
+    replica: Replica<Arc<dyn RowStore>>,
     devices: Arc<FileDeviceStore>,
     docs: Mutex<BTreeMap<String, AutoCommit>>,
     limiter: Mutex<AttemptLimiter>,
@@ -180,17 +183,33 @@ fn check_name(s: &str, what: &'static str) -> Result<(), Error> {
 impl Node {
     /// Mở thiết bị với danh tính `cert_der` + `key_pkcs8_der` (tạo bằng [`DeviceIdentity::generate`] lần đầu, app
     /// lưu khoá trong kho bí mật của hệ điều hành).
+    ///
+    /// Bản ghi lưu ở [`FileRowStore`] (`data_dir/rows.jsonl`, JSON rõ). App có dữ liệu D2+ dùng
+    /// [`Node::open_with_store`].
     pub fn open(
         cfg: NodeConfig,
         cert_der: &[u8],
         key_pkcs8_der: &[u8],
     ) -> Result<Arc<Self>, Error> {
-        check_name(&cfg.app, "app")?;
-        if cfg.alias.trim().is_empty() {
-            return Err(Error::InvalidInput("alias"));
-        }
+        Self::check_config(&cfg)?;
+        let store = Arc::new(FileRowStore::open(&cfg.data_dir)?);
+        Self::open_with_store(cfg, store, cert_der, key_pkcs8_der)
+    }
+
+    /// Như [`Node::open`] nhưng bản ghi nằm trong kho `store` do app cấp (vd. SQLite mã hoá) thay vì
+    /// [`FileRowStore`]; `data_dir` vẫn giữ `devices.json`, `docs/`, `blobs/`.
+    ///
+    /// App giữ một bản `Arc` của kho để đọc/ghi dữ liệu của mình. App ghi thẳng vào kho (không qua [`Node::write`]) thì
+    /// tự cấp [`Hlc`] theo hợp đồng ở [`RowStore`]; [`Node::write`] luôn tạo mốc lớn hơn phiên bản đang có của bản ghi đó.
+    /// Mỗi kho chỉ mở bởi MỘT `Node` tại một thời điểm.
+    pub fn open_with_store(
+        cfg: NodeConfig,
+        store: Arc<dyn RowStore>,
+        cert_der: &[u8],
+        key_pkcs8_der: &[u8],
+    ) -> Result<Arc<Self>, Error> {
+        Self::check_config(&cfg)?;
         let identity = DeviceIdentity::from_der(cert_der, key_pkcs8_der)?;
-        let store = FileRowStore::open(&cfg.data_dir)?;
         let devices = Arc::new(FileDeviceStore::open(&cfg.data_dir)?);
         let docs_dir = cfg.data_dir.join("docs");
         std::fs::create_dir_all(&docs_dir).map_err(|e| Error::Io(e.kind()))?;
@@ -218,6 +237,19 @@ impl Node {
             docs: Mutex::new(docs),
             limiter: Mutex::new(AttemptLimiter::default()),
         }))
+    }
+
+    fn check_config(cfg: &NodeConfig) -> Result<(), Error> {
+        check_name(&cfg.app, "app")?;
+        if cfg.alias.trim().is_empty() {
+            return Err(Error::InvalidInput("alias"));
+        }
+        Ok(())
+    }
+
+    /// Kho bản ghi đang dùng.
+    pub fn row_store(&self) -> &Arc<dyn RowStore> {
+        self.replica.store()
     }
 
     /// Vân tay của máy này.

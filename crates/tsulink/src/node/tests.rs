@@ -255,3 +255,91 @@ fn ma_loi_on_dinh() {
     assert_eq!(unhex(&hex("so-tay".as_bytes())).as_deref(), Some("so-tay"));
     assert_eq!(unhex("zz"), None);
 }
+
+fn node_with_store(dir: &Path, alias: &str, store: Arc<dyn RowStore>) -> Arc<Node> {
+    let id = DeviceIdentity::generate().unwrap();
+    Node::open_with_store(
+        NodeConfig {
+            data_dir: dir.join("data"),
+            app: "tsutmylink".into(),
+            alias: alias.into(),
+            schema_version: 1,
+        },
+        store,
+        id.cert_der(),
+        id.key_pkcs8_der(),
+    )
+    .unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn kho_cua_app_dong_bo_hai_chieu_va_khong_tao_rows_jsonl() {
+    use crate::sync::table::{InMemoryRowStore, Row};
+    let Some(ip) = lan_ip() else { return };
+    let (da, db) = (tmp("sa"), tmp("sb"));
+    let ka: Arc<dyn RowStore> = Arc::new(InMemoryRowStore::new().unwrap());
+    let kb = Arc::new(InMemoryRowStore::new().unwrap());
+    let (a, b) = (
+        node_with_store(&da, "Máy A", ka.clone()),
+        node_with_store(&db, "Máy B", kb.clone()),
+    );
+    assert!(Arc::ptr_eq(a.row_store(), &ka));
+    pair_qr(&a, &b, ip).await;
+
+    // A sửa qua Node; B là app ghi thẳng vào kho với HLC lõi của mình (nút 16 hex).
+    a.write("van_ban", "1", json!({"trich_yeu": "từ A"}))
+        .unwrap();
+    let app_hlc = Hlc {
+        ms: now().1,
+        c: 0,
+        node: "00000000000000b0".into(),
+    };
+    kb.put(Row {
+        table: "van_ban".into(),
+        key: "2".into(),
+        hlc: app_hlc.clone(),
+        value: Some(json!({"trich_yeu": "từ lõi B"})),
+    })
+    .unwrap();
+
+    let l = b.listen(0).await.unwrap();
+    let port = l.port().await.unwrap();
+    let srv = tokio::spawn(async move { l.serve_one(vec![], None, None).await });
+    let rep = a
+        .sync_with(
+            b.fingerprint().to_owned(),
+            SocketAddr::new(ip, port),
+            vec![],
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+    let served = srv.await.unwrap().unwrap();
+    assert_eq!((rep.rows, served.report.rows), (1, 1));
+
+    assert_eq!(
+        a.read("van_ban", "2"),
+        Some(json!({"trich_yeu": "từ lõi B"}))
+    );
+    assert_eq!(
+        ka.get("van_ban", "2").unwrap().hlc,
+        app_hlc,
+        "giữ nguyên HLC của app"
+    );
+    assert_eq!(
+        kb.get("van_ban", "1").unwrap().value,
+        Some(json!({"trich_yeu": "từ A"}))
+    );
+    // Kho của app thay hẳn FileRowStore: không có bản rõ trên đĩa.
+    for d in [&da, &db] {
+        assert!(!d.join("data/rows.jsonl").exists());
+        assert!(!d.join("data/rows-meta.json").exists());
+        assert!(d.join("data/devices.json").exists());
+    }
+    // Sửa lại qua Node sau khi app ghi: lần sửa tại máy thắng phiên bản của app.
+    let h = b
+        .write("van_ban", "2", json!({"trich_yeu": "sửa qua Node"}))
+        .unwrap();
+    assert!(h > app_hlc);
+}

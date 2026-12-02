@@ -92,7 +92,7 @@ Giả định: thiết bị bên kia đã ghép đôi nhưng có thể bị chi�
 | Mối | Kịch bản | Biện pháp | Còn lại |
 | --- | --- | --- | --- |
 | T | Sửa `devices.json` để thêm vân tay | Nằm trong thư mục dữ liệu riêng của app (sandbox Android/MSIX); ghi nguyên tử | Mã độc cùng tài khoản hệ điều hành trên máy tính - ngoài phạm vi |
-| I | Dữ liệu D3 lưu rõ trên đĩa | App chịu mã hoá khi lưu (`LOCAL_SYNC.md` mục 6); thư viện không ghi nội dung vào nhật ký | `rows.jsonl` của `FileRowStore` là JSON rõ - app có dữ liệu D2+ dùng kho riêng mã hoá (`RowStore`) |
+| I | Dữ liệu D3 lưu rõ trên đĩa | App chịu mã hoá khi lưu (`LOCAL_SYNC.md` mục 6); thư viện không ghi nội dung vào nhật ký | `rows.jsonl` của `FileRowStore` là JSON rõ - app có dữ liệu D2+ cắm kho riêng mã hoá qua `Node::open_with_store` (0.10.0, phiếu HD1); `devices.json`, `docs/`, `blobs/` vẫn rõ ⇒ app D2+ không đưa dữ liệu nhạy cảm vào tài liệu Automerge/tệp |
 | D | Tệp `.tsulink-part`/nhật ký hỏng | Khối không khớp BLAKE3 bị cắt; dòng nhật ký hỏng ⇒ `Error::Corrupt` | - |
 | E | Con trỏ sai qua C ABI | Kiểm null/độ dài/UTF-8 ở biên, mỗi khối `unsafe` có `// SAFETY:`; test header `header_khop_ham_xuat` | App gọi sai hợp đồng ⇒ hành vi không xác định ở phía app |
 

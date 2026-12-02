@@ -11,7 +11,7 @@ use super::hlc::{Clock, Hlc};
 use crate::Error;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::sync::{Mutex, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 
 /// Bia mộ cũ hơn bấy nhiêu thì xoá hẳn được (180 ngày - bằng hạn tự gỡ thiết bị không đồng bộ, nên mọi thiết bị còn
 /// trong danh sách đều đã nhận bia mộ).
@@ -40,6 +40,16 @@ pub struct Cursor {
 }
 
 /// Kho bản ghi do app cấp (SQLite, tệp...). Cài đặt phải an toàn luồng và ghi bền vững trước khi trả về.
+///
+/// App cắm kho riêng vào [`crate::node::Node::open_with_store`] (vd. SQLite mã hoá cho dữ liệu D2+). Hợp đồng LWW:
+///
+/// - TsuLink so hai phiên bản bằng [`Hlc`] theo thứ tự trường `(ms, c, node)` - `ms` và `c` so như số, `node` so như
+///   chuỗi theo thứ tự byte (từ điển). Phiên bản lớn hơn thắng; bằng nhau ⇒ giữ phiên bản đang có.
+/// - `node` là chuỗi do bên tạo mốc chọn (TsuLink dùng vân tay thiết bị); app tự ghi thẳng vào kho với HLC của mình
+///   thì đưa đúng ba trường đó để chỉ còn MỘT thứ tự LWW. Mốc phải tăng dần tại mỗi máy và `node` phải khác nhau giữa
+///   các máy, nếu không hai máy có thể chọn khác nhau.
+/// - Kho chỉ lưu và trả lại phiên bản, KHÔNG tự quyết LWW: [`Replica::merge`] đã so trước khi gọi [`RowStore::put`].
+/// - Lỗi kho (đĩa, khoá giải mã sai...) trả [`Error::Io`] hoặc [`Error::Corrupt`]; phiên đồng bộ dừng, không ghi dở.
 pub trait RowStore: Send + Sync + std::fmt::Debug {
     /// Mã nhật ký ngẫu nhiên, cố định suốt đời kho.
     fn log_id(&self) -> String;
@@ -60,6 +70,39 @@ pub trait RowStore: Send + Sync + std::fmt::Debug {
     /// Xoá hẳn bia mộ có mốc nhỏ hơn `before_ms`; trả số bản ghi đã xoá.
     fn purge_tombstones(&self, before_ms: u64) -> Result<usize, Error>;
 }
+
+macro_rules! forward_row_store {
+    ($ptr:ident) => {
+        impl<T: RowStore + ?Sized> RowStore for $ptr<T> {
+            fn log_id(&self) -> String {
+                (**self).log_id()
+            }
+            fn get(&self, table: &str, key: &str) -> Option<Row> {
+                (**self).get(table, key)
+            }
+            fn put(&self, row: Row) -> Result<u64, Error> {
+                (**self).put(row)
+            }
+            fn changes_after(&self, after: u64, limit: usize) -> Vec<(u64, Row)> {
+                (**self).changes_after(after, limit)
+            }
+            fn max_hlc(&self) -> Option<Hlc> {
+                (**self).max_hlc()
+            }
+            fn cursor(&self, peer: &str) -> Option<Cursor> {
+                (**self).cursor(peer)
+            }
+            fn set_cursor(&self, peer: &str, cursor: Cursor) -> Result<(), Error> {
+                (**self).set_cursor(peer, cursor)
+            }
+            fn purge_tombstones(&self, before_ms: u64) -> Result<usize, Error> {
+                (**self).purge_tombstones(before_ms)
+            }
+        }
+    };
+}
+forward_row_store!(Box);
+forward_row_store!(Arc);
 
 #[derive(Debug, Default)]
 struct Mem {
@@ -203,7 +246,16 @@ impl<S: RowStore> Replica<S> {
         value: Option<serde_json::Value>,
         now_ms: u64,
     ) -> Result<Hlc, Error> {
-        let hlc = self.clock().tick(now_ms);
+        // App có thể ghi thẳng vào kho của mình (`Node::open_with_store`) với HLC riêng: vượt phiên bản đang có của
+        // bản ghi này để lần sửa tại máy luôn thắng nó.
+        let cur = self.store.get(table, key).map(|r| r.hlc);
+        let hlc = {
+            let mut clock = self.clock();
+            if let Some(h) = &cur {
+                clock.advance(h);
+            }
+            clock.tick(now_ms)
+        };
         self.store.put(Row {
             table: table.to_owned(),
             key: key.to_owned(),
@@ -327,6 +379,37 @@ mod tests {
         let h = r.write("t", "k", json!(1), 1).unwrap();
         assert_eq!((h.ms, h.c), (9_000, 5));
         assert_eq!(r.read("t", "k"), Some(json!(1)));
+    }
+
+    #[test]
+    fn sua_tai_may_thang_phien_ban_app_ghi_thang_vao_kho() {
+        // App ghi thẳng vào kho với HLC của mình (mốc lớn hơn đồng hồ của bản sao) ⇒ lần sửa qua bản sao vẫn thắng.
+        let r = Replica::new("A", Arc::new(InMemoryRowStore::new().unwrap()));
+        let app_hlc = Hlc {
+            ms: 50_000,
+            c: 7,
+            node: "00000000000000ff".into(),
+        };
+        r.store()
+            .put(Row {
+                table: "t".into(),
+                key: "k".into(),
+                hlc: app_hlc.clone(),
+                value: Some(json!("app")),
+            })
+            .unwrap();
+        let h = r.write("t", "k", json!("node"), 1).unwrap();
+        assert!(h > app_hlc);
+        assert_eq!(r.read("t", "k"), Some(json!("node")));
+    }
+
+    #[test]
+    fn kho_qua_box_dyn_giong_kho_goc() {
+        let r: Replica<Box<dyn RowStore>> =
+            Replica::new("A", Box::new(InMemoryRowStore::new().unwrap()));
+        r.write("t", "k", json!(1), 10).unwrap();
+        assert_eq!(r.store().changes_after(0, 10).len(), 1);
+        assert_eq!(r.store().max_hlc().map(|h| h.ms), Some(10));
     }
 
     #[test]
