@@ -19,6 +19,9 @@
 
 ## Đã hoàn thành (mới nhất trên cùng)
 
+- 02/12/2026 - SYNC11b: `.standards` v11.1.0 → v11.4.0 (ADR-0004/0005, cổng 3c GI1, `check-naming` UTF-16), `dependabot.yml` thêm `cooldown` 3 ngày;
+  thẻ v11.4.0 lúc đầu chưa có trên remote (codeload 404) - báo điều phối, đã đẩy. `kiem-tai-khoan-may.sh` chưa phân phối vào `.standards` (v11.4.1 sẽ vá).
+
 - 02/12/2026 - PR #28 merge squash `7262066` (chủ dự án chạy lệnh merge sau khi agent kiểm điều kiện ADR-0002: 15/15 check xanh,
   CLEAN, workflow chỉ thêm job dựng + artifact). Chủ dự án uỷ quyền agent tự chọn phương án cho các việc còn lại.
 
