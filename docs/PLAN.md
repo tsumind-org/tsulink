@@ -45,13 +45,14 @@ job CI `Fuzz`, `cargo audit`; job `flutter-app` (Linux) giữ; thẻ `v0.8.1`. P
 
 ## Phase P6 - thử thật và màn "Đồng bộ thiết bị" (phiếu TL1)
 
-- [ ] Test mục 10 `LOCAL_SYNC.md` trên thiết bị thật Android ↔ Windows (cần chủ dự án cầm hai máy)
+- [x] App thử thật `bindings/dart/example` (Android + Windows) + bảng kiểm `docs/THU_THAT.md`; CI xuất APK + bản
+      Windows làm artifact; plugin khai quyền `INTERNET` (thiếu ⇒ bản release Android hỏng mạng) (02/12/2026)
+- [ ] Test mục 10 `LOCAL_SYNC.md` trên thiết bị thật Android ↔ Windows (👤 cầm hai máy, chạy theo `docs/THU_THAT.md`)
 - [ ] `tsumind-ui-flutter` màn "Đồng bộ thiết bị" dùng `bindings/dart` (việc của phiên `tsudev-ui-flutter`) - phiếu
       `20261202-TL3` đã giao 02/12/2026
-- [ ] Ghi/đọc `.tsubak` theo luồng + tiến độ/huỷ (qulythuchi), .NET bọc `tsubak` - tách thành Phase P7
+- [x] Ghi/đọc `.tsubak` theo luồng + tiến độ/huỷ (qulythuchi), .NET bọc `tsubak` - tách thành Phase P7 (xong, v0.9.0)
 - [x] CI dựng thử nền tảng GĐ1 cho plugin: `flutter build apk` app tối giản - job `flutter-apk` (02/12/2026)
-- [ ] CI dựng thử Windows khi có runner rẻ - khoảng trống
-      5.3 ghi ở `docs/ARCHITECTURE.md` mục 2 (phiếu NN1); `.tsubak` v2 theo luồng gỡ rủi ro bộ nhớ ở `THREAT_MODEL.md` 3.4
+- [x] CI dựng thử Windows: repo Public ⇒ runner `windows-2025` 0 đồng - job `flutter-windows` dựng app thử (02/12/2026)
 
 ## Phase P7 - `.tsubak` theo luồng, tiến độ/huỷ, .NET bọc `tsubak`
 

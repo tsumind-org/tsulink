@@ -1,3 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
         package="com.tsumind.tsulink">
+    <!-- Mở socket TCP/UDP trong mạng nội bộ (ghép đôi, đồng bộ, khám phá). Bản release của app KHÔNG tự có quyền này
+         (Flutter chỉ thêm vào manifest debug/profile) ⇒ thiếu thì mọi lệnh mạng hỏng với EACCES. Luật L1 vẫn do lõi
+         Rust thi hành: chỉ địa chỉ mạng nội bộ. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
 </manifest>

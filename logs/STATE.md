@@ -13,10 +13,17 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: P7 xong - PR #26 gộp (`a54ede6`), thẻ `v0.9.0`, phiếu TL4 cho qulythuchi. Tiếp:
-> P6 còn: thử thật Android ↔ Windows (👤 hai máy), CI Windows khi có runner rẻ. Màn "Đồng bộ thiết bị": phiếu TL3 giao `tsudev-ui-flutter`. Dependabot #11, #23 đã gộp (02/12). Fuzz dài trước phát hành: `./fuzz/run.sh 1800` (nightly + cargo-fuzz).
+> **Bước tiếp (phiên sau)**: P6 - app thử thật `bindings/dart/example` + `docs/THU_THAT.md` + job CI `flutter-windows` (PR
+> nhánh `feat/p6-app-thu-that`; sửa workflow ⇒ chờ chủ dự án duyệt). 👤 chủ dự án: tải artifact `tsulink-thu-apk` +
+> `tsulink-thu-windows`, chạy bảng kiểm `docs/THU_THAT.md`, dán nhật ký hai máy. Màn "Đồng bộ thiết bị": phiếu TL3 (chưa bắt đầu ở
+> `tsudev-ui-flutter`). Fuzz dài trước phát hành: `./fuzz/run.sh 1800`.
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 02/12/2026 - P6: app thử thật `bindings/dart/example` (Android + Windows; ghép đôi QR/so mã số, khám phá + `MulticastLock`,
+  bản ghi/tệp, đồng bộ hai lượt để lấy tệp, `.tsubak` xuất/nhập, nhật ký chép được) + bảng kiểm `docs/THU_THAT.md` (đối chiếu
+  mã lõi). Sửa: plugin thiếu quyền `INTERNET` ⇒ bản release Android hỏng mạng. CI: artifact `tsulink-thu-apk`, job
+  `flutter-windows` (runner Windows 0 đồng cho repo Public).
 
 - 02/12/2026 - Dependabot #11 (upload-sarif 4.39.5, SHA `915412ff` khớp thẻ) và #23 (nhóm cargo) đã gộp squash bởi phiên điều phối
   `projects-20` theo yêu cầu chủ dự án; P7 rebase lên `06891aa`.

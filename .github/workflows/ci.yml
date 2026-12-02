@@ -163,9 +163,12 @@ jobs:
           ./scripts/gen-dart-bridge.sh
           git diff --exit-code -- bindings/dart/lib bindings/dart/rust/src \
             || { echo "::error::Mã sinh đã cũ - chạy scripts/gen-dart-bridge.sh"; exit 1; }
-      - name: Phân tích Dart
+      - name: Phân tích Dart (plugin + app thử thật `example`)
         working-directory: bindings/dart
-        run: flutter analyze --fatal-infos
+        run: |
+          set -euo pipefail
+          (cd example && flutter pub get)
+          flutter analyze --fatal-infos
       - name: Kiểm thử trọn đường qua thư viện Rust thật
         run: |
           set -euo pipefail
@@ -239,3 +242,64 @@ jobs:
             sleep $((lan * 90))
           done
           exit 1
+      - name: App thử thật (docs/THU_THAT.md) - APK release cho chủ dự án cài
+        working-directory: bindings/dart/example
+        run: |
+          set -uo pipefail
+          for lan in 1 2 3; do
+            flutter build apk --release 2>&1 | tee "$RUNNER_TEMP/thu.log"
+            rc=${PIPESTATUS[0]}
+            if [[ "$rc" -eq 0 ]]; then
+              for abi in arm64-v8a armeabi-v7a x86_64; do
+                unzip -l build/app/outputs/flutter-apk/app-release.apk | grep -q "lib/$abi/libtsulink_dart.so" \
+                  || { echo "::error::APK app thử thiếu libtsulink_dart.so ($abi)"; exit 1; }
+              done
+              exit 0
+            fi
+            grep -q "status code 429" "$RUNNER_TEMP/thu.log" || exit "$rc"
+            echo "::warning::Maven trả 429 (lần $lan) - chờ $((lan * 90)) giây rồi thử lại"
+            sleep $((lan * 90))
+          done
+          exit 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tsulink-thu-apk
+          path: bindings/dart/example/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
+          if-no-files-found: error
+
+  flutter-windows:
+    name: Dựng app thử thật Windows (GĐ1)
+    # Repo Public ⇒ runner Windows của GitHub miễn phí (khoảng trống "CI Windows" ở docs/ARCHITECTURE.md mục 2).
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      FLUTTER_VERSION: '3.47.8'
+      FLUTTER_COMMIT: '737ba8f885dc774b53b442759999a312c9461e4e'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Cài toolchain ghim trong rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Flutter (ghim tag + commit)
+        run: |
+          set -euo pipefail
+          git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_COMMIT"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: App thử thật bản Windows phải có tsulink_dart.dll
+        working-directory: bindings/dart/example
+        run: |
+          set -euo pipefail
+          flutter build windows --release
+          test -f build/windows/x64/runner/Release/tsulink_dart.dll \
+            || { echo "::error::Bản Windows thiếu tsulink_dart.dll (cargokit lọc im lặng - phiếu TB2)"; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tsulink-thu-windows
+          path: bindings/dart/example/build/windows/x64/runner/Release/
+          retention-days: 14
+          if-no-files-found: error

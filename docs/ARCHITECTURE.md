@@ -43,8 +43,8 @@ gỡ, không thêm việc mới cho các nền tảng đó trước giai đoạn
 | `rust`, `dart`, `dotnet`, `fuzz`, `audit` | Kiểm lõi + ràng buộc trên runner Linux (lõi không phụ thuộc nền tảng) | Giữ |
 | `flutter-app` (dựng app tối giản `flutter build linux`) | Linux - GĐ2 | Giữ (điểm 3: job "dựng được" rẻ đã có `MAY` giữ): runner Ubuntu 0 đồng, là job duy nhất bắt lỗi cargokit chép thư viện vào bundle (phiếu TB2) - lỗi đó chung mọi nền tảng |
 | macOS / iOS | GĐ3 | Không thêm |
-| `flutter-apk` (dựng APK tối giản, kiểm `libtsulink_dart.so` cho arm64-v8a, armeabi-v7a, x86_64) | Android - GĐ1 | Có (Phase P6, `scripts/smoke-flutter-app.sh apk`) |
-| Dựng thử Windows | GĐ1 | Chưa có - chờ runner Windows rẻ, ghi ở `docs/PLAN.md` Phase P6 |
+| `flutter-apk` (dựng APK tối giản + APK app thử thật `bindings/dart/example`, kiểm `libtsulink_dart.so` cho arm64-v8a, armeabi-v7a, x86_64) | Android - GĐ1 | Có (Phase P6); APK app thử là artifact `tsulink-thu-apk` (14 ngày) |
+| `flutter-windows` (dựng app thử thật `flutter build windows`, kiểm `tsulink_dart.dll`) | Windows - GĐ1 | Có (Phase P6): repo Public ⇒ runner `windows-2025` của GitHub 0 đồng; artifact `tsulink-thu-windows` (14 ngày). Không bắt buộc trong ruleset (job nặng, như `flutter-apk`) |
 
 **Cổng sang giai đoạn kế (điểm 2)** - thư viện sang GĐ kế khi ĐỦ:
 
