@@ -43,6 +43,14 @@ Tiêu chí nghiệm thu: `cargo fmt/clippy/test` xanh, vector Python, .NET smoke
 Kết quả 02/12/2026: PR #22 - `.standards` v11.1.0; `docs/THREAT_MODEL.md`, `docs/ARCHITECTURE.md`; `fuzz/` 5 đích (0 lỗi) +
 job CI `Fuzz`, `cargo audit`; job `flutter-app` (Linux) giữ; thẻ `v0.8.1`. Phiếu NN1 mục 7 đã điền.
 
+## Phase SYNC11b - đồng bộ bộ quy ước v11.3.1 (ADR-0004, ADR-0005)
+
+- [x] `./scripts/sync-standards.sh --ref v11.3.1` (v11.2.0 ADR-0004 tài khoản máy + Dependabot, v11.3.0 ADR-0005 người duyệt,
+      v11.3.1 `kiem-tai-khoan-may.sh` không bị `GH_TOKEN` che; v11.1.1 `check-naming.sh` quét UTF-16)
+- [x] `dependabot.yml` thêm `cooldown: default-days: 3` (ADR-0004 `SHOULD`)
+- [x] Cổng 3c của v11.4.0 (mã nguồn bị `.gitignore` giấu) chạy thử bằng bản cục bộ: đạt
+- [ ] Lên v11.4.0 khi thẻ có trên remote (02/12/2026 thẻ mới có ở bản cục bộ của repo bộ quy ước, codeload 404)
+
 ## Phase P6 - thử thật và màn "Đồng bộ thiết bị" (phiếu TL1)
 
 - [x] App thử thật `bindings/dart/example` (Android + Windows) + bảng kiểm `docs/THU_THAT.md`; CI xuất APK + bản

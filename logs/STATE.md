@@ -16,8 +16,12 @@
 > **Bước tiếp (phiên sau)**: P6 còn 👤 thử thật hai máy theo `docs/THU_THAT.md` - tải artifact `tsulink-thu-apk` +
 > `tsulink-thu-windows` ở lần chạy CI trên `main` của commit `7262066` (run 46853812811, giữ 14 ngày), dán nhật ký hai máy vào phiếu.
 > Màn "Đồng bộ thiết bị": phiếu TL3 (chưa bắt đầu ở `tsudev-ui-flutter`). Fuzz dài trước phát hành: `./fuzz/run.sh 1800`.
+> Khi thẻ `v11.4.0` có trên remote: `./scripts/sync-standards.sh --ref v11.4.0` (PLAN SYNC11b mục cuối).
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 02/12/2026 - SYNC11b: `.standards` v11.1.0 → v11.3.1 (ADR-0004/0005, `check-naming` UTF-16), `dependabot.yml` thêm `cooldown` 3 ngày;
+  cổng 3c v11.4.0 chạy thử bản cục bộ đạt. v11.4.0 chưa đồng bộ được: thẻ chưa có trên remote (codeload 404) - đã báo điều phối.
 
 - 02/12/2026 - PR #28 merge squash `7262066` (chủ dự án chạy lệnh merge sau khi agent kiểm điều kiện ADR-0002: 15/15 check xanh,
   CLEAN, workflow chỉ thêm job dựng + artifact). Chủ dự án uỷ quyền agent tự chọn phương án cho các việc còn lại.
