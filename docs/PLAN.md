@@ -46,7 +46,8 @@ job CI `Fuzz`, `cargo audit`; job `flutter-app` (Linux) giữ; thẻ `v0.8.1`. P
 ## Phase P6 - thử thật và màn "Đồng bộ thiết bị" (phiếu TL1)
 
 - [ ] Test mục 10 `LOCAL_SYNC.md` trên thiết bị thật Android ↔ Windows (cần chủ dự án cầm hai máy)
-- [ ] `tsumind-ui-flutter` màn "Đồng bộ thiết bị" dùng `bindings/dart` (việc của phiên `tsumind-ui-flutter`)
+- [ ] `tsumind-ui-flutter` màn "Đồng bộ thiết bị" dùng `bindings/dart` (việc của phiên `tsudev-ui-flutter`) - phiếu
+      `20261202-TL3` đã giao 02/12/2026
 - [ ] Ghi/đọc `.tsubak` theo luồng + tiến độ/huỷ (qulythuchi), .NET bọc `tsubak` - chưa có phiếu
 - [x] CI dựng thử nền tảng GĐ1 cho plugin: `flutter build apk` app tối giản - job `flutter-apk` (02/12/2026)
 - [ ] CI dựng thử Windows khi có runner rẻ - khoảng trống
