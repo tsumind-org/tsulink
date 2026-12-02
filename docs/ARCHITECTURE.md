@@ -43,7 +43,8 @@ gỡ, không thêm việc mới cho các nền tảng đó trước giai đoạn
 | `rust`, `dart`, `dotnet`, `fuzz`, `audit` | Kiểm lõi + ràng buộc trên runner Linux (lõi không phụ thuộc nền tảng) | Giữ |
 | `flutter-app` (dựng app tối giản `flutter build linux`) | Linux - GĐ2 | Giữ (điểm 3: job "dựng được" rẻ đã có `MAY` giữ): runner Ubuntu 0 đồng, là job duy nhất bắt lỗi cargokit chép thư viện vào bundle (phiếu TB2) - lỗi đó chung mọi nền tảng |
 | macOS / iOS | GĐ3 | Không thêm |
-| Dựng thử `flutter build apk` / Windows | GĐ1 | Chưa có - khoảng trống, ghi ở `docs/PLAN.md` Phase P6 |
+| `flutter-apk` (dựng APK tối giản, kiểm `libtsulink_dart.so` cho arm64-v8a, armeabi-v7a, x86_64) | Android - GĐ1 | Có (Phase P6, `scripts/smoke-flutter-app.sh apk`) |
+| Dựng thử Windows | GĐ1 | Chưa có - chờ runner Windows rẻ, ghi ở `docs/PLAN.md` Phase P6 |
 
 **Cổng sang giai đoạn kế (điểm 2)** - thư viện sang GĐ kế khi ĐỦ:
 
