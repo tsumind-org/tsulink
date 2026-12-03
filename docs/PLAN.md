@@ -114,12 +114,13 @@ giải mã từng khối). Đo (`bo_nho_dinh_tep_1gib`, release): ghi/bung 1 GiB
 
 ## Phase KN10 - tách crate `tsubak` không mạng (phiếu KN10 từ tsuguard)
 
-- [ ] `crates/tsubak`: chuyển `crates/tsulink/src/tsubak/` sang, không phụ thuộc tokio/rustls/automerge; lỗi kiểu riêng
+- [x] `crates/tsubak`: chuyển `crates/tsulink/src/tsubak/` sang, không phụ thuộc tokio/rustls/automerge; lỗi kiểu riêng
       (`tsubak::Error`), huỷ đồng bộ (`CancelToken` = `Arc<AtomicBool>`); `#![forbid(unsafe_code)]`
-- [ ] `tsulink` dùng lại crate (`tsulink::tsubak` re-export), `From<tsubak::Error> for tsulink::Error` giữ mã lỗi; C ABI/.NET/Dart không đổi
-- [ ] Fuzz đích `tsubak_*` trỏ crate mới; 36 vector + test nhập/xuất/zip bom/đường dẫn thoát xanh
-- [ ] Phiếu trả lời tsuguard (commit/thẻ để bỏ bản chép)
-- [ ] Tiêu chí: `cargo test --workspace`, clippy/fmt, `cargo tree -p tsubak` không có tokio/rustls/automerge; CI xanh; thẻ phiên bản
+- [x] `tsulink` dùng lại crate (`tsulink::tsubak` re-export), `From<tsubak::Error> for tsulink::Error` giữ mã lỗi; C ABI/.NET/Dart không đổi
+- [x] Fuzz đích `tsubak_*` trỏ crate mới; 36 vector + test nhập/xuất/zip bom/đường dẫn thoát xanh
+- [x] Phiếu trả lời tsuguard (`KN-*` ở tsuguard; thẻ `v0.11.0` gắn khi PR gộp)
+- [x] Tiêu chí cục bộ: `cargo test --workspace`, clippy/fmt, `cargo tree -p tsubak` sạch, fuzz 15 giây/đích sạch, mã sinh Dart chỉ đổi chú thích
+- [ ] CI xanh, PR gộp, thẻ + Release `v0.11.0` (gộp đang chờ quyền - `logs/STATE.md` mục Chờ chủ dự án)
 
 ## Phase HH1 - hồ sơ OpenSSF Best Practices (C1, phiếu HH1 mục 2)
 

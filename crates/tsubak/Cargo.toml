@@ -1,0 +1,23 @@
+[package]
+name = "tsubak"
+version = "0.11.0"
+description = "Khuôn sao lưu .tsubak bản 1 (tsumind-standards LOCAL_SYNC.md mục 9) - không mạng, không async"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+# KHÔNG thêm phụ thuộc mạng/async (tokio, rustls, automerge...): app khác (Tsu Guard, CLI nhỏ) dùng crate này mà không
+# kéo ngăn xếp mạng (phiếu KN10). CI (job `rust`) kiểm bằng `cargo tree`.
+[dependencies]
+crc32fast = "1.5.6"
+dryoc = { version = "=2.0.1", default-features = false, features = ["std"] }
+flate2 = { version = "1.1.11", default-features = false, features = ["zlib-rs"] }
+getrandom = "0.4"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.11"
+unicode-normalization = "0.1.26"
+zeroize = "1.9.2"
+zip = { version = "9.8.2", default-features = false, features = ["deflate-flate2-zlib-rs"] }

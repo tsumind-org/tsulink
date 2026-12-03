@@ -32,6 +32,13 @@ impl From<Error> for TsubakError {
     }
 }
 
+// Lỗi crate `tsubak` đi qua `tsulink::Error` để giữ nguyên mã + câu thông báo cũ.
+impl From<tsubak::Error> for TsubakError {
+    fn from(e: tsubak::Error) -> Self {
+        Error::from(e).into()
+    }
+}
+
 // Tên alias PHẢI khác `R` của mod.rs: flutter_rust_bridge gộp alias theo tên trên toàn crate (gán nhầm kiểu lỗi cho hàm Link).
 type TsubakResult<T> = Result<T, TsubakError>;
 
@@ -133,7 +140,7 @@ fn ctl<'a>(
     cancel: &LinkCancel,
 ) -> tsubak::Control<'a> {
     tsubak::Control {
-        cancel: Some(cancel.token()),
+        cancel: Some(cancel.token().into()),
         progress: Some(Box::new(move |p: tsubak::Progress| {
             // Không chờ Dart: chờ UI là làm chậm sao lưu.
             if let Ok(rt) = node::runtime() {

@@ -572,7 +572,7 @@ fn huy_giua_chung_khong_de_rac() {
     let sources = [("lon.bin".to_owned(), Source::File(src.clone()))];
     for pw in [None, Some(pw())] {
         // Huỷ khi đang ghi (lượt 2).
-        let t = crate::node::CancelToken::new();
+        let t = crate::CancelToken::new();
         let t2 = t.clone();
         let mut ctl = Control {
             cancel: Some(t),
@@ -600,7 +600,7 @@ fn huy_giua_chung_khong_de_rac() {
         &mut Control::default(),
     )
     .unwrap();
-    let t = crate::node::CancelToken::new();
+    let t = crate::CancelToken::new();
     let t2 = t.clone();
     let mut ctl = Control {
         cancel: Some(t),
@@ -616,7 +616,7 @@ fn huy_giua_chung_khong_de_rac() {
     );
     assert_eq!(ls(&d), ["a.tsubak", "lon.bin"], "không để thư mục dở");
     // Huỷ trước khi bắt đầu.
-    let t = crate::node::CancelToken::new();
+    let t = crate::CancelToken::new();
     t.cancel();
     let mut ctl = Control {
         cancel: Some(t),

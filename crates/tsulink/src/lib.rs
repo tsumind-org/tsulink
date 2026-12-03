@@ -35,7 +35,8 @@ pub mod store;
 pub mod sync;
 pub mod tls;
 pub mod transport;
-pub mod tsubak;
+/// Khuôn sao lưu `.tsubak` - crate riêng không mạng (phiếu KN10), dùng lại nguyên đường dẫn `tsulink::tsubak`.
+pub use tsubak;
 
 /// Lỗi của TsuLink.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -148,6 +149,24 @@ impl Error {
         match self {
             Error::Backup(f) => f.code(),
             _ => 0,
+        }
+    }
+}
+
+/// Lỗi crate `tsubak` ⇒ cùng biến thể (cùng mã [`Error::code`]/[`Error::detail`]) của `tsulink`.
+impl From<tsubak::Error> for Error {
+    fn from(e: tsubak::Error) -> Self {
+        match e {
+            tsubak::Error::Malformed(m) => Error::Malformed(m),
+            tsubak::Error::Rng => Error::Rng,
+            tsubak::Error::Io(k) => Error::Io(k),
+            tsubak::Error::Backup(f) => Error::Backup(f),
+            tsubak::Error::WrongPassword => Error::WrongPassword,
+            tsubak::Error::WeakPassword => Error::WeakPassword,
+            tsubak::Error::Cancelled => Error::Cancelled,
+            tsubak::Error::InvalidInput(m) => Error::InvalidInput(m),
+            // `tsubak::Error` là `non_exhaustive`: biến thể thêm sau mà chưa ánh xạ ⇒ lỗi chung "sai đầu vào", không panic.
+            _ => Error::InvalidInput("lỗi sao lưu chưa ánh xạ"),
         }
     }
 }

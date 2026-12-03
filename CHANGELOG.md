@@ -4,7 +4,18 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ## [Chưa phát hành]
 
+## [0.11.0] - 04/12/2026
+
 ### Thay đổi
+
+- **Tách crate `tsubak`** (`crates/tsubak`, phiếu KN10 từ tsuguard): khuôn `.tsubak` bản 1 thành crate riêng KHÔNG phụ thuộc
+  tokio/rustls/automerge, để app khác (Tsu Guard) dùng thẳng thay vì chép mã. `tsulink::tsubak` re-export nguyên đường dẫn;
+  C ABI, .NET, Dart không đổi API, mã lỗi giữ nguyên. Không đổi một byte mật mã/zip/kiểm đường dẫn/trần chống zip bom - 36
+  vector chéo + tệp mẫu v0.8.1 vẫn đạt.
+- **Đổi cho người dùng crate Rust trực tiếp**: hàm `tsubak::*` trả `tsubak::Error` (lỗi riêng, `From<tsubak::Error> for
+  tsulink::Error` giữ mã `code()`/`detail()`); `tsubak::Control::cancel` nhận `tsubak::CancelToken` (đồng bộ) - thẻ
+  `tsulink::node::CancelToken` chuyển bằng `.into()` và dùng CHUNG cờ huỷ.
+- CI job `rust` kiểm `cargo tree -p tsubak` không có phụ thuộc mạng; fuzz `tsubak_*` dùng thẳng crate `tsubak`.
 
 - Bộ quy ước v13.23.1; `network-egress.json` khai `kind: library`; hướng dẫn phát triển `docs/vi/PHAT-TRIEN.md` (target Windows chỉ x64).
 

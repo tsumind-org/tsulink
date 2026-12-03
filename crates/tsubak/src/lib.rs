@@ -12,14 +12,18 @@
 //! Bản kê ghi SHA-256 + kích thước từng tệp; nhập lại kiểm từng tệp ⇒ khớp từng byte hoặc lỗi rõ ràng.
 //! Nhập chống zip bom và đường dẫn thoát thư mục; sai mật khẩu ⇒ [`Error::WrongPassword`], không trả dữ liệu dở.
 
+#![forbid(unsafe_code)]
+#![deny(missing_docs)]
+
 // Chép nguyên từ tsusync để giữ vector: vài mục (bản ghi `rec`, hằng ngữ cảnh) chỉ dùng trong test vector.
 #[allow(dead_code)]
 mod crypto;
 #[cfg(test)]
 mod crypto_vectors;
+mod error;
 mod zipw;
 
-use crate::Error;
+pub use error::{CancelToken, Error};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::cell::Cell;
@@ -211,7 +215,7 @@ pub struct Progress {
 pub struct Control<'a> {
     /// Huỷ ⇒ thao tác trả [`Error::Cancelled`] ở khối kế (≤ 64 KiB), không để lại tệp/thư mục dở. Argon2id (vài
     /// giây) không ngắt giữa chừng được.
-    pub cancel: Option<crate::node::CancelToken>,
+    pub cancel: Option<CancelToken>,
     /// Nhận tiến độ.
     pub progress: Option<Box<dyn FnMut(Progress) + 'a>>,
 }

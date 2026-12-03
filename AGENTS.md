@@ -38,7 +38,7 @@ xuất tại repo `tsumind-standards` theo `.standards/docs/SYNC.md` mục 1.
 
 ### B.1. Repo này là gì
 
-- **Loại**: thư viện (crate Rust `tsulink` + C ABI `crates/tsulink-capi` + .NET `bindings/dotnet` + plugin Flutter `bindings/dart`; gói TS `@tsumind/link` chưa làm)
+- **Loại**: thư viện (crate Rust `tsulink` + crate `tsubak` không mạng (khuôn `.tsubak`, phiếu KN10) + C ABI `crates/tsulink-capi` + .NET `bindings/dotnet` + plugin Flutter `bindings/dart`; gói TS `@tsumind/link` chưa làm)
 - **Stack**: Rust 1.97 (`rust-toolchain.toml`), edition 2024, lõi `#![forbid(unsafe_code)]` (`unsafe` chỉ ở `tsulink-capi` và mã sinh `frb_generated.rs`); flutter_rust_bridge 2.13.0 + Flutter 3.47.8; .NET 8
 - **Mức phân loại dữ liệu cao nhất**: D3 đi qua (dữ liệu người dùng giữa hai thiết bị) - không lưu, không gửi ra internet
 - **Người liên hệ khi có sự cố**: chủ dự án (qua `SECURITY.md`)
@@ -57,7 +57,7 @@ python3 conformance/check_sas_vector.py
 
 | Vùng | Chủ sở hữu |
 | --- | --- |
-| `crates/tsulink/src/*` | phiên tsulink |
+| `crates/tsulink/src/*`, `crates/tsubak/*` | phiên tsulink - `crates/tsubak` KHÔNG thêm phụ thuộc mạng/async (Tsu Guard dùng) |
 | `conformance/*` | phiên tsulink - vector chỉ THÊM, không đổi vector đã phát hành |
 | `crates/tsulink-capi/*`, `bindings/*` | phiên tsulink - `bindings/dart/lib/src/rust`, `bindings/dart/rust/src/frb_generated.rs` là mã SINH (`scripts/gen-dart-bridge.sh`) |
 

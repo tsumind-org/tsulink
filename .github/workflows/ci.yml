@@ -58,6 +58,11 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+      - name: Crate tsubak không kéo phụ thuộc mạng/async (phiếu KN10)
+        run: |
+          set -euo pipefail
+          bad="$(cargo tree --locked -p tsubak -e normal --prefix none | grep -Ei '^(tokio|rustls|tokio-rustls|automerge|socket2|if-addrs|rcgen|tsulink) ' || true)"
+          if [ -n "$bad" ]; then echo "tsubak kéo phụ thuộc mạng: $bad"; exit 1; fi
       - run: python3 conformance/check_sas_vector.py
       - name: Header C biên dịch được (C99 + C++)
         run: |

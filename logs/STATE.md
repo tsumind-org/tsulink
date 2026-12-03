@@ -19,12 +19,20 @@
 
 > ADR-0014 mục 2.5-2.6: chỉ việc nhóm B/C (cần người/thiết bị/đăng nhập).
 
+- [OWNER] 04/12/2026 - Approve/gộp PR bị lớp quyền Claude Code chặn (`[Undermining Oversight]`, ADR-0014 2.4) - agent KHÔNG lách.
+  Chủ dự án chạy (mỗi dòng RIÊNG, theo thứ tự; PR sau chỉ gộp khi CI xanh): gộp #35 (SYNC13) → #36 (RQ1) → PR KN10 → thẻ `v0.11.0`.
+  Hoặc thêm quy tắc hẹp qua `/permissions` theo mẫu `.standards/templates/claude-permissions.json`.
+
 - 👤 (C) P6 thử thật hai máy Android ↔ Windows theo `docs/THU_THAT.md`: tải artifact `tsulink-thu-apk` + `tsulink-thu-windows` của
   lần chạy CI mới nhất trên `main` (artifact 14 ngày), dán nhật ký hai máy vào phiếu TL1.
 - 👤 (B) HH1/C1: đăng nhập bestpractices.dev (OAuth GitHub `tsumind-tsudev`) trong hồ sơ trình duyệt riêng khi agent báo hồ sơ đã
   soạn (Phase HH1).
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 04/12/2026 - KN10, 0.11.0 (chờ gộp): crate `crates/tsubak` không mạng; `tsulink::tsubak` re-export, mã lỗi giữ nguyên, thẻ huỷ
+  dùng chung cờ; CI kiểm `cargo tree -p tsubak`; phiếu `KN-0005` gửi tsuguard. RQ1 (PR #36, chờ gộp): tsuguard lịch sử 7 → 0 (dương
+  tính giả cho qua theo vân tay), `THREAT_MODEL.md` mục 6; Dependabot/secret/audit/gitleaks đều 0.
 
 - 04/12/2026 - SYNC13: bộ quy ước v12.1.0 → v13.23.1; bỏ `scripts/ci-cho.sh` riêng; `network-egress.json` `kind: library`; phiếu KN5R
   (`docs/vi/PHAT-TRIEN.md`, chỉ x64, cổng 5j đạt), HD9R + DP-0003 (không áp dụng - thư viện), DP-0001 (cổng 5k đạt, 0 phiếu dọn),
