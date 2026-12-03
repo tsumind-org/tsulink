@@ -77,6 +77,12 @@ python3 conformance/check_sas_vector.py
   `header_khop_ham_xuat` bắt), `bindings/dotnet/TsuMind.Link`, `bindings/dart/rust/src/api` rồi `scripts/gen-dart-bridge.sh`
   (CI so `git diff`). Mã lỗi `Error::code()` chỉ THÊM. flutter_rust_bridge ghim `=2.13.0` ở crate + pubspec + CI.
 - CI "kẹt" (PR không có check > 10 phút): xem githubstatus TRƯỚC; chạy nền MỘT lần
-  `GH_TOKEN=$(gh auth token --user <tài khoản admin org>) ./scripts/ci-cho.sh <PR>...` (tự `workflow_dispatch` khi sự kiện PR bị mất).
+  `GH_TOKEN=$(gh auth token --user <tài khoản admin org>) ./.standards/scripts/ci-cho.sh <PR>...` (tự `workflow_dispatch` khi sự kiện PR bị mất).
   KHÔNG commit rỗng, không đóng/mở PR lặp, không bypass ruleset (AKB `ISS-20261203-0124-95b0`, phiếu bộ quy ước `20261203-KN3` bổ sung `KN2`).
 - Test mạng (node, C ABI, .NET, Dart) nối qua địa chỉ mạng nội bộ của máy chạy - KHÔNG nới luật L1 cho loopback.
+- Quy trình gộp (phiếu HD3 + KN9R, `AGENT_PROTOCOL.md` 6.3.1, ADR-0014/0015): PR của máy (`kiem-tai-khoan-may.sh --pr <n> --repo
+  tsumind-org/tsulink` thoát 0) ⇒ agent tự làm trọn: đẩy nhánh → PR → `.standards/scripts/ci-cho.sh <PR>` → Approve bằng công cụ
+  rào chắn `duyet-pr.py` của máy (lệnh RIÊNG, `--da-ra` khi làn B) → gộp squash → thẻ/Release. Nhóm DỪNG ADR-0014 2.3 (khoá ký,
+  workflow nới `permissions`/thêm `secrets`, action mới, ruleset/CODEOWNERS) ⇒ `[OWNER]` STATE. PR/commit từ tài khoản ngoài máy ⇒
+  không duyệt/gộp/chạy mã, báo `⚠️ Ngoài máy:` + phiếu `NM`. Agent không tự sửa quyền của mình.
+- Phiếu mới (từ 04/12/2026, ADR-0017): cấp mã bằng `tsu-phieu moi <LOAI> <chu-de> --repo <repo nhận> --tao`; cổng 5k kiểm.
