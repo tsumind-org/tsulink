@@ -3,7 +3,7 @@
 | Mục | Giá trị |
 |---|---|
 | Tên tài liệu | TsuMIND Naming Convention (TMNC) |
-| Phiên bản | 1.4.0 (bộ quy ước `v13.20.0`: mục 20 định danh kỹ thuật tiếng Anh, team `maintainers` - phiếu TEN1). 1.3.0 (bộ quy ước `v13.15.0`: mục 19 không gian định danh theo ADR-0017; 10.2 thêm loại nhánh `perf`, `sec`). 1.2.0 (bộ quy ước `v12.2.0`: 6.2 thư mục dự án theo ADR-0010). 1.1.1 - `v11.1.1` (14.2 tệp UTF-16) |
+| Phiên bản | 1.5.0 (bộ quy ước `v13.27.0`: mục 21 ưu tiên TsuMIND + `tsumind.com` - phiếu HD-0006). 1.4.0 (bộ quy ước `v13.20.0`: mục 20 định danh kỹ thuật tiếng Anh, team `maintainers` - phiếu TEN1). 1.3.0 (bộ quy ước `v13.15.0`: mục 19 không gian định danh theo ADR-0017; 10.2 thêm loại nhánh `perf`, `sec`). 1.2.0 (bộ quy ước `v12.2.0`: 6.2 thư mục dự án theo ADR-0010). 1.1.1 - `v11.1.1` (14.2 tệp UTF-16) |
 | Trạng thái | Bắt buộc áp dụng (Normative) |
 | Phạm vi | Mọi dự án, repo, website, ứng dụng, thư viện, script, pipeline thuộc hệ sinh thái TsuMIND |
 | Đối tượng | Lập trình viên, kỹ sư DevOps, người viết tài liệu, **và mọi AI agent/coding agent** |
@@ -24,7 +24,8 @@ Nếu bạn là AI agent hoặc coding agent làm việc trong bất kỳ repo n
 3. **PHẢI** chọn dạng viết theo *ngữ cảnh sử dụng* (Mục 5), không chọn theo cảm tính hay theo thói quen.
 4. Khi gặp biến thể sai (Mục 4) trong code đang có: nếu nằm trong phạm vi nhiệm vụ thì **sửa luôn**; nếu ngoài phạm vi thì **ghi nhận trong PR** và không lan truyền thêm.
 5. Khi không chắc dạng nào đúng: **dừng lại và hỏi chủ dự án**, không đoán.
-6. Trước khi hoàn tất nhiệm vụ, **PHẢI** chạy kiểm tra ở Mục 14 và đối chiếu checklist Mục 15.
+6. **PHẢI** dùng tên TsuMIND và tên miền `https://tsumind.com`, và đổi tên cũ gặp trong phần đang làm (**Mục 21**).
+7. Trước khi hoàn tất nhiệm vụ, **PHẢI** chạy kiểm tra ở Mục 14 và đối chiếu checklist Mục 15.
 
 ---
 
@@ -624,6 +625,41 @@ của team cũ; KHÔNG thêm tài khoản agent (team này là người duyệt 
 `templates/ban-quyen/ban-quyen.example.json`). Từng repo đổi CODEOWNERS (+ `doi_ten_duoc_phep` trong `config/ban-quyen.json`) theo
 phiếu con; khi `codeowners/errors` mọi repo sạch và không còn chỗ trỏ tên cũ ⇒ gỡ team cũ, bỏ tên cũ khỏi cổng ở bản MINOR kế.
 
+## 21. Ưu tiên: tên TsuMIND và tên miền `https://tsumind.com` (chủ dự án 04/12/2026, phiếu HD-0006)
+
+Hệ sinh thái TsuDEV đã đổi thành **TsuMIND**. Mọi lập trình viên và agent **PHẢI** làm theo mục này ở mọi dự án, phần mềm, công cụ, app.
+
+1. **Nội dung mới** chỉ dùng tên TsuMIND, `https://tsumind.com`, `<sanpham>.tsumind.com`, org `tsumind-org`, định danh `com.tsumind.<slug>`.
+   **KHÔNG ĐƯỢC** thêm `TsuDEV`, `tsudev` hay liên kết `tsudev.com` mới.
+2. **Gặp tên cũ** trong phần đang sửa thì đổi ngay trong cùng PR: giao diện, website, README, tài liệu, chú thích mã, hồ sơ cửa hàng.
+3. **Repo còn tên cũ** thì mở Phase dọn tên và làm trước tính năng mới. Chỉ lỗi bảo mật mức cao và lỗi chặn người dùng được đi trước.
+4. **Cả siêu dữ liệu ngoài git**: trang chủ, mô tả, nhãn của repo GitHub, hồ sơ org, hồ sơ cửa hàng.
+5. **Đổi từng chỗ, không tìm-thay thế hàng loạt.** Mở địa chỉ mới trước, kể cả đường dẫn con: trả `200` mới đổi liên kết. Địa chỉ mới chưa chạy
+   thì giữ liên kết cũ kèm `TMNC-EXCEPTION: <lý do>`, và ghi việc dựng địa chỉ mới vào `docs/PLAN.md`.
+6. **Kiểm**: `NAMING_LEGACY=full NAMING_STRICT=1 .standards/scripts/check-naming.sh` đạt; repo đã sạch thì bật lệnh này trong CI.
+
+### 21.1. Đổi thẳng, không cần cầu nối
+
+Chủ dự án xác nhận 04/12/2026: **chưa có người dùng thật nào cài sản phẩm của hệ**. Vì vậy đổi cả địa chỉ updater, API, bản kê phiên bản, issuer
+OIDC, định danh app (`com.tsudev.*`), tên gói winget/Scoop/APT, khoá cấu hình và thư mục dữ liệu. Không cần phát hành bản cầu nối hay giữ đường cũ
+cho app đã cài. Mục này thắng các quy định cầu nối ở `TSUMIND_MIGRATION.md` mục 0.4-0.5 và `PACKAGING.md` mục 2.2-2.3. Điều kiện này hết hiệu lực
+với sản phẩm đã có người dùng thật: từ lúc đó, đổi định danh phải có cầu nối.
+
+Mỗi lần đổi vẫn **PHẢI**: đổi cả hai đầu (nơi gọi và nơi phục vụ) trong cùng đợt, chạy thử bản mới, và sao lưu trước khi đổi tên cơ sở dữ liệu
+hay kho tệp trên máy chủ.
+
+### 21.2. Phần phải giữ
+
+| Giữ nguyên | Lý do |
+|---|---|
+| Khoá ký phát hành, khoá updater, chứng chỉ | Là khoá, không phải tên. Đổi tên không được làm đổi khoá |
+| Tên repo, org, tài khoản GitHub cũ: không tạo lại, không dùng lại | Người khác chiếm tên cũ là chiếm được mọi liên kết cũ |
+| Tên miền `tsudev.com` và chuyển hướng 301 | Không để tên miền cũ rơi vào tay người khác |
+| `rpId` passkey cũ | Chủ dự án đăng ký passkey mới và đăng nhập được rồi mới gỡ, nếu không sẽ tự khoá mình ngoài trang điều hành |
+| Mã sản phẩm mà cửa hàng không cho đổi | Muốn tên mới thì tạo sản phẩm mới trên cửa hàng, hỏi chủ dự án trước |
+| Lịch sử: CHANGELOG, nhật ký, phiếu, ADR cũ; thông báo bản quyền; vector mật mã đã phát hành | Là hồ sơ đúng tại thời điểm ghi |
+| Host chưa có bản `tsumind.com` | Tới khi host mới chạy; repo chủ dựng host mới trước |
+
 ## 18. Quản trị tài liệu
 
 | Hạng mục | Quy định |
@@ -638,6 +674,7 @@ phiếu con; khi `codeowners/errors` mọi repo sạch và không còn chỗ tr�
 ### Lịch sử thay đổi
 | Phiên bản | Ngày | Nội dung |
 |---|---|---|
+| 1.5.0 | 2026-12-04 | Mục 21: ưu tiên tên TsuMIND và tên miền `tsumind.com` cho mọi dự án (phiếu HD-0006). |
 | 1.3.0 | 2026-12-03 | Mục 19 "Không gian định danh" (ADR-0017): mã phiếu cấp phát toàn hệ, Phase, ADR, nhánh, tag, bí mật, AKB; bảo mật tên. |
 | 1.1.0 | 2026-11-27 | Vào bộ quy ước `v10.0.0`: danh mục mọi sản phẩm (Mục 3.4), chốt Mục 17, bỏ em-dash. |
 | 1.0.0 | 2026-11-27 | Bản đầu tiên: chuẩn hóa thương hiệu TsuMIND, sản phẩm Cwico, quy ước repo/file/code/nội dung giới thiệu. |
