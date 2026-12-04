@@ -10,7 +10,7 @@ _English: self-certification answers for the OpenSSF Best Practices passing leve
 - Đối chiếu: 04/12/2026, tsulink v0.11.0, bộ quy ước 13.24.1
 - Làm cho đạt trước khi khai (Phase HH1): thêm `CONTRIBUTING.md` (có phần English + chính sách test), mẫu Issue báo lỗi/đề xuất,
   phần English README/SECURITY (cách dựng/test, thời hạn phản hồi), fuzz bật debug assertions (`cargo fuzz ... -O -a`).
-- **Kết quả**: chưa nộp - nộp sau khi PR HH1 gộp vào `main` và chủ dự án ủy quyền (ADR-0012 mục 2.5).
+- **Kết quả**: NỘP 04/12/2026 sau khi PR #39 gộp vào `main` (`beceda3`) ⇒ được cấp **passing** (100%; silver 15%)
 
 Trường hồ sơ: tên `TsuLink`, trang chủ https://github.com/tsumind-org/tsulink.
 
