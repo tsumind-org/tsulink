@@ -14,11 +14,9 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase **N1c** - quyền theo thiết bị (`docs/PLAN.md`, phiếu `DP-0007` N1, `THREAT_MODEL.md` 3.3):
-> viết ADR-0008 + cập nhật `THREAT_MODEL.md` 3.3 TRƯỚC mã. Quyền (chỉ đọc / đọc-ghi / giới hạn theo bảng) lưu cùng thiết bị trong
-> `devices` (kho mã hoá: `devices.tlk` đã có xác thực - N1b); kiểm ở bên NHẬN cho bản ghi + tài liệu Automerge; thiết bị cũ giữ đọc/ghi.
-> Sau N1c: fuzz dài `./fuzz/run.sh 1800` rồi phát hành `0.12.0` (đổi phiên bản ở smoke .NET + test Dart `0.11.0`), kèm phiếu `HD` cho
-> tsutmylink (nên chuyển sang `open_with_store_encrypted` - `devices.json` của họ đang rõ) và sound-db. Mở nhánh mới từ `main`.
+> **Bước tiếp (phiên sau)**: phát hành **0.12.0** (mục cuối Phase N1c, `docs/PLAN.md`): fuzz dài `./fuzz/run.sh 1800` (6 đích ≈ 3 giờ,
+> chạy nền), đổi phiên bản `0.11.0` → `0.12.0` ở crate + smoke .NET + test Dart, CHANGELOG, thẻ + Release; phiếu `HD` cho tsutmylink (nên
+> chuyển `open_with_store_encrypted` - `devices.json` của họ đang rõ; có `set_device_access`) và sound-db. Sau đó Phase N2.
 > Phase P6 chờ 👤 thử thật hai máy, không chặn N1-N6.
 
 ## Chờ chủ dự án
@@ -29,6 +27,10 @@
   lần chạy CI mới nhất trên `main` (artifact 14 ngày), dán nhật ký hai máy vào phiếu TL1.
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 04/12/2026 - Phase N1c (DP-0007): quyền theo thiết bị ADR-0008 (`read_write` mặc định/`read_only`/`limited` bảng + mã tài liệu), kiểm ở
+  bên NHẬN theo vân tay mTLS, không đổi giao thức; tài liệu ngoài quyền đồng bộ trên bản nháp rồi bỏ; ghép lại giữ quyền; nâng quyền đặt
+  lại con trỏ. Rust `Node::set_device_access`, C ABI, .NET `DeviceAccess`, Dart `LinkAccess`; fuzz `sync_session` chọn quyền theo cờ.
 
 - 04/12/2026 - Phase N1b (DP-0007): kho mã hoá trên đĩa ADR-0007 (`vault.rs`; `Node::open_encrypted`, `open_with_store_encrypted`,
   `file_has`, `file_export`, mã lỗi 24/25) ở Rust, C ABI, .NET, Dart; chuyển kho rõ không mất mát; sửa kèm cấp lại `seq` sau viết gọn

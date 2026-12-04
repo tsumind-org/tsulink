@@ -97,6 +97,8 @@ pub struct LinkDevice {
     pub paired_at: i64,
     /// Lần đồng bộ gần nhất (giây Unix).
     pub last_sync_at: i64,
+    /// Máy này nhận gì từ thiết bị đó (ADR-0008).
+    pub access: LinkAccess,
 }
 
 impl From<tsulink::devices::PairedDevice> for LinkDevice {
@@ -106,6 +108,54 @@ impl From<tsulink::devices::PairedDevice> for LinkDevice {
             alias: d.alias,
             paired_at: d.paired_at as i64,
             last_sync_at: d.last_sync_at as i64,
+            access: d.access.into(),
+        }
+    }
+}
+
+/// Kiểu quyền GHI của một thiết bị (ADR-0008).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LinkAccessMode {
+    /// Nhận mọi bản ghi, mọi tài liệu (mặc định).
+    ReadWrite,
+    /// Không nhận bản ghi hay thay đổi tài liệu nào.
+    ReadOnly,
+    /// Chỉ nhận bản ghi của `tables` và thay đổi của tài liệu có mã trong `docs`.
+    Limited,
+}
+
+/// Quyền GHI của một thiết bị ở máy này, kiểm ở bên NHẬN (ADR-0008). `tables`/`docs` chỉ dùng khi `mode` = `limited`.
+#[derive(Debug, Clone)]
+pub struct LinkAccess {
+    /// Kiểu quyền.
+    pub mode: LinkAccessMode,
+    /// Bảng được ghi.
+    pub tables: Vec<String>,
+    /// Mã tài liệu Automerge được ghi.
+    pub docs: Vec<String>,
+}
+
+impl From<tsulink::devices::Access> for LinkAccess {
+    fn from(a: tsulink::devices::Access) -> Self {
+        use tsulink::devices::Access;
+        let (mode, tables, docs) = match a {
+            Access::ReadWrite => (LinkAccessMode::ReadWrite, vec![], vec![]),
+            Access::ReadOnly => (LinkAccessMode::ReadOnly, vec![], vec![]),
+            Access::Limited { tables, docs } => (LinkAccessMode::Limited, tables, docs),
+        };
+        Self { mode, tables, docs }
+    }
+}
+
+impl From<LinkAccess> for tsulink::devices::Access {
+    fn from(a: LinkAccess) -> Self {
+        match a.mode {
+            LinkAccessMode::ReadWrite => Self::ReadWrite,
+            LinkAccessMode::ReadOnly => Self::ReadOnly,
+            LinkAccessMode::Limited => Self::Limited {
+                tables: a.tables,
+                docs: a.docs,
+            },
         }
     }
 }
@@ -376,6 +426,12 @@ impl LinkNode {
     /// Gỡ thiết bị.
     pub fn remove_device(&self, fingerprint: String) -> R<bool> {
         Ok(self.0.remove_device(&fingerprint)?)
+    }
+
+    /// Đặt quyền GHI của thiết bị ở máy này (ADR-0008); `false` nếu không có thiết bị đó. Đổi quyền ⇒ phiên kế tiếp tải
+    /// lại nhật ký của thiết bị đó từ đầu.
+    pub fn set_device_access(&self, fingerprint: String, access: LinkAccess) -> R<bool> {
+        Ok(self.0.set_device_access(&fingerprint, access.into())?)
     }
 
     /// Gỡ thiết bị không đồng bộ quá 180 ngày.

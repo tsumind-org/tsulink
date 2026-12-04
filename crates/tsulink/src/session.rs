@@ -11,7 +11,7 @@
 //!
 //! Kết nối ghép đôi dùng ALPN riêng `tsulink-pair/1`, chỉ địa chỉ mạng nội bộ (L1), không bao giờ mang dữ liệu.
 
-use crate::devices::{DeviceStore, PairedDevice};
+use crate::devices::{DeviceStore, PairedDevice, paired_now};
 use crate::identity::{DeviceIdentity, fingerprint_of};
 use crate::inbound::Inbound;
 use crate::pairing::PairingOffer;
@@ -276,12 +276,7 @@ impl PairingHost {
                 continue;
             }
             limiter.success();
-            let dev = PairedDevice {
-                fingerprint: fp,
-                alias: clean_alias(&hello.alias),
-                paired_at: now,
-                last_sync_at: now,
-            };
+            let dev = paired_now(store, fp, clean_alias(&hello.alias), now);
             store.upsert(dev.clone())?;
             frame::write(
                 &mut s,
@@ -423,12 +418,12 @@ pub(crate) async fn join_offer(
         if !reply.ok {
             return Err(Error::PairingRejected);
         }
-        let dev = PairedDevice {
-            fingerprint: offer.fingerprint.clone(),
-            alias: clean_alias(&reply.alias),
-            paired_at: now,
-            last_sync_at: now,
-        };
+        let dev = paired_now(
+            store,
+            offer.fingerprint.clone(),
+            clean_alias(&reply.alias),
+            now,
+        );
         store.upsert(dev.clone())?;
         return Ok(dev);
     }
@@ -536,12 +531,7 @@ impl SasSession {
             return Err(Error::PairingRejected);
         }
         limiter.success();
-        let dev = PairedDevice {
-            fingerprint: self.peer_fingerprint,
-            alias: self.peer_alias,
-            paired_at: now,
-            last_sync_at: now,
-        };
+        let dev = paired_now(store, self.peer_fingerprint, self.peer_alias, now);
         store.upsert(dev.clone())?;
         Ok(dev)
     }

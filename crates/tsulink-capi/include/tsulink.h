@@ -112,6 +112,7 @@ int32_t tsulink_node_file_has(const TsulinkNode *n, const char *hash, int32_t *o
 int32_t tsulink_node_file_export(const TsulinkNode *n, const char *hash, const char *dest_path);
 int32_t tsulink_node_devices(const TsulinkNode *n, char **out_json);
 int32_t tsulink_node_remove_device(const TsulinkNode *n, const char *fingerprint, int32_t *removed);
+int32_t tsulink_node_set_device_access(const TsulinkNode *n, const char *fingerprint, const char *access_json, int32_t *found);
 int32_t tsulink_node_prune_stale_devices(const TsulinkNode *n, uint64_t *out_count);
 
 /* ---- ghép đôi ---- */

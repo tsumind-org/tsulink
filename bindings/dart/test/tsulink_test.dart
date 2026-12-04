@@ -96,6 +96,36 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
     expect(seen, 1200000);
+
+    // Quyền theo thiết bị (ADR-0008): B coi A chỉ đọc ⇒ không nhận bản ghi của A.
+    expect((await b.devices()).single.access.mode, LinkAccessMode.readWrite);
+    expect(
+      await b.setDeviceAccess(
+        fingerprint: a.fingerprint,
+        access: const LinkAccess(mode: LinkAccessMode.readOnly, tables: [], docs: []),
+      ),
+      isTrue,
+    );
+    await a.write(table: 'chi', key: '2', valueJson: '1');
+    final l2 = await b.listen(port: 0);
+    final port2 = await l2.port();
+    final served2 = l2.serveOne(wanted: [], onProgress: (_, _, _) {}, cancel: LinkCancel());
+    await a.syncWith(
+      peer: b.fingerprint,
+      addr: '$ip:$port2',
+      wanted: [],
+      onProgress: (_, _, _) {},
+      cancel: LinkCancel(),
+    );
+    expect((await served2).report.rows, 0);
+    expect(await b.read(table: 'chi', key: '2'), isNull);
+    await b.setDeviceAccess(
+      fingerprint: a.fingerprint,
+      access: const LinkAccess(mode: LinkAccessMode.limited, tables: ['chi'], docs: []),
+    );
+    final acc = (await b.devices()).single.access;
+    expect(acc.mode, LinkAccessMode.limited);
+    expect(acc.tables, ['chi']);
   });
 
   test('kho mã hoá: tệp nhập/xuất, chặn mở không khoá và sai khoá (ADR-0007)', () async {

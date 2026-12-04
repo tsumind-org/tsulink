@@ -6,6 +6,12 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ### Bảo mật
 
+- Quyền theo thiết bị (ADR-0008): mỗi thiết bị đã ghép đôi là đọc/ghi (mặc định, cả thiết bị ghép trước bản này), chỉ đọc,
+  hoặc giới hạn theo bảng và mã tài liệu. Máy NHẬN tự kiểm theo vân tay mTLS của kết nối: bản ghi và thay đổi tài liệu
+  Automerge ngoài quyền bị bỏ, máy kia vẫn nhận đủ dữ liệu của máy này. Không đổi giao thức - máy cũ vẫn đồng bộ được. Ghép
+  đôi lại không nâng quyền; nâng quyền thì phiên kế tiếp tải lại phần từng bị bỏ. `Node::set_device_access`, C
+  `tsulink_node_set_device_access` (JSON), .NET `SetDeviceAccess`/`DeviceAccess`, Dart `setDeviceAccess`/`LinkAccess`;
+  danh sách thiết bị có thêm trường `access`. Thay đổi API Rust: `SyncData` thêm trường `access`.
 - Máy lạ trong mạng mở kết nối rồi im lặng không còn chặn được thiết bị thật: bắt tay chạy song song, có trần theo địa chỉ
   (8) và tổng (64), cho cả cổng đồng bộ, ghép đôi QR và so mã số. Trước đây mỗi kết nối treo chặn cổng 10-30 giây.
 - Thiết bị bị gỡ ngay sau khi bắt tay xong không còn được nhận vào phiên đồng bộ.

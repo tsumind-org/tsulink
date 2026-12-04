@@ -11,6 +11,7 @@ use std::pin::Pin;
 use std::sync::OnceLock;
 use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+use tsulink::devices::Access;
 use tsulink::sync::automerge::AutoCommit;
 use tsulink::sync::table::{InMemoryRowStore, Replica};
 use tsulink::sync::{self, Role, SyncConfig, SyncData};
@@ -86,6 +87,15 @@ fuzz_target!(|data: &[u8]| {
         let _ = std::fs::remove_file(scratch().join("nhan.bin.tsulink-part"));
         wanted.push(("0".repeat(64), dest));
     }
+    // Bit 2-3: quyền của máy kia (ADR-0008) - phủ cả nhánh bỏ bản ghi và tài liệu nháp.
+    let access = match (flags >> 2) & 3 {
+        0 => Access::ReadWrite,
+        1 => Access::ReadOnly,
+        _ => Access::Limited {
+            tables: vec!["t".into()],
+            docs: vec!["d1".into()],
+        },
+    };
     let mut peer = Peer(Cursor::new(stream));
     let mut progress = |_: &str, _: u64, _: u64| {};
     let _ = runtime().block_on(sync::run(
@@ -98,6 +108,7 @@ fuzz_target!(|data: &[u8]| {
             docs: &mut docs,
             files: &files,
             wanted,
+            access,
         },
         1_800_000_000_000,
         &mut progress,

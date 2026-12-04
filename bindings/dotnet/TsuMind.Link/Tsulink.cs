@@ -71,8 +71,27 @@ public sealed class TsulinkException(TsulinkError code, string message) : Except
     public TsulinkError Code { get; } = code;
 }
 
-/// <summary>Thiết bị đã ghép đôi.</summary>
-public sealed record PairedDevice(string Fingerprint, string Alias, ulong PairedAt, ulong LastSyncAt);
+/// <summary>Thiết bị đã ghép đôi. <c>Access</c>: máy này nhận gì từ thiết bị đó (ADR-0008); <c>null</c> = đọc/ghi.</summary>
+public sealed record PairedDevice(string Fingerprint, string Alias, ulong PairedAt, ulong LastSyncAt, DeviceAccess? Access = null);
+
+/// <summary>
+/// Quyền GHI của một thiết bị ở máy này (ADR-0008), kiểm ở bên NHẬN. <c>Mode</c>: <c>read_write</c>, <c>read_only</c> hoặc
+/// <c>limited</c> (chỉ nhận bản ghi của <c>Tables</c> và thay đổi của tài liệu có mã trong <c>Docs</c>).
+/// </summary>
+public sealed record DeviceAccess(
+    string Mode,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Tables = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Docs = null)
+{
+    /// <summary>Nhận mọi bản ghi, mọi tài liệu (mặc định).</summary>
+    public static DeviceAccess ReadWrite { get; } = new("read_write");
+
+    /// <summary>Không nhận bản ghi hay thay đổi tài liệu nào.</summary>
+    public static DeviceAccess ReadOnly { get; } = new("read_only");
+
+    /// <summary>Chỉ nhận bản ghi của <paramref name="tables"/> và thay đổi của tài liệu <paramref name="docs"/>.</summary>
+    public static DeviceAccess Limited(string[] tables, string[]? docs = null) => new("limited", tables, docs ?? []);
+}
 
 /// <summary>Mốc HLC.</summary>
 public sealed record Hlc(ulong Ms, uint C, string Node);
@@ -100,6 +119,7 @@ internal sealed record NodeConfigJson(string DataDir, string App, string Alias, 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
 [JsonSerializable(typeof(PairedDevice))]
 [JsonSerializable(typeof(PairedDevice[]))]
+[JsonSerializable(typeof(DeviceAccess))]
 [JsonSerializable(typeof(Change[]))]
 [JsonSerializable(typeof(SyncReport))]
 [JsonSerializable(typeof(ServedSync))]
@@ -326,6 +346,17 @@ public sealed class TsulinkNode : NativeObject
     public bool RemoveDevice(string fingerprint)
     {
         Native.Check(Native.tsulink_node_remove_device(H, fingerprint, out var r));
+        return r != 0;
+    }
+
+    /// <summary>
+    /// Đặt quyền GHI của thiết bị ở máy này (ADR-0008); <c>false</c> nếu không có thiết bị đó. Đổi quyền ⇒ phiên kế tiếp
+    /// tải lại nhật ký của thiết bị đó từ đầu.
+    /// </summary>
+    public bool SetDeviceAccess(string fingerprint, DeviceAccess access)
+    {
+        var json = JsonSerializer.Serialize(access, Json.Default.DeviceAccess);
+        Native.Check(Native.tsulink_node_set_device_access(H, fingerprint, json, out var r));
         return r != 0;
     }
 

@@ -22,6 +22,7 @@ pub mod table;
 
 pub use automerge;
 
+use crate::devices::Access;
 use crate::{Error, frame};
 use automerge::AutoCommit;
 use automerge::sync::{Message as AmMessage, State as AmState, SyncDoc};
@@ -158,6 +159,17 @@ pub async fn pull_rows<S: AsyncRead + AsyncWrite + Unpin, R: RowStore>(
     peer: &str,
     now_ms: u64,
 ) -> Result<usize, Error> {
+    pull_rows_with(s, replica, peer, now_ms, &Access::ReadWrite).await
+}
+
+/// Như [`pull_rows`], chỉ gộp bản ghi `access` cho phép (ADR-0008); bản ghi ngoài quyền bị bỏ nhưng con trỏ vẫn tiến.
+pub async fn pull_rows_with<S: AsyncRead + AsyncWrite + Unpin, R: RowStore>(
+    s: &mut S,
+    replica: &Replica<R>,
+    peer: &str,
+    now_ms: u64,
+    access: &Access,
+) -> Result<usize, Error> {
     let cur = replica.store().cursor(peer);
     send(
         s,
@@ -174,7 +186,7 @@ pub async fn pull_rows<S: AsyncRead + AsyncWrite + Unpin, R: RowStore>(
         };
         let mut last = None;
         for (seq, row) in rows {
-            if replica.merge(row, now_ms)? {
+            if access.can_write_table(&row.table) && replica.merge(row, now_ms)? {
                 applied += 1;
             }
             last = Some(seq);
@@ -250,6 +262,18 @@ pub async fn sync_docs<S: AsyncRead + AsyncWrite + Unpin>(
     role: Role,
     docs: &mut BTreeMap<String, AutoCommit>,
 ) -> Result<usize, Error> {
+    sync_docs_with(s, role, docs, &Access::ReadWrite).await
+}
+
+/// Như [`sync_docs`], chỉ giữ thay đổi của tài liệu `access` cho phép (ADR-0008). Tài liệu ngoài quyền chạy giao thức trên
+/// bản nháp (bản sao, hoặc tài liệu rỗng nếu máy này chưa có) rồi bỏ: bên kia vẫn nhận thay đổi của máy này, máy này không
+/// giữ gì của bên kia.
+pub async fn sync_docs_with<S: AsyncRead + AsyncWrite + Unpin>(
+    s: &mut S,
+    role: Role,
+    docs: &mut BTreeMap<String, AutoCommit>,
+    access: &Access,
+) -> Result<usize, Error> {
     let mine: Vec<String> = docs.keys().cloned().collect();
     let theirs = match role {
         Role::Initiator => {
@@ -265,7 +289,14 @@ pub async fn sync_docs<S: AsyncRead + AsyncWrite + Unpin>(
     let all: BTreeSet<String> = mine.into_iter().chain(theirs).collect();
     let mut changed = 0;
     for id in all {
-        let doc = docs.entry(id).or_default();
+        let writable = access.can_write_doc(&id);
+        let mut draft;
+        let doc = if writable {
+            docs.entry(id).or_default()
+        } else {
+            draft = docs.get(&id).cloned().unwrap_or_default();
+            &mut draft
+        };
         let before = doc.get_heads();
         let mut state = AmState::new();
         for round in 0.. {
@@ -286,7 +317,7 @@ pub async fn sync_docs<S: AsyncRead + AsyncWrite + Unpin>(
                 break;
             }
         }
-        if doc.get_heads() != before {
+        if writable && doc.get_heads() != before {
             changed += 1;
         }
     }
@@ -462,6 +493,8 @@ pub struct SyncData<'a, R: RowStore> {
     /// Tệp máy này còn thiếu: `(BLAKE3, đường dẫn lưu)`. App thường lấy từ bản ghi vừa gộp ⇒ có thể gọi [`run`] hai
     /// lần, hoặc dùng [`fetch_file`] riêng.
     pub wanted: Vec<(String, PathBuf)>,
+    /// Quyền ghi của máy kia ở máy này (ADR-0008) - [`Node`](crate::node::Node) lấy từ kho thiết bị theo vân tay mTLS.
+    pub access: Access,
 }
 
 /// Kết quả một phiên.
@@ -493,15 +526,15 @@ pub async fn run<S: AsyncRead + AsyncWrite + Unpin, R: RowStore>(
     let mut rep = SyncReport::default();
     match role {
         Role::Initiator => {
-            rep.rows = pull_rows(s, data.replica, peer, now_ms).await?;
+            rep.rows = pull_rows_with(s, data.replica, peer, now_ms, &data.access).await?;
             serve_rows(s, data.replica).await?;
         }
         Role::Responder => {
             serve_rows(s, data.replica).await?;
-            rep.rows = pull_rows(s, data.replica, peer, now_ms).await?;
+            rep.rows = pull_rows_with(s, data.replica, peer, now_ms, &data.access).await?;
         }
     }
-    rep.docs = sync_docs(s, role, data.docs).await?;
+    rep.docs = sync_docs_with(s, role, data.docs, &data.access).await?;
     let fmt = data.files.format();
     let fetch = async |s: &mut S, rep: &mut SyncReport, progress: Progress<'_>| {
         for (hash, dest) in &data.wanted {
