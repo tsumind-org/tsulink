@@ -14,9 +14,11 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase **N1b** - kho mã hoá trên đĩa (`docs/PLAN.md`, phiếu `DP-0007`): viết ADR + `THREAT_MODEL.md` 3.5 trước mã.
-> Làm tiếp trên nhánh `feat/n1b-kho-ma-hoa` (đã có sẵn bản STATE này + profile dev gọn).
-> Bản sửa #42 + N1a đã ở `main`, chưa phát hành (thẻ mới nhất `v0.11.0`); phát hành `0.12.0` sau N1c, fuzz dài trước: `./fuzz/run.sh 1800`.
+> **Bước tiếp (phiên sau)**: Phase **N1c** - quyền theo thiết bị (`docs/PLAN.md`, phiếu `DP-0007` N1, `THREAT_MODEL.md` 3.3):
+> viết ADR-0008 + cập nhật `THREAT_MODEL.md` 3.3 TRƯỚC mã. Quyền (chỉ đọc / đọc-ghi / giới hạn theo bảng) lưu cùng thiết bị trong
+> `devices` (kho mã hoá: `devices.tlk` đã có xác thực - N1b); kiểm ở bên NHẬN cho bản ghi + tài liệu Automerge; thiết bị cũ giữ đọc/ghi.
+> Sau N1c: fuzz dài `./fuzz/run.sh 1800` rồi phát hành `0.12.0` (đổi phiên bản ở smoke .NET + test Dart `0.11.0`), kèm phiếu `HD` cho
+> tsutmylink (nên chuyển sang `open_with_store_encrypted` - `devices.json` của họ đang rõ) và sound-db. Mở nhánh mới từ `main`.
 > Phase P6 chờ 👤 thử thật hai máy, không chặn N1-N6.
 
 ## Chờ chủ dự án
@@ -28,6 +30,9 @@
 
 ## Đã hoàn thành (mới nhất trên cùng)
 
+- 04/12/2026 - Phase N1b (DP-0007): kho mã hoá trên đĩa ADR-0007 (`vault.rs`; `Node::open_encrypted`, `open_with_store_encrypted`,
+  `file_has`, `file_export`, mã lỗi 24/25) ở Rust, C ABI, .NET, Dart; chuyển kho rõ không mất mát; sửa kèm cấp lại `seq` sau viết gọn
+  (AKB `ISS-20261204-2045-b298`). PR #44. AKB `DEC-20261204-2045-cb01`, `LES-20261204-2045-c212`.
 - 04/12/2026 - Phase HD7 (phiếu HD-0007): bộ quy ước v13.29.0, tên cũ chỉ còn phần phải giữ. Phase N1a (DP-0007): `panic = "unwind"` +
   `panic_guard` trên CI, `inbound.rs` bắt tay song song có trần, tài liệu Automerge nạp lại từ đĩa sau phiên bị ngắt, mã lỗi 23.
   PR #43, làn B, đã rà: `ci.yml` chỉ thêm một bước chạy, `check-standards.sh` + `.standards` trùng thẻ v13.29.0. Phiếu KN-0021 đã gửi bộ quy ước.
