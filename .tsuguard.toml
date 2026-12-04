@@ -1,0 +1,29 @@
+# Cấu hình Tsu Guard cho repo này (cú pháp: `tsuguard help`). Chỉ cho qua dương tính giả ĐÃ XÁC MINH theo vân tay (RQ1,
+# 04/12/2026) - không loại trừ theo đường dẫn, để dòng mới trong cùng tệp vẫn được quét. gitleaks toàn lịch sử: 0 phát hiện.
+
+# Mã cầu Dart do flutter_rust_bridge sinh (`scripts/gen-dart-bridge.sh`): phép so sánh hai trường khoá PKCS#8 trong `==` là so
+# tên trường, không phải giá trị. Khoá riêng thiết bị chỉ do app giữ (kho bí mật hệ điều hành), không nằm trong repo.
+[[allow]]
+fingerprint = "baba5a0081896fc62afa2e8943df7bc8"
+reason = "Tên trường khoá trong mã Dart sinh tự động (bindings/dart/lib/src/rust/api.dart)"
+
+# Vector chuẩn `.tsubak` bản 1 (`LOCAL_SYNC.md` mục 9, ADR-0002): `key`/`data_key` là khoá thử CỐ ĐỊNH, công khai có chủ đích để
+# mọi bản cài đặt (Rust, .NET, Dart, libsodium) cho ra cùng byte. Không bảo vệ dữ liệu nào; vector đã phát hành chỉ THÊM.
+[[allow]]
+fingerprint = "c173f06d0b5d692e55c5543c06e5b676"
+reason = "Khoá thử công khai của vector chuẩn conformance/tsubak-vectors-v1.json"
+[[allow]]
+fingerprint = "9b4e2c5e37309129e2cbde48aad61dd1"
+reason = "Khoá thử công khai của vector chuẩn conformance/tsubak-vectors-v1.json"
+[[allow]]
+fingerprint = "81c1e8e0f76e16c43fd0aca3ef635f2a"
+reason = "Khoá thử công khai của vector chuẩn conformance/tsubak-vectors-v1.json"
+[[allow]]
+fingerprint = "4d8a519be42e6abb098777d6b4691fa2"
+reason = "Khoá thử công khai của vector chuẩn conformance/tsubak-vectors-v1.json"
+[[allow]]
+fingerprint = "bf00ffb7e30082efb5c9c41b940891df"
+reason = "Khoá thử công khai của vector chuẩn conformance/tsubak-vectors-v1.json"
+[[allow]]
+fingerprint = "0b03f553b9f5d614d90a0351f1300fb2"
+reason = "Khoá thử công khai của vector chuẩn conformance/tsubak-vectors-v1.json"

@@ -119,3 +119,15 @@ Hậu lượng tử: TLS hiện dùng nhà cung cấp `ring` (X25519/P-256, chư
 - Test tệp hỏng: `tsubak/tests.rs` (Zip Slip, bom, sai mật khẩu, vector chéo), `store` (nhật ký hỏng), `sync/tests.rs`
   (đứt giữa chừng, khối hỏng).
 - CI: `cargo clippy -D warnings`, `cargo audit` (RUSTSEC), gitleaks, Scorecard; `flutter analyze --fatal-infos`.
+
+## 6. Rủi ro chấp nhận (cảnh báo quy trình không sửa được ở mức repo)
+
+Rà quét RQ1 04/12/2026 (`.standards/scripts/gh-ra-quet.sh --sau`): 0 cảnh báo Dependabot, 0 secret scanning, `cargo audit` 0 (cả
+`fuzz/Cargo.lock`), gitleaks toàn lịch sử 0. Còn lại:
+
+| Cảnh báo | Lý do chấp nhận | Hết khi |
+| --- | --- | --- |
+| Scorecard `Maintained` (cao) | Scorecard cho 0 điểm mọi repo tạo dưới 90 ngày (repo tạo 25/11/2026) dù hoạt động hằng ngày - không có hành động nào ở mức repo sửa được | tự hết sau 23/02/2027; dismiss "won't fix" trỏ mục này |
+| Scorecard `CodeReview`, `BranchProtection` (cao) | KHÔNG dismiss (phiếu RQ1 mục 2.4): ruleset 1 người duyệt + 0 bypass do phiên điều phối áp theo ADR-0011 mục 2.4 | điều phối áp ruleset |
+| Scorecard `CIIBestPractices` (thấp) | Hồ sơ OpenSSF Best Practices đang làm (Phase HH1, `docs/PLAN.md` Kế hoạch huy hiệu C1) | khi có huy hiệu |
+| tsuguard `generic-api-key` (7, thấp) | Dương tính giả đã xác minh: tên trường trong mã Dart sinh tự động + khoá thử CÔNG KHAI của vector chuẩn `.tsubak` - cho qua theo vân tay ở `.tsuguard.toml` (không loại trừ theo đường dẫn) | - |

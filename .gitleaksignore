@@ -1,0 +1,3 @@
+# gitleaks: dương tính giả đã xác minh (RQ1 04/12/2026) - chú thích tên trường mã Dart sinh trong .tsuguard.toml ở commit 767b080,
+# đã viết lại ở commit sau; commit cũ còn trong lịch sử nhánh nên cho qua đúng vân tay này.
+767b08067bcd39df69d1e31e0bcddc458b2e7e08:.tsuguard.toml:generic-api-key:4
