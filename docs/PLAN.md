@@ -106,20 +106,21 @@ giải mã từng khối). Đo (`bo_nho_dinh_tep_1gib`, release): ghi/bung 1 GiB
 
 ## Phase RQ1 - rà quét sâu bảo mật (phiếu RQ1)
 
-- [ ] `gh-ra-quet.sh --sau` đo "trước"; `cargo audit` (cả `fuzz/Cargo.lock`), `dotnet list package --vulnerable`, `flutter pub outdated`,
+- [x] `gh-ra-quet.sh --sau` đo "trước"; `cargo audit` (cả `fuzz/Cargo.lock`), `dotnet list package --vulnerable`, `flutter pub outdated`,
       gitleaks toàn lịch sử (binary ghim sha256), `tsuguard scan --history --all`
-- [ ] Xử lý PR Dependabot/cảnh báo code scanning (sửa nguyên nhân; rủi ro chấp nhận ghi `THREAT_MODEL.md` trước khi dismiss)
-- [ ] Cấu hình bảo mật repo (secret scanning, push protection, Dependabot alerts/updates, private vulnerability reporting) bật
-- [ ] Tiêu chí: `gh-ra-quet.sh --cong` thoát 0 (trừ dòng ruleset nếu điều phối chưa áp); điền phiếu mục 7, nhắn điều phối
+- [x] Xử lý PR Dependabot/cảnh báo code scanning (sửa nguyên nhân; rủi ro chấp nhận ghi `THREAT_MODEL.md` trước khi dismiss)
+- [x] Cấu hình bảo mật repo (secret scanning, push protection, Dependabot alerts/updates, private vulnerability reporting) bật
+- [x] Tiêu chí: `gh-ra-quet.sh --cong` thoát 0 (trừ dòng ruleset nếu điều phối chưa áp); điền phiếu mục 7, nhắn điều phối (PR #36 gộp 04/12/2026)
 
 ## Phase KN10 - tách crate `tsubak` không mạng (phiếu KN10 từ tsuguard)
 
-- [ ] `crates/tsubak`: chuyển `crates/tsulink/src/tsubak/` sang, không phụ thuộc tokio/rustls/automerge; lỗi kiểu riêng
+- [x] `crates/tsubak`: chuyển `crates/tsulink/src/tsubak/` sang, không phụ thuộc tokio/rustls/automerge; lỗi kiểu riêng
       (`tsubak::Error`), huỷ đồng bộ (`CancelToken` = `Arc<AtomicBool>`); `#![forbid(unsafe_code)]`
-- [ ] `tsulink` dùng lại crate (`tsulink::tsubak` re-export), `From<tsubak::Error> for tsulink::Error` giữ mã lỗi; C ABI/.NET/Dart không đổi
-- [ ] Fuzz đích `tsubak_*` trỏ crate mới; 36 vector + test nhập/xuất/zip bom/đường dẫn thoát xanh
-- [ ] Phiếu trả lời tsuguard (commit/thẻ để bỏ bản chép)
-- [ ] Tiêu chí: `cargo test --workspace`, clippy/fmt, `cargo tree -p tsubak` không có tokio/rustls/automerge; CI xanh; thẻ phiên bản
+- [x] `tsulink` dùng lại crate (`tsulink::tsubak` re-export), `From<tsubak::Error> for tsulink::Error` giữ mã lỗi; C ABI/.NET/Dart không đổi
+- [x] Fuzz đích `tsubak_*` trỏ crate mới; 36 vector + test nhập/xuất/zip bom/đường dẫn thoát xanh
+- [x] Phiếu trả lời tsuguard (`KN-*` ở tsuguard; thẻ `v0.11.0` gắn khi PR gộp)
+- [x] Tiêu chí cục bộ: `cargo test --workspace`, clippy/fmt, `cargo tree -p tsubak` sạch, fuzz 15 giây/đích sạch, mã sinh Dart chỉ đổi chú thích
+- [ ] CI xanh, PR #37 gộp, thẻ + Release `v0.11.0` (gộp đang chờ quyền - `logs/STATE.md` mục Chờ chủ dự án)
 
 ## Phase HH1 - hồ sơ OpenSSF Best Practices (C1, phiếu HH1 mục 2)
 

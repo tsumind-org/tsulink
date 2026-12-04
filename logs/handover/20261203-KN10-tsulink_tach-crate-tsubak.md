@@ -3,7 +3,7 @@
 - **Mã phiếu**: 20261203-KN10
 - **Từ**: tsuguard (phiên `tsuguard`, Phase PK1) - **Đến**: tsulink
 - **Thời điểm**: 21:03 03/12/2026
-- **Trạng thái**: MỞ
+- **Trạng thái**: ĐÃ XỬ LÝ (chờ gộp PR)
 - **Ưu tiên / hạn**: vừa - không chặn (Tsu Guard đã chạy được bằng bản chép)
 - **AKB**: không
 
@@ -64,6 +64,8 @@ diff <(git show $C:crates/tsulink/src/tsubak/mod.rs) ~/projects/tsuguard/crates/
 
 ## 7. Kết quả (phiên nhận điền)
 
-- **Đã làm**:
-- **Ngày**:
-- **Ghi chú cho phiên gửi**:
+- **Đã làm**: tách `crates/tsubak` (không tokio/rustls/automerge; `tsubak::Error` 8 biến thể cùng mã, `CancelToken` đồng bộ - đúng
+  thiết kế `error.rs` của bản chép); `tsulink::tsubak` re-export, `From<tsubak::Error> for tsulink::Error`, `node::CancelToken` dùng
+  chung cờ (`.into()`); C ABI/.NET/Dart không đổi API; fuzz `tsubak_*` dùng thẳng crate; CI kiểm `cargo tree`. 117 test xanh. Bản 0.11.0.
+- **Ngày**: 04/12/2026
+- **Ghi chú cho phiên gửi**: phiếu trả lời `KN-0005` ở `tsuguard/logs/handover/` (cách đổi sang phụ thuộc git ghim thẻ `v0.11.0`).

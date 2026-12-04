@@ -1,6 +1,6 @@
 name: tsulink
 description: "TsuLink - đồng bộ trực tiếp giữa thiết bị qua mạng nội bộ, không internet (ràng buộc flutter_rust_bridge của lõi Rust, ADR-0005)."
-version: 0.10.0
+version: 0.11.0
 homepage: https://github.com/tsumind-org/tsulink
 repository: https://github.com/tsumind-org/tsulink
 publish_to: none

@@ -13,11 +13,15 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase RQ1 → KN10 → HH1 trong `docs/PLAN.md` (nếu phiên này chưa xong). Fuzz dài trước phát hành: `./fuzz/run.sh 1800`.
+> **Bước tiếp (phiên sau)**: thẻ `v0.11.0` (nếu #37 đã gộp) + dismiss Scorecard #3 → Phase HH1 trong `docs/PLAN.md` (nếu phiên này chưa xong). Fuzz dài trước phát hành: `./fuzz/run.sh 1800`.
 
 ## Chờ chủ dự án
 
 > ADR-0014 mục 2.5-2.6: chỉ việc nhóm B/C (cần người/thiết bị/đăng nhập).
+
+- [OWNER] 04/12/2026 - Approve/gộp PR bị lớp quyền Claude Code chặn (`[Undermining Oversight]`, ADR-0014 2.4) - agent KHÔNG lách.
+  #35 (SYNC13) + #36 (RQ1) chủ dự án đã gộp 04/12/2026. Còn: gộp #37 (KN10) khi CI xanh → thẻ + Release `v0.11.0`.
+  Hoặc thêm quy tắc hẹp qua `/permissions` theo mẫu `.standards/templates/claude-permissions.json`.
 
 - 👤 (C) P6 thử thật hai máy Android ↔ Windows theo `docs/THU_THAT.md`: tải artifact `tsulink-thu-apk` + `tsulink-thu-windows` của
   lần chạy CI mới nhất trên `main` (artifact 14 ngày), dán nhật ký hai máy vào phiếu TL1.
@@ -25,6 +29,10 @@
   soạn (Phase HH1).
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 04/12/2026 - KN10, 0.11.0 (chờ gộp): crate `crates/tsubak` không mạng; `tsulink::tsubak` re-export, mã lỗi giữ nguyên, thẻ huỷ
+  dùng chung cờ; CI kiểm `cargo tree -p tsubak`; phiếu `KN-0005` gửi tsuguard. RQ1 (PR #36, chờ gộp): tsuguard lịch sử 7 → 0 (dương
+  tính giả cho qua theo vân tay), `THREAT_MODEL.md` mục 6; Dependabot/secret/audit/gitleaks đều 0.
 
 - 04/12/2026 - SYNC13: bộ quy ước v12.1.0 → v13.23.1; bỏ `scripts/ci-cho.sh` riêng; `network-egress.json` `kind: library`; phiếu KN5R
   (`docs/vi/PHAT-TRIEN.md`, chỉ x64, cổng 5j đạt), HD9R + DP-0003 (không áp dụng - thư viện), DP-0001 (cổng 5k đạt, 0 phiếu dọn),

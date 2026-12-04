@@ -1047,15 +1047,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "tsubak"
+version = "0.11.0"
+dependencies = [
+ "crc32fast",
+ "dryoc",
+ "flate2",
+ "getrandom 0.4.3",
+ "serde",
+ "serde_json",
+ "sha2",
+ "unicode-normalization",
+ "zeroize",
+ "zip",
+]
+
+[[package]]
 name = "tsulink"
 version = "0.10.0"
 dependencies = [
  "automerge",
  "base64",
  "blake3",
- "crc32fast",
- "dryoc",
- "flate2",
  "getrandom 0.4.3",
  "if-addrs",
  "percent-encoding",
@@ -1068,9 +1081,8 @@ dependencies = [
  "thiserror",
  "tokio",
  "tokio-rustls",
- "unicode-normalization",
+ "tsubak",
  "zeroize",
- "zip",
 ]
 
 [[package]]
@@ -1079,6 +1091,7 @@ version = "0.0.0"
 dependencies = [
  "libfuzzer-sys",
  "tokio",
+ "tsubak",
  "tsulink",
 ]
 

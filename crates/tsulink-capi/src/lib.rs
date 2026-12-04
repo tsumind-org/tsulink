@@ -1211,7 +1211,10 @@ fn tsubak_ctl<'a>(
             unsafe { cb(u.0, p.done, p.total) };
         }) as Box<dyn FnMut(tsubak::Progress) + 'a>
     });
-    tsubak::Control { cancel, progress }
+    tsubak::Control {
+        cancel: cancel.map(Into::into),
+        progress,
+    }
 }
 
 /// Như [`tsulink_tsubak_write`], theo luồng (ADR-0006) + tiến độ + huỷ: `progress`/`user`/`cancel` có thể NULL. Huỷ

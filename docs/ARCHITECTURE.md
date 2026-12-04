@@ -16,7 +16,10 @@ App (Flutter / .NET / Tauri)            ← giao diện "Đồng bộ thiết b�
                      node (mặt tiền, ADR-0005) → session/pairing/sas (ghép đôi, ADR-0003)
                      → tls/transport/discovery (mTLS 1.3 ghim + multicast Lotus v2, ADR-0001)
                      → sync (bảng LWW/HLC, Automerge, tệp khối BLAKE3, ADR-0004) → store (đĩa)
-                     tsubak (sao lưu .tsubak, ADR-0002)
+                     tsulink::tsubak = re-export crate dưới
+                                     │
+                   crates/tsubak (khuôn .tsubak bản 1, ADR-0002/0006) - crate riêng KHÔNG mạng, không async (phiếu KN10):
+                     app khác (Tsu Guard, CLI) dùng thẳng mà không kéo tokio/rustls/automerge; CI kiểm bằng `cargo tree`
 ```
 
 Lõi không gọi API riêng của hệ điều hành ngoài socket/tệp qua `tokio`/`std`; khoá thiết bị do app giữ trong kho khoá nền

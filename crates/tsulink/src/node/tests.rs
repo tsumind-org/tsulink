@@ -343,3 +343,49 @@ async fn kho_cua_app_dong_bo_hai_chieu_va_khong_tao_rows_jsonl() {
         .unwrap();
     assert!(h > app_hlc);
 }
+
+/// Phiếu KN10: lỗi crate `tsubak` sang `tsulink::Error` giữ NGUYÊN mã chính + mã phụ (C ABI/.NET/Dart đọc mã này).
+#[test]
+fn loi_tsubak_giu_ma_khi_sang_tsulink() {
+    use std::io::ErrorKind;
+    let all = [
+        tsubak::Error::Malformed("x"),
+        tsubak::Error::Rng,
+        tsubak::Error::Io(ErrorKind::NotFound),
+        tsubak::Error::Backup(tsubak::Fault::SourceChanged),
+        tsubak::Error::WrongPassword,
+        tsubak::Error::WeakPassword,
+        tsubak::Error::Cancelled,
+        tsubak::Error::InvalidInput("y"),
+    ];
+    for e in all {
+        let t = Error::from(e.clone());
+        assert_eq!((t.code(), t.detail()), (e.code(), e.detail()), "{e:?}");
+    }
+}
+
+/// Phiếu KN10: một lần huỷ trên thẻ của app dừng cả thao tác `.tsubak` (thẻ `tsubak` lấy qua `From` dùng chung cờ).
+#[test]
+fn the_huy_node_dung_ca_tsubak() {
+    let c = CancelToken::new();
+    let t: tsubak::CancelToken = c.clone().into();
+    assert!(!t.is_cancelled());
+    c.cancel();
+    assert!(t.is_cancelled() && c.is_cancelled());
+
+    let mut ctl = tsubak::Control {
+        cancel: Some(c.into()),
+        progress: None,
+    };
+    let dir = std::env::temp_dir().join(format!("tsulink-huy-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let out = dir.join("huy.tsubak");
+    let sources = [(
+        "a.txt".to_owned(),
+        tsubak::Source::Bytes(vec![1u8; 200_000]),
+    )];
+    let r = tsubak::write_file_with(&out, "tsulinkthu", 1, &sources, None, 0, &mut ctl);
+    assert!(matches!(r, Err(tsubak::Error::Cancelled)), "{r:?}");
+    assert!(!out.exists(), "huỷ không để lại tệp dở");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -3,7 +3,7 @@
 - **Mã phiếu**: 20261203-RQ1-tsulink (`HD` + yêu cầu chủ dự án; phiếu mẹ `20261203-RQ1` ở bộ quy ước)
 - **Từ**: `tsumind-org/tsumind-standards` (phiên điều phối `tsudev-standards-87`) - **Đến**: `tsumind-org/tsulink` (`~/projects/tsulink`)
 - **Thời điểm**: 10:44 03/12/2026
-- **Trạng thái**: MỞ
+- **Trạng thái**: ĐÃ XỬ LÝ (chờ gộp PR #36; ruleset chờ điều phối)
 - **Ưu tiên / hạn**: cao - chủ dự án yêu cầu trực tiếp 03/12/2026; báo về trong 48 giờ (ADR-0011 mục 2.5)
 - **AKB**: `tsudisk#LES-20261203-0154`
 
@@ -59,8 +59,13 @@ Script: `.standards/scripts/gh-ra-quet.sh` sau khi sync `v13.0.0`; trước đó
 ## 7. Kết quả (phiên nhận điền)
 
 - **Trước / sau** (code scanning · Dependabot · secret · PR Dependabot · workflow đỏ · audit · gitleaks · tsuguard):
-- **PR**:
-- **Dismiss có lý do** (số cảnh báo + mục `THREAT_MODEL.md`):
-- **Điều kiện ADR-0011 2.4** (`nguoi-duyet` có `write`? PR mở bị ảnh hưởng?):
-- **Ngày**:
-- **Ghi chú cho phiên gửi**:
+  5 → 1 sau gộp (#11 PinnedDependencies tự đóng khi `scripts/ci-cho.sh` xoá ở #35; #5 CIIBestPractices hết khi xong Phase HH1;
+  #4 CodeReview, #1 BranchProtection KHÔNG dismiss; #3 Maintained: rủi ro chấp nhận) · 0 → 0 · 0 → 0 · 0 → 0 · 0 → 0 ·
+  cargo audit 0 (gốc + fuzz) · gitleaks 0 · tsuguard 7 → 0 (dương tính giả cho qua theo vân tay, `.tsuguard.toml`)
+- **PR**: #35 (bỏ `ci-cho.sh` riêng), #36 (`.tsuguard.toml`, `THREAT_MODEL.md` mục 6)
+- **Dismiss có lý do**: chưa dismiss - `Maintained` (#3) dismiss "won't fix" sau khi #36 gộp (trích `THREAT_MODEL.md` mục 6)
+- **Điều kiện ADR-0011 2.4**: `nguyentrangtinhsu` có quyền `admin` (≥ write); ruleset hiện 0 người duyệt + 1 bypass. PR mở bị ảnh hưởng
+  nếu áp ngay: #35, #36, #37 (của máy) - cần Approve bằng `nguoi-duyet` trước khi gộp.
+- **Cấu hình**: secret scanning + push protection + Dependabot security updates + private vulnerability reporting BẬT; CodeQL chạy.
+- **Ngày**: 04/12/2026
+- **Ghi chú cho phiên gửi**: lớp quyền Claude Code chặn Approve/gộp của agent ⇒ chủ dự án gộp.

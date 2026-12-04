@@ -15,6 +15,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4.12"
+tsubak = { path = "../crates/tsubak" }
 tsulink = { path = "../crates/tsulink" }
 tokio = { version = "1.54.1", features = ["rt", "io-util", "time"] }
 

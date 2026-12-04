@@ -31,7 +31,6 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::runtime::Runtime;
@@ -79,9 +78,13 @@ fn now() -> (u64, u64) {
     (ms / 1000, ms)
 }
 
-/// Thẻ huỷ dùng chung giữa app và một thao tác đang chờ.
+/// Thẻ huỷ dùng chung giữa app và một thao tác đang chờ. Cờ huỷ là [`tsubak::CancelToken`] (đồng bộ) nên cùng một thẻ
+/// huỷ được cả thao tác mạng lẫn thao tác `.tsubak` (`tsubak::Control::cancel` nhận thẻ qua `From`).
 #[derive(Debug, Clone, Default)]
-pub struct CancelToken(Arc<(AtomicBool, Notify)>);
+pub struct CancelToken {
+    flag: tsubak::CancelToken,
+    notify: Arc<Notify>,
+}
 
 impl CancelToken {
     /// Thẻ mới, chưa huỷ.
@@ -91,18 +94,18 @@ impl CancelToken {
 
     /// Huỷ mọi thao tác đang chờ trên thẻ này (và mọi thao tác sau đó).
     pub fn cancel(&self) {
-        self.0.0.store(true, Ordering::SeqCst);
-        self.0.1.notify_waiters();
+        self.flag.cancel();
+        self.notify.notify_waiters();
     }
 
     /// Đã huỷ chưa.
     pub fn is_cancelled(&self) -> bool {
-        self.0.0.load(Ordering::SeqCst)
+        self.flag.is_cancelled()
     }
 
     async fn cancelled(&self) {
         loop {
-            let n = self.0.1.notified();
+            let n = self.notify.notified();
             tokio::pin!(n);
             n.as_mut().enable();
             if self.is_cancelled() {
@@ -110,6 +113,13 @@ impl CancelToken {
             }
             n.await;
         }
+    }
+}
+
+/// Thẻ huỷ cho thao tác `.tsubak`: CÙNG cờ với thẻ gốc - [`CancelToken::cancel`] dừng thao tác ở khối kế.
+impl From<CancelToken> for tsubak::CancelToken {
+    fn from(c: CancelToken) -> Self {
+        c.flag
     }
 }
 
