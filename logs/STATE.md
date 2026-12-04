@@ -13,7 +13,7 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase HH1 (OpenSSF Best Practices); sync bộ quy ước ≥ v13.24.1 (ci-cho sửa LO-0002) trong `docs/PLAN.md` (nếu phiên này chưa xong). Fuzz dài trước phát hành: `./fuzz/run.sh 1800`.
+> **Bước tiếp (phiên sau)**: sau khi PR HH1 gộp + chủ dự án ủy quyền ⇒ `node bp-wsl.cjs fill 17460 <repo>/docs/certification/openssf-best-practices.json --submit`, gắn huy hiệu README, đóng phiếu HH1. Fuzz dài trước phát hành: `./fuzz/run.sh 1800`.
 
 ## Chờ chủ dự án
 
@@ -24,11 +24,14 @@
 
 - 👤 (C) P6 thử thật hai máy Android ↔ Windows theo `docs/THU_THAT.md`: tải artifact `tsulink-thu-apk` + `tsulink-thu-windows` của
   lần chạy CI mới nhất trên `main` (artifact 14 ngày), dán nhật ký hai máy vào phiếu TL1.
-- 👤 (B) HH1/C1: đăng nhập bestpractices.dev (OAuth GitHub `tsumind-tsudev`) trong hồ sơ trình duyệt riêng khi agent báo hồ sơ đã
-  soạn (Phase HH1).
+- 👤 (B) HH1/C1: ủy quyền NỘP hồ sơ bestpractices.dev 17460 (ADR-0012 mục 2.5) sau khi PR HH1 gộp. Phiên OAuth `tsumind-tsudev` trong
+  hồ sơ trình duyệt `~/.config/tsumind/bp-profile` còn hiệu lực (04/12/2026 tạo + điền thử headless được, không cần đăng nhập lại).
 
 ## Đã hoàn thành (mới nhất trên cùng)
 
+- 04/12/2026 - Sync bộ quy ước v13.24.1 (ci-cho sửa LO-0002; không phiếu con mới cho tsulink). Phase HH1: thêm `CONTRIBUTING.md`
+  (VI + English, chính sách test), mẫu Issue báo lỗi/đề xuất, phần English README/SECURITY, fuzz `-O -a` (debug assertions);
+  hồ sơ `docs/certification/openssf-best-practices.{json,md}` (64 Met, 3 N/A); bestpractices.dev **17460** tạo + `fill` chạy thử 100%.
 - 04/12/2026 - KN10, 0.11.0 (PR #37, thẻ + Release `v0.11.0`; báo tsuguard KN-0005): crate `crates/tsubak` không mạng; `tsulink::tsubak` re-export, mã lỗi giữ nguyên, thẻ huỷ
   dùng chung cờ; CI kiểm `cargo tree -p tsubak`; phiếu `KN-0005` gửi tsuguard. RQ1 (PR #36; Scorecard #3 Maintained dismiss "won't fix" theo `THREAT_MODEL.md` mục 6): tsuguard lịch sử 7 → 0 (dương
   tính giả cho qua theo vân tay), `THREAT_MODEL.md` mục 6; Dependabot/secret/audit/gitleaks đều 0.

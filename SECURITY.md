@@ -19,3 +19,6 @@ Gửi kèm: thành phần, phiên bản (tag), cách tái hiện, tác động. 
 Report vulnerabilities privately via GitHub Security Advisories, not public issues. Commitments: local network only, no
 relay or cloud; mandatory one-time pairing; mutual TLS 1.3 with pinned fingerprints; listen only while the sync screen
 is open; no unsafe code, no home-made cryptography.
+
+Include the component, version (git tag), reproduction steps and impact. We acknowledge every report within 7 days and ship
+a fix for critical issues within 30 days.
