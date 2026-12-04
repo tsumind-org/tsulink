@@ -458,9 +458,11 @@ impl BlobKey {
         i: u64,
         last: bool,
     ) -> Result<([u8; NONCE_LEN], Vec<u8>), Error> {
-        let mut nonce = [0u8; NONCE_LEN];
-        nonce[..16].copy_from_slice(&head[HEAD_LEN..]);
-        nonce[16..].copy_from_slice(&i.to_le_bytes());
+        // nonce = mã tệp ngẫu nhiên 16 byte ‖ số thứ tự đoạn u64 LE: duy nhất theo (tệp, đoạn) với cùng `K_blob`.
+        let file_id = &head[HEAD_LEN..];
+        let idx = i.to_le_bytes();
+        let nonce: [u8; NONCE_LEN] =
+            std::array::from_fn(|k| if k < 16 { file_id[k] } else { idx[k - 16] });
         let mut aad = head.to_vec();
         aad.extend_from_slice(&raw_hash(hash)?);
         aad.extend_from_slice(&i.to_le_bytes());
