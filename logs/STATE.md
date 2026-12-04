@@ -5,7 +5,7 @@
 
 ## Hàng đợi task (làm từ trên xuống)
 
-- [ ] TL1 phase P6 (bước 6: test mục 10 LOCAL_SYNC + thử thật Android ↔ Windows); tsudev-ui-flutter màn "Đồng bộ thiết bị" dùng `bindings/dart` v0.6.0 (`logs/handover/20261125-TL1_khoi-tao-tsulink.md`) - kế hoạch phase ở mục "Phase" của phiếu
+- [ ] TL1 phase P6 (bước 6: test mục 10 LOCAL_SYNC + thử thật Android ↔ Windows); `tsumind-ui-flutter` màn "Đồng bộ thiết bị" dùng `bindings/dart` v0.6.0 (`logs/handover/20261125-TL1_khoi-tao-tsulink.md`) - kế hoạch phase ở mục "Phase" của phiếu
 
 ## Đang thực hiện
 
@@ -24,6 +24,8 @@
 
 ## Đã hoàn thành (mới nhất trên cùng)
 
+- 04/12/2026 - Trang chủ + mô tả repo trên GitHub chuyển sang `tsumind.com`/TsuLink (chủ dự án yêu cầu). Phiếu `HD-0006` gửi phiên điều phối:
+  quy tắc tên miền/tên gọi TsuMIND cho mọi dự án.
 - 04/12/2026 - Sync bộ quy ước v13.24.1 (ci-cho sửa LO-0002; không phiếu con mới cho tsulink). Phase HH1: thêm `CONTRIBUTING.md`
   (VI + English, chính sách test), mẫu Issue báo lỗi/đề xuất, phần English README/SECURITY, fuzz `-O -a` (debug assertions);
   hồ sơ `docs/certification/openssf-best-practices.{json,md}` (64 Met, 3 N/A); bestpractices.dev **17460** đã nộp, đạt **passing**.
