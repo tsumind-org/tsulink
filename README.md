@@ -1,5 +1,7 @@
 # TsuLink (`tsulink`)
 
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17460/badge)](https://www.bestpractices.dev/projects/17460)
+
 Đồng bộ dữ liệu **trực tiếp giữa hai thiết bị** của hệ TsuMIND qua cùng mạng Wi-Fi/Ethernet, ghép đôi bằng mã QR, so
 mã 6 chữ số hoặc Bluetooth - **không đi qua internet**, không máy chủ trung gian, không tài khoản đám mây của bên thứ ba.
 Miễn phí, mã nguồn mở (Apache-2.0).
