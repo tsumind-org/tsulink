@@ -91,8 +91,10 @@ void main() {
     final changes = await a.changesAfter(after: 0, limit: 100);
     expect(changes.single.key, '1');
     expect((await a.devices()).single.fingerprint, b.fingerprint);
-    // Tiến độ gửi không chờ Dart ⇒ cho vòng sự kiện chạy nốt.
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    // Tiến độ gửi không chờ Dart ⇒ đợi sự kiện cuối (máy CI chậm có thể tới trễ).
+    for (var i = 0; i < 100 && seen < 1200000; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
     expect(seen, 1200000);
   });
 }

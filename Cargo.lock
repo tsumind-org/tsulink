@@ -1564,6 +1564,7 @@ version = "0.11.0"
 dependencies = [
  "flutter_rust_bridge",
  "serde_json",
+ "tokio",
  "tsulink",
 ]
 

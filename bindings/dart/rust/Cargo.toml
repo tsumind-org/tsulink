@@ -20,6 +20,10 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 flutter_rust_bridge = "=2.13.0"
 tsulink = { path = "../../../crates/tsulink" }
 serde_json = "1.0.154"
+tokio = { version = "1.54.1", features = ["rt", "sync"] }
+
+[dev-dependencies]
+tokio = { version = "1.54.1", features = ["time"] }
 
 # KHÔNG `forbid(unsafe_code)`: mã do flutter_rust_bridge sinh (`frb_generated.rs`) dùng `unsafe` để trao con trỏ qua
 # FFI. Mã viết tay trong `src/api` bị cấm `unsafe` bằng `#![forbid(unsafe_code)]` ở `api/mod.rs`.

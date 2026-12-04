@@ -4,6 +4,10 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ## [Chưa phát hành]
 
+### Sửa
+
+- Flutter: sự kiện tiến độ (đồng bộ tệp, `.tsubak`) tới Dart đúng thứ tự. Trước đây hai sự kiện gần nhau có thể bị đảo, thanh tiến độ giật lùi.
+
 ### Thêm
 
 - `CONTRIBUTING.md` (tiếng Việt + English, chính sách kiểm thử), mẫu Issue báo lỗi/đề xuất, hồ sơ OpenSSF Best Practices
