@@ -4,8 +4,8 @@
 #![forbid(unsafe_code)]
 
 use std::path::PathBuf;
+use tsulink::Error;
 use tsulink::tsubak::{self, Source};
-use tsulink::{Error, node};
 
 use crate::api::LinkCancel;
 use flutter_rust_bridge::DartFnFuture;
@@ -139,13 +139,12 @@ fn ctl<'a>(
     on_progress: impl Fn(i64, i64) -> DartFnFuture<()> + Send + Sync + 'static,
     cancel: &LinkCancel,
 ) -> tsubak::Control<'a> {
+    // Không chờ Dart: chờ UI là làm chậm sao lưu.
+    let send = crate::ordered::sender(move |(done, total)| on_progress(done, total));
     tsubak::Control {
         cancel: Some(cancel.token().into()),
         progress: Some(Box::new(move |p: tsubak::Progress| {
-            // Không chờ Dart: chờ UI là làm chậm sao lưu.
-            if let Ok(rt) = node::runtime() {
-                rt.spawn(on_progress(p.done as i64, p.total as i64));
-            }
+            send((p.done as i64, p.total as i64));
         })),
     }
 }

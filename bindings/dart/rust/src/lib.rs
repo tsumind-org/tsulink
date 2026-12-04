@@ -14,3 +14,4 @@ pub mod api;
     unused
 )]
 mod frb_generated;
+mod ordered;

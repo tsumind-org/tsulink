@@ -172,11 +172,10 @@ pub struct LinkPeer {
 fn progress_of(
     f: impl Fn(String, i64, i64) -> DartFnFuture<()> + Send + Sync + 'static,
 ) -> Option<ProgressFn> {
+    // Không chờ Dart: callback chạy trên luồng mạng, chờ UI là làm chậm truyền tệp.
+    let send = crate::ordered::sender(move |(h, done, total)| f(h, done, total));
     Some(Box::new(move |h: &str, done, total| {
-        // Không chờ Dart: callback chạy trên luồng mạng, chờ UI là làm chậm truyền tệp.
-        if let Ok(rt) = node::runtime() {
-            rt.spawn(f(h.to_owned(), done as i64, total as i64));
-        }
+        send((h.to_owned(), done as i64, total as i64));
     }))
 }
 
