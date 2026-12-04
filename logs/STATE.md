@@ -15,6 +15,7 @@
 | (trống) | | |
 
 > **Bước tiếp (phiên sau)**: Phase **N1b** - kho mã hoá trên đĩa (`docs/PLAN.md`, phiếu `DP-0007`): viết ADR + `THREAT_MODEL.md` 3.5 trước mã.
+> Làm tiếp trên nhánh `feat/n1b-kho-ma-hoa` (đã có sẵn bản STATE này + profile dev gọn).
 > Bản sửa #42 + N1a đã ở `main`, chưa phát hành (thẻ mới nhất `v0.11.0`); phát hành `0.12.0` sau N1c, fuzz dài trước: `./fuzz/run.sh 1800`.
 > Phase P6 chờ 👤 thử thật hai máy, không chặn N1-N6.
 
@@ -29,6 +30,7 @@
 
 - 04/12/2026 - Phase HD7 (phiếu HD-0007): bộ quy ước v13.29.0, tên cũ chỉ còn phần phải giữ. Phase N1a (DP-0007): `panic = "unwind"` +
   `panic_guard` trên CI, `inbound.rs` bắt tay song song có trần, tài liệu Automerge nạp lại từ đĩa sau phiên bị ngắt, mã lỗi 23.
+  PR #43, làn B, đã rà: `ci.yml` chỉ thêm một bước chạy, `check-standards.sh` + `.standards` trùng thẻ v13.29.0. Phiếu KN-0021 đã gửi bộ quy ước.
 - 04/12/2026 - PR #42: sự kiện tiến độ tới Dart đúng thứ tự (`bindings/dart/rust/src/ordered.rs`, AKB `ISS-20261204-1140-46a1`). PR #41 đã gộp.
 - 04/12/2026 - Trang chủ + mô tả repo trên GitHub chuyển sang `tsumind.com`/TsuLink (chủ dự án yêu cầu). Phiếu `HD-0006` gửi phiên điều phối:
   quy tắc tên miền/tên gọi TsuMIND cho mọi dự án.

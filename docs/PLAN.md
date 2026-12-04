@@ -137,7 +137,7 @@ giải mã từng khối). Đo (`bo_nho_dinh_tep_1gib`, release): ghi/bung 1 GiB
 
 - [x] `panic = "unwind"` ở bản phát hành, `compile_error!` nếu dựng `abort`, CI chạy `panic_guard` trên bản `--release`
 - [x] Bắt tay song song có trần cho cổng đồng bộ + ghép đôi QR + so mã số; test 50 kết nối treo
-- [ ] Tiêu chí: CI xanh, PR gộp
+- [x] Tiêu chí: CI xanh, PR gộp - #43 (`82ab3f9`)
 
 ## Phase N1b - kho mã hoá trên đĩa (phiếu DP-0007 N1)
 
