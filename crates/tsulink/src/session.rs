@@ -13,6 +13,7 @@
 
 use crate::devices::{DeviceStore, PairedDevice};
 use crate::identity::{DeviceIdentity, fingerprint_of};
+use crate::inbound::Inbound;
 use crate::pairing::PairingOffer;
 use crate::tls::{ALPN_PAIR, pairing_client_config, pairing_server_config};
 use crate::transport::{HANDSHAKE_TIMEOUT, check_addr};
@@ -24,7 +25,7 @@ use sha2::{Digest, Sha256};
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 use tokio::net::{TcpListener, TcpStream};
-use tokio::time::{Instant, timeout, timeout_at};
+use tokio::time::{Instant, timeout};
 use tokio_rustls::{TlsAcceptor, TlsConnector, TlsStream};
 
 /// Số lần sai tối đa trong [`FAILURE_WINDOW_SECS`].
@@ -221,25 +222,6 @@ impl PairingHost {
         )
     }
 
-    async fn next_tls(&mut self, deadline: Instant) -> Result<TlsStream<TcpStream>, Error> {
-        loop {
-            let (tcp, addr) = match timeout_at(deadline, self.tcp.accept()).await {
-                Err(_) => return Err(Error::Expired),
-                Ok(r) => r.map_err(|e| Error::Io(e.kind()))?,
-            };
-            if check_addr(addr, self.allow_loopback).is_err() {
-                continue;
-            }
-            let Ok(Ok(tls)) = timeout(HANDSHAKE_TIMEOUT, self.acceptor.accept(tcp)).await else {
-                continue;
-            };
-            let tls = TlsStream::Server(tls);
-            if alpn_ok(&tls) {
-                return Ok(tls);
-            }
-        }
-    }
-
     /// Chờ máy quét QR tới tới khi `offer` hết hạn. Mã `t` dùng một lần (hàm nhận `offer` theo giá trị).
     /// Mã sai ⇒ đếm vào `limiter`, chờ tiếp; đủ 5 lần ⇒ [`Error::Locked`].
     pub async fn accept_qr(
@@ -256,12 +238,22 @@ impl PairingHost {
             return Err(Error::Expired);
         }
         let deadline = Instant::now() + Duration::from_secs(offer.expires_at - now);
+        // Đọc luôn tin đầu trong tác vụ riêng: máy lạ nào cũng bắt tay TLS ghép đôi được, nên im lặng sau bắt tay cũng
+        // không được làm người dùng thật phải chờ (mã QR chỉ sống 120 giây).
+        let mut inbound = Inbound::new();
         loop {
-            let mut s = self.next_tls(deadline).await?;
-            let Ok(fp) = peer_fp(&s) else { continue };
-            let Ok(hello) = read_msg::<Hello>(&mut s, MSG_TIMEOUT).await else {
-                continue;
-            };
+            let acceptor = &self.acceptor;
+            let (mut s, fp, hello) = inbound
+                .next(&self.tcp, deadline, self.allow_loopback, |tcp, _| {
+                    let acceptor = acceptor.clone();
+                    async move {
+                        let (mut s, fp) = accept_tls(acceptor, tcp).await?;
+                        let hello: Hello = read_msg(&mut s, MSG_TIMEOUT).await.ok()?;
+                        Some((s, fp, hello))
+                    }
+                })
+                .await?
+                .ok_or(Error::Expired)?;
             let now = clock();
             limiter.check(now)?;
             let good = now < offer.expires_at
@@ -310,47 +302,57 @@ impl PairingHost {
         wait: Duration,
     ) -> Result<SasSession, Error> {
         let deadline = Instant::now() + wait;
-        loop {
-            let mut s = self.next_tls(deadline).await?;
-            let Ok(fp) = peer_fp(&s) else { continue };
-            if fp == self.fingerprint {
-                continue;
-            }
-            let nonce = rand16()?;
-            if frame::write(
-                &mut s,
-                &Commit {
-                    commit: commit_of(&nonce),
-                },
-            )
-            .await
-            .is_err()
-            {
-                continue;
-            }
-            let Ok(hello) = read_msg::<Hello>(&mut s, MSG_TIMEOUT).await else {
-                continue;
-            };
-            let Some(Ok(peer_nonce)) = hello.nonce.as_deref().map(decode16) else {
-                continue;
-            };
-            frame::write(
-                &mut s,
-                &Reveal {
-                    nonce: URL_SAFE_NO_PAD.encode(nonce),
-                    alias: clean_alias(my_alias),
-                },
-            )
-            .await?;
-            let code = crate::sas::code(&self.fingerprint, &nonce, &fp, &peer_nonce)?;
-            return Ok(SasSession {
-                stream: s,
-                peer_fingerprint: fp,
-                peer_alias: clean_alias(&hello.alias),
-                code,
-            });
-        }
+        let acceptor = &self.acceptor;
+        let own = &self.fingerprint;
+        // Mỗi kết nối có nonce + cam kết riêng; chỉ kết nối trả lời xong trước mới được mở nonce.
+        let (mut s, fp, hello_alias, nonce, peer_nonce) = Inbound::new()
+            .next(&self.tcp, deadline, self.allow_loopback, |tcp, _| {
+                let (acceptor, own) = (acceptor.clone(), own.clone());
+                async move {
+                    let (mut s, fp) = accept_tls(acceptor, tcp).await?;
+                    if fp == own {
+                        return None;
+                    }
+                    let nonce = rand16().ok()?;
+                    let commit = commit_of(&nonce);
+                    frame::write(&mut s, &Commit { commit }).await.ok()?;
+                    let hello: Hello = read_msg(&mut s, MSG_TIMEOUT).await.ok()?;
+                    let peer_nonce = decode16(hello.nonce.as_deref()?).ok()?;
+                    Some((s, fp, hello.alias, nonce, peer_nonce))
+                }
+            })
+            .await?
+            .ok_or(Error::Expired)?;
+        frame::write(
+            &mut s,
+            &Reveal {
+                nonce: URL_SAFE_NO_PAD.encode(nonce),
+                alias: clean_alias(my_alias),
+            },
+        )
+        .await?;
+        let code = crate::sas::code(&self.fingerprint, &nonce, &fp, &peer_nonce)?;
+        Ok(SasSession {
+            stream: s,
+            peer_fingerprint: fp,
+            peer_alias: clean_alias(&hello_alias),
+            code,
+        })
     }
+}
+
+/// Bắt tay TLS ghép đôi phía nghe; `None` = hỏng, quá hạn hoặc sai ALPN.
+async fn accept_tls(
+    acceptor: TlsAcceptor,
+    tcp: TcpStream,
+) -> Option<(TlsStream<TcpStream>, String)> {
+    let tls = timeout(HANDSHAKE_TIMEOUT, acceptor.accept(tcp))
+        .await
+        .ok()?
+        .ok()?;
+    let tls = TlsStream::Server(tls);
+    let fp = peer_fp(&tls).ok()?;
+    alpn_ok(&tls).then_some((tls, fp))
 }
 
 async fn dial(

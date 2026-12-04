@@ -128,6 +128,37 @@ giải mã từng khối). Đo (`bo_nho_dinh_tep_1gib`, release): ghi/bung 1 GiB
 - [x] `docs/certification/openssf-best-practices.{json,md}`; `bp-wsl.cjs new` (id 17460) + `fill` chạy thử 100% (04/12/2026)
 - [x] Nộp 04/12/2026 (chủ dự án chạy lệnh nộp) ⇒ **passing** 100%; gắn huy hiệu README
 
+## Phase HD7 - tên TsuMIND + bộ quy ước v13.29.0 (phiếu HD-0007)
+
+- [x] Sync v13.29.0; `check-standards.sh` đạt
+- [x] Rà tên cũ: chỉ còn phần phải giữ (NOTICE, vector `.tsubak` đã phát hành, lịch sử); cổng `NAMING_LEGACY=full` đạt, CI đã chạy cổng này
+
+## Phase N1a - panic không làm sập app, cổng nghe không bị nghẽn (phiếu DP-0007 N1)
+
+- [x] `panic = "unwind"` ở bản phát hành, `compile_error!` nếu dựng `abort`, CI chạy `panic_guard` trên bản `--release`
+- [x] Bắt tay song song có trần cho cổng đồng bộ + ghép đôi QR + so mã số; test 50 kết nối treo
+- [ ] Tiêu chí: CI xanh, PR gộp
+
+## Phase N1b - kho mã hoá trên đĩa (phiếu DP-0007 N1)
+
+- [ ] ADR + `THREAT_MODEL.md` 3.5 trước mã: khoá do app lấy từ kho khoá hệ điều hành; khuôn tệp có phiên bản + tên thuật toán
+- [ ] Mã hoá có xác thực `rows.jsonl`, `rows-meta.json`, `devices.json`, `docs/`, `blobs/`; sửa tệp hay chèn vân tay phải bị phát hiện
+- [ ] Chuyển dữ liệu cũ không mất mát (tắt app giữa chừng vẫn mở lại được); tệp blob mã hoá thì `file_path` đổi nghĩa ⇒ hỏi app dùng trước
+- [ ] Có ở Rust, C ABI/.NET, Dart; tiêu chí: test sửa từng loại tệp đều bị phát hiện, CI xanh
+
+## Phase N1c - quyền theo thiết bị (phiếu DP-0007 N1)
+
+- [ ] Chỉ đọc, đọc/ghi, giới hạn theo bảng; kiểm ở bên NHẬN, gồm cả tài liệu Automerge; thiết bị cũ giữ quyền đọc/ghi
+- [ ] Có ở Rust, C ABI/.NET, Dart; phát hành `0.12.0` sau khi N1a-N1c xong (fuzz dài trước phát hành)
+
+## Phase N2-N6 (phiếu DP-0007 mục 2 - chi tiết ở phiếu, chép vào đây khi mở từng Phase)
+
+- [ ] N2 hậu lượng tử `X25519MLKEM768` (ADR có số đo) + thay khoá thiết bị
+- [ ] N3 `proptest`, mạng xấu, fuzz B4/B8/B9, `cargo deny`, độ phủ, semver, Miri
+- [ ] N4 bộ đo rồi tối ưu theo số đo
+- [ ] N5 tính năng app cần (hỏi `sound-db`, `tsutmylink` trước)
+- [ ] N6 tài liệu tích hợp, điều kiện `1.0.0`
+
 ## Kế hoạch huy hiệu
 
 Loại sản phẩm: thư viện ⇒ C1-C3 (`CERTIFICATION.md` mục 2); C4-C9 thuộc app dùng tsulink (thư viện không có app Windows/Android

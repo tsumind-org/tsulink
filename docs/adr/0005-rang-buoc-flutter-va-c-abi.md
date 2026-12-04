@@ -26,7 +26,8 @@
    executor của flutter_rust_bridge; C ABI chặn luồng gọi (`block_on`), .NET bọc bằng `Task.Run`. **Huỷ**: `CancelToken`
    (cờ + `Notify`) ⇒ `Error::Cancelled`; Dart truyền thẻ THAM CHIẾU (truyền giá trị thì Dart mất đối tượng).
 6. **Mã lỗi ổn định** `Error::code()` 1-22 (+ `-1` panic ở C) dùng chung C/.NET/Dart; chỉ THÊM mã. Lỗi mới:
-   `Cancelled` (20), `InvalidInput` (21), `Closed` (22).
+   `Cancelled` (20), `InvalidInput` (21), `Closed` (22). Bổ sung 04/12/2026 (DP-0007): `Internal` (23) - tác vụ nền hoảng; profile
+   phát hành đổi sang `panic = "unwind"`, hai crate ràng buộc từ chối biên dịch với `abort`.
 7. **C ABI** (`crates/tsulink-capi`, thư viện `tsulink`): 45 hàm `tsulink_*`, đối tượng mờ + `_free`, chuỗi UTF-8,
    kết quả có cấu trúc là JSON, thông điệp lỗi theo luồng (`tsulink_last_error`), callback tiến độ có con trỏ `user`.
    `include/tsulink.h` viết tay; test `header_khop_ham_xuat` so tên hàm + bảng mã lỗi, CI biên dịch header C99/C++.

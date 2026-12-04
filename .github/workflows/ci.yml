@@ -129,6 +129,8 @@ jobs:
         run: rustup show active-toolchain || rustup toolchain install
       - name: Dựng thư viện C (release, như bản phát hành)
         run: cargo build --locked --release -p tsulink-capi
+      - name: Panic bị chặn trên bản phát hành (không làm sập app)
+        run: cargo run --locked --release -p tsulink-capi --example panic_guard
       - name: Kiểm thử trọn đường qua P/Invoke (.NET 8 có sẵn trên ảnh runner)
         working-directory: bindings/dotnet/TsuMind.Link.Smoke
         run: |

@@ -56,6 +56,8 @@ public enum TsulinkError
     InvalidInput = 21,
     /// <summary>Đối tượng đã đóng.</summary>
     Closed = 22,
+    /// <summary>Lỗi nội bộ của thư viện (đã chặn lại, app chạy tiếp được).</summary>
+    Internal = 23,
 }
 
 /// <summary>Lỗi từ thư viện TsuLink.</summary>

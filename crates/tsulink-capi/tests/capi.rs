@@ -305,6 +305,7 @@ fn header_khop_ham_xuat() {
         ("TSULINK_E_CANCELLED", Error::Cancelled),
         ("TSULINK_E_INVALID_INPUT", Error::InvalidInput("x")),
         ("TSULINK_E_CLOSED", Error::Closed),
+        ("TSULINK_E_INTERNAL", Error::Internal),
     ];
     for (name, e) in cases {
         let line = h
@@ -317,7 +318,7 @@ fn header_khop_ham_xuat() {
             "{name}"
         );
     }
-    assert_eq!(h.matches("#define TSULINK_E_").count(), 22);
+    assert_eq!(h.matches("#define TSULINK_E_").count(), 23);
 }
 
 #[test]

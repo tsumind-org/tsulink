@@ -24,6 +24,6 @@
 
 - Lotus Share 2.x nhìn thấy lời rao TsuLink như một thiết bị `https`; nó sẽ thử đăng ký HTTPS và thất bại ở mTLS (không
   có chứng thư ghim) - không lộ dữ liệu. Nếu cần ẩn khỏi danh sách Lotus ⇒ phiếu cho lotus-share lọc theo trường `tsulink`.
-- Bắt tay chạy tuần tự trong `accept` (≤ 10 giây/kết nối): máy trong LAN có thể làm chậm ghép đôi; chấp nhận cho cổng mở
+- (Hết hiệu lực 04/12/2026, phiếu DP-0007: bắt tay nay song song, có trần - `crates/tsulink/src/inbound.rs`.) Bắt tay chạy tuần tự trong `accept` (≤ 10 giây/kết nối): máy trong LAN có thể làm chậm ghép đôi; chấp nhận cho cổng mở
   ngắn hạn, xem lại khi có phiên đồng bộ dài (bước 3).
 - Sửa lỗi khám phá phát hiện ở lotus-share cần đối chiếu và chép tay sang đây.

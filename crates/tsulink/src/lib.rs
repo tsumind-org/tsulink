@@ -27,6 +27,7 @@ pub mod devices;
 pub mod discovery;
 pub mod frame;
 pub mod identity;
+mod inbound;
 pub mod node;
 pub mod pairing;
 pub mod sas;
@@ -112,6 +113,9 @@ pub enum Error {
     /// Đối tượng đã dùng xong/đã đóng (vd. phiên so mã số đã `finish`).
     #[error("đối tượng đã đóng")]
     Closed,
+    /// Lỗi nội bộ: một tác vụ của thư viện hoảng (`panic`) và đã được chặn lại - báo lỗi cho phiên tsulink.
+    #[error("lỗi nội bộ của tsulink")]
+    Internal,
 }
 
 impl Error {
@@ -141,6 +145,7 @@ impl Error {
             Error::Cancelled => 20,
             Error::InvalidInput(_) => 21,
             Error::Closed => 22,
+            Error::Internal => 23,
         }
     }
 

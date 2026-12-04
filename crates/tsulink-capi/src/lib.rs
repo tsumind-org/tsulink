@@ -13,6 +13,11 @@
 
 #![deny(missing_docs)]
 
+#[cfg(panic = "abort")]
+compile_error!(
+    "tsulink-capi phải dựng với panic = \"unwind\": panic = \"abort\" làm sập app dùng thư viện"
+);
+
 use std::cell::RefCell;
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::net::{IpAddr, SocketAddr};
@@ -60,6 +65,12 @@ fn guard(f: impl FnOnce() -> Result<(), Error>) -> i32 {
             TSULINK_PANIC
         }
     }
+}
+
+/// Chạy `f` sau đúng lớp chặn của mọi hàm C. Chỉ cho `examples/panic_guard.rs` (kiểm bản `--release`); không xuất ra C.
+#[doc(hidden)]
+pub fn run_guarded(f: impl FnOnce() -> Result<(), Error>) -> i32 {
+    guard(f)
 }
 
 /// # Safety

@@ -4,8 +4,17 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ## [Chưa phát hành]
 
+### Bảo mật
+
+- Máy lạ trong mạng mở kết nối rồi im lặng không còn chặn được thiết bị thật: bắt tay chạy song song, có trần theo địa chỉ
+  (8) và tổng (64), cho cả cổng đồng bộ, ghép đôi QR và so mã số. Trước đây mỗi kết nối treo chặn cổng 10-30 giây.
+- Thiết bị bị gỡ ngay sau khi bắt tay xong không còn được nhận vào phiên đồng bộ.
+
 ### Sửa
 
+- Lỗi nội bộ (`panic`) trong bản phát hành không còn làm sập app: C/.NET nhận `-1` hoặc mã 23, Dart nhận ngoại lệ. Trước đây bản
+  phát hành dựng với `panic = "abort"` nên lớp chặn không chạy.
+- Phiên đồng bộ bị huỷ hoặc hỏng giữa chừng: tài liệu Automerge nạp lại từ đĩa, không dùng tiếp bản dở trong bộ nhớ.
 - Flutter: sự kiện tiến độ (đồng bộ tệp, `.tsubak`) tới Dart đúng thứ tự. Trước đây hai sự kiện gần nhau có thể bị đảo, thanh tiến độ giật lùi.
 
 ### Thêm
@@ -15,6 +24,7 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ### Đổi
 
+- Mã lỗi mới `Error::Internal` = 23 (`TSULINK_E_INTERNAL`, .NET `Internal`). App Rust `match` đủ nhánh `tsulink::Error` phải thêm nhánh này.
 - Fuzz (CI + `fuzz/run.sh`) dựng với debug assertions và kiểm tràn số (`cargo fuzz ... -O -a`).
 
 ## [0.11.0] - 04/12/2026

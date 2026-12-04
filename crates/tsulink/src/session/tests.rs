@@ -243,3 +243,38 @@ async fn ket_noi_dong_bo_khong_vao_duoc_cong_ghep_doi() {
     let r = crate::transport::connect_inner(&b, a.fingerprint(), addr, true).await;
     assert!(r.is_err());
 }
+
+/// Máy lạ bắt tay TLS ghép đôi xong rồi im lặng: người quét QR / so mã số thật không phải chờ.
+#[tokio::test]
+async fn may_la_im_lang_sau_bat_tay_khong_can_ghep_doi() {
+    let a = DeviceIdentity::generate().unwrap();
+    let b = DeviceIdentity::generate().unwrap();
+    let la = DeviceIdentity::generate().unwrap();
+    let mut h = host(&a).await;
+    let addr = h.local_addr().unwrap();
+    let o = offer(&h, &a, [7; 16]);
+    let o2 = o.clone();
+    let srv = tokio::spawn(async move {
+        let mut lim = AttemptLimiter::default();
+        let s = InMemoryDeviceStore::default();
+        let qr = h.accept_qr(o2, "A", &s, &mut lim, || T0 + 5).await;
+        let sas = h.accept_sas("A", Duration::from_secs(60)).await;
+        (qr, sas)
+    });
+    let fast = Duration::from_secs(10);
+    let mut hung = Vec::new();
+    for _ in 0..4 {
+        hung.push(dial(&la, None, addr, true).await.unwrap());
+    }
+    let sb = InMemoryDeviceStore::default();
+    let joined = timeout(fast, join_offer(&b, &o, "B", &sb, T0, true)).await;
+    joined.expect("QR bị máy lạ làm nghẽn").unwrap();
+    for _ in 0..4 {
+        hung.push(dial(&la, None, addr, true).await.unwrap());
+    }
+    let sas = timeout(fast, join_sas_inner(&b, addr, "B", true)).await;
+    let sas = sas.expect("so mã số bị máy lạ làm nghẽn").unwrap();
+    let (qr, host_sas) = srv.await.unwrap();
+    assert_eq!(qr.unwrap().fingerprint, b.fingerprint());
+    assert_eq!(host_sas.unwrap().code(), sas.code());
+}

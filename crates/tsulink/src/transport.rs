@@ -8,13 +8,14 @@
 use crate::Error;
 use crate::addr::is_local_network;
 use crate::identity::{DeviceIdentity, fingerprint_of};
+use crate::inbound::Inbound;
 use crate::tls::{ALPN, PeerPins, client_config, server_config};
 use rustls::pki_types::ServerName;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::{TcpListener, TcpStream};
-use tokio::time::{Instant, timeout, timeout_at};
+use tokio::time::{Instant, timeout};
 use tokio_rustls::{TlsAcceptor, TlsConnector, TlsStream};
 
 /// Thời hạn bắt tay TCP + TLS.
@@ -91,6 +92,8 @@ pub(crate) async fn connect_inner(
 pub struct Listener {
     tcp: TcpListener,
     acceptor: TlsAcceptor,
+    pins: Arc<dyn PeerPins>,
+    inbound: Inbound<(Instant, PeerConnection)>,
     deadline: Instant,
     allow_loopback: bool,
 }
@@ -126,7 +129,9 @@ impl Listener {
         let tcp = TcpListener::bind(bind).await.map_err(io_err)?;
         Ok(Self {
             tcp,
-            acceptor: TlsAcceptor::from(server_config(identity, pins)?),
+            acceptor: TlsAcceptor::from(server_config(identity, pins.clone())?),
+            pins,
+            inbound: Inbound::new(),
             deadline: Instant::now() + IDLE_TIMEOUT,
             allow_loopback,
         })
@@ -139,37 +144,59 @@ impl Listener {
 
     /// Chờ kết nối hợp lệ kế tiếp từ một thiết bị đã ghép đôi. Hết [`IDLE_TIMEOUT`] kể từ lần mở cổng/kết nối hợp lệ
     /// gần nhất ⇒ [`Error::IdleTimeout`]; app phải huỷ `Listener` (đóng cổng).
+    ///
+    /// Bắt tay chạy song song, có trần ([`crate::inbound`]): máy lạ mở kết nối rồi im lặng không cản thiết bị đã ghép đôi.
     pub async fn accept(&mut self) -> Result<PeerConnection, Error> {
         loop {
-            let (tcp, addr) = match timeout_at(self.deadline, self.tcp.accept()).await {
-                Err(_) => return Err(Error::IdleTimeout),
-                Ok(r) => r.map_err(io_err)?,
+            let acceptor = &self.acceptor;
+            let next = self
+                .inbound
+                .next(
+                    &self.tcp,
+                    self.deadline,
+                    self.allow_loopback,
+                    |tcp, addr| {
+                        let acceptor = acceptor.clone();
+                        async move {
+                            let conn = handshake(acceptor, tcp, addr).await?;
+                            Some((Instant::now(), conn))
+                        }
+                    },
+                )
+                .await?;
+            let Some((ready_at, conn)) = next else {
+                return Err(Error::IdleTimeout);
             };
-            if check_addr(addr, self.allow_loopback).is_err() {
-                continue; // L1: đóng im lặng.
-            }
-            let Ok(Ok(tls)) = timeout(HANDSHAKE_TIMEOUT, self.acceptor.accept(tcp)).await else {
-                continue; // Bắt tay hỏng hoặc máy chưa ghép đôi (L2).
-            };
-            let conn = tls.get_ref().1;
-            if conn.alpn_protocol() != Some(ALPN) {
+            // Bắt tay có thể xong từ trước lần gọi này: bên kia có thể đã bỏ đi, hoặc người dùng vừa gỡ thiết bị (L2).
+            if ready_at.elapsed() > HANDSHAKE_TIMEOUT || !self.pins.is_paired(&conn.fingerprint) {
                 continue;
             }
-            let Some(fingerprint) = conn
-                .peer_certificates()
-                .and_then(|c| c.first())
-                .map(|c| fingerprint_of(c))
-            else {
-                continue;
-            };
             self.deadline = Instant::now() + IDLE_TIMEOUT;
-            return Ok(PeerConnection {
-                stream: TlsStream::Server(tls),
-                fingerprint,
-                addr,
-            });
+            return Ok(conn);
         }
     }
+}
+
+/// Bắt tay phía nghe; `None` = hỏng, quá hạn hoặc máy chưa ghép đôi (L2).
+async fn handshake(
+    acceptor: TlsAcceptor,
+    tcp: TcpStream,
+    addr: SocketAddr,
+) -> Option<PeerConnection> {
+    let tls = timeout(HANDSHAKE_TIMEOUT, acceptor.accept(tcp))
+        .await
+        .ok()?
+        .ok()?;
+    let conn = tls.get_ref().1;
+    if conn.alpn_protocol() != Some(ALPN) {
+        return None;
+    }
+    let fingerprint = fingerprint_of(conn.peer_certificates()?.first()?);
+    Some(PeerConnection {
+        stream: TlsStream::Server(tls),
+        fingerprint,
+        addr,
+    })
 }
 
 #[cfg(test)]
@@ -298,5 +325,52 @@ mod tests {
         let a = DeviceIdentity::generate().unwrap();
         let (mut l, _) = server(&a, vec![]).await;
         assert_eq!(l.accept().await.unwrap_err(), Error::IdleTimeout);
+    }
+
+    /// 50 kết nối TCP mở rồi im lặng. Bắt tay tuần tự thì thiết bị thật phải chờ 50 × 10 giây.
+    #[tokio::test]
+    async fn ket_noi_treo_khong_can_thiet_bi_da_ghep_doi() {
+        let a = DeviceIdentity::generate().unwrap();
+        let b = DeviceIdentity::generate().unwrap();
+        let (mut l, addr) = server(&a, vec![b.fingerprint().into()]).await;
+        let mut hung = Vec::new();
+        for _ in 0..50 {
+            hung.push(TcpStream::connect(addr).await.unwrap());
+        }
+        let srv = tokio::spawn(async move { l.accept().await.map(|c| c.fingerprint) });
+        let c = connect_inner(&b, a.fingerprint(), addr, true)
+            .await
+            .unwrap();
+        let got = timeout(Duration::from_secs(5), srv).await.unwrap().unwrap();
+        assert_eq!(got.unwrap(), b.fingerprint());
+        drop((c, hung));
+    }
+
+    #[tokio::test]
+    async fn go_thiet_bi_giua_bat_tay_va_accept_thi_khong_nhan() {
+        let a = DeviceIdentity::generate().unwrap();
+        let (b, c) = (
+            DeviceIdentity::generate().unwrap(),
+            DeviceIdentity::generate().unwrap(),
+        );
+        let pins = Arc::new(PinSet::new([b.fingerprint(), c.fingerprint()]));
+        let mut l = Listener::bind_inner(&a, pins.clone(), LO.parse().unwrap(), true)
+            .await
+            .unwrap();
+        let addr = l.local_addr().unwrap();
+        // Cả hai bắt tay xong; một máy được nhận, máy còn lại nằm chờ trong `inbound`.
+        let (x, y, first) = tokio::join!(
+            connect_inner(&b, a.fingerprint(), addr, true),
+            connect_inner(&c, a.fingerprint(), addr, true),
+            l.accept()
+        );
+        let _giu = (x.unwrap(), y.unwrap());
+        let first = first.unwrap().fingerprint;
+        let other = if first == b.fingerprint() { &c } else { &b };
+        assert!(pins.remove(other.fingerprint()));
+        assert!(
+            timeout(Duration::from_secs(1), l.accept()).await.is_err(),
+            "thiết bị đã gỡ không được nhận"
+        );
     }
 }

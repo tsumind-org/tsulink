@@ -47,6 +47,7 @@ extern "C" {
 #define TSULINK_E_CANCELLED 20
 #define TSULINK_E_INVALID_INPUT 21
 #define TSULINK_E_CLOSED 22
+#define TSULINK_E_INTERNAL 23
 
 /* Mã phụ của TSULINK_E_BACKUP - tsulink_last_error_detail() (chỉ THÊM, không đổi). */
 #define TSULINK_TSUBAK_NOT_TSUBAK 1
