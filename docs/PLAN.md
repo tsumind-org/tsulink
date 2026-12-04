@@ -141,10 +141,10 @@ giải mã từng khối). Đo (`bo_nho_dinh_tep_1gib`, release): ghi/bung 1 GiB
 
 ## Phase N1b - kho mã hoá trên đĩa (phiếu DP-0007 N1)
 
-- [ ] ADR + `THREAT_MODEL.md` 3.5 trước mã: khoá do app lấy từ kho khoá hệ điều hành; khuôn tệp có phiên bản + tên thuật toán
-- [ ] Mã hoá có xác thực `rows.jsonl`, `rows-meta.json`, `devices.json`, `docs/`, `blobs/`; sửa tệp hay chèn vân tay phải bị phát hiện
-- [ ] Chuyển dữ liệu cũ không mất mát (tắt app giữa chừng vẫn mở lại được); tệp blob mã hoá thì `file_path` đổi nghĩa ⇒ hỏi app dùng trước
-- [ ] Có ở Rust, C ABI/.NET, Dart; tiêu chí: test sửa từng loại tệp đều bị phát hiện, CI xanh
+- [x] ADR-0007 + `THREAT_MODEL.md` bản 4 trước mã: khoá 32 byte do app lấy từ kho khoá hệ điều hành; `vault.json` + đầu tệp `TLKV` có phiên bản + tên thuật toán
+- [x] Mã hoá có xác thực `rows.tlk`, `rows-meta.tlk`, `devices.tlk`, `docs/*.tlk`, `blobs/*.tlk` (XChaCha20-Poly1305, khoá con BLAKE3); sửa tệp hay chèn vân tay bị phát hiện
+- [x] Chuyển dữ liệu cũ không mất mát (dừng ở mọi tổ hợp bước vẫn mở lại được); `file_path` ở kho mã hoá trả rỗng, thêm `file_has`/`file_export` - đối chiếu app: chưa app nào dùng `file_path` (tsutmylink `open_with_store`, sound-db chỉ `tsubak`)
+- [ ] Có ở Rust, C ABI/.NET, Dart; tiêu chí: test sửa từng loại tệp đều bị phát hiện, CI xanh, PR gộp
 
 ## Phase N1c - quyền theo thiết bị (phiếu DP-0007 N1)
 

@@ -4,11 +4,26 @@
 //! Bên nhận ghi vào `<đích>.tsulink-part`. Đứt giữa chừng ⇒ lần sau đọc lại phần đã có, kiểm từng khối với bảng khối
 //! ([`Manifest`]) và xin tiếp từ khối đầu tiên còn thiếu/hỏng - không nhận lại khối đã có, không nhân đôi. Đủ khối và
 //! khớp BLAKE3 toàn tệp mới `fsync` rồi đổi tên nguyên tử thành tệp đích (thay bản cũ).
+//!
+//! Kho mã hoá ([`BlobFormat::Sealed`], ADR-0007 mục 4): tệp trên đĩa là các đoạn AEAD theo khối; trên dây vẫn là khối rõ
+//! (trong mTLS) và bảng khối của bản rõ - máy rõ và máy mã hoá đồng bộ với nhau như cũ.
 
 use crate::Error;
+use crate::vault::{self, BLOB_HEAD_LEN, BlobHead, BlobKey, TAG_LEN};
 use serde::{Deserialize, Serialize};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
+
+/// Cách tệp khối nằm trên đĩa.
+#[derive(Debug, Clone, Default)]
+pub enum BlobFormat {
+    /// Tệp rõ, tên = BLAKE3.
+    #[default]
+    Plain,
+    /// Kho mã hoá: đoạn AEAD theo khối (ADR-0007 mục 4).
+    Sealed(BlobKey),
+}
 
 /// Kích thước khối (1 MiB).
 pub const CHUNK_SIZE: usize = 1024 * 1024;
@@ -69,6 +84,20 @@ impl Manifest {
         })
     }
 
+    /// Bảng khối của tệp lưu theo `fmt`; với kho mã hoá phải biết trước BLAKE3 `hash` (nằm trong AAD) - sai/sửa/tráo
+    /// ⇒ `Err(Corrupt)`.
+    pub async fn of_stored(path: &Path, fmt: &BlobFormat, hash: &str) -> Result<Self, Error> {
+        match fmt {
+            BlobFormat::Plain => Self::of_file(path).await,
+            BlobFormat::Sealed(k) => {
+                let (p, k, h) = (path.to_owned(), k.clone(), hash.to_owned());
+                tokio::task::spawn_blocking(move || sealed_manifest(&p, &k, &h, None))
+                    .await
+                    .map_err(|_| Error::Internal)?
+            }
+        }
+    }
+
     /// Bảng khối nhất quán: số khối khớp kích thước, mọi băm đúng khuôn.
     pub fn is_consistent(&self) -> bool {
         let expect = self.size.div_ceil(CHUNK_SIZE as u64);
@@ -84,6 +113,15 @@ impl Manifest {
     }
 }
 
+fn part_path(dest: &Path) -> Result<PathBuf, Error> {
+    let mut name = dest
+        .file_name()
+        .ok_or(Error::Protocol("đường dẫn đích"))?
+        .to_os_string();
+    name.push(PART_SUFFIX);
+    Ok(dest.with_file_name(name))
+}
+
 /// Đọc tới khi đầy `buf` hoặc hết tệp; trả số byte đã đọc.
 async fn read_full(f: &mut tokio::fs::File, buf: &mut [u8]) -> Result<usize, Error> {
     let mut n = 0;
@@ -97,9 +135,35 @@ async fn read_full(f: &mut tokio::fs::File, buf: &mut [u8]) -> Result<usize, Err
     Ok(n)
 }
 
+/// Đọc khối thứ `i` (bản rõ) của tệp lưu theo `fmt`.
+pub async fn read_chunk_as(
+    path: &Path,
+    m: &Manifest,
+    i: usize,
+    fmt: &BlobFormat,
+) -> Result<Vec<u8>, Error> {
+    match fmt {
+        BlobFormat::Plain => read_chunk(path, m, i).await,
+        BlobFormat::Sealed(k) => {
+            let mut f = tokio::fs::File::open(path).await.map_err(io_err)?;
+            let mut head = [0u8; BLOB_HEAD_LEN];
+            if read_full(&mut f, &mut head).await? != BLOB_HEAD_LEN || !k.check_head(&head) {
+                return Err(Error::Corrupt("tệp khối mã hoá"));
+            }
+            f.seek(std::io::SeekFrom::Start(vault::segment_offset(i as u64)))
+                .await
+                .map_err(io_err)?;
+            let mut ct = vec![0u8; m.chunk_len(i) + TAG_LEN];
+            if read_full(&mut f, &mut ct).await? != ct.len() {
+                return Err(Error::Corrupt("tệp khối mã hoá"));
+            }
+            k.open_segment(&head, &m.hash, i as u64, i + 1 == m.chunks.len(), &ct)
+        }
+    }
+}
+
 /// Đọc khối thứ `i` của tệp nguồn.
 pub async fn read_chunk(path: &Path, m: &Manifest, i: usize) -> Result<Vec<u8>, Error> {
-    use tokio::io::AsyncSeekExt;
     let mut f = tokio::fs::File::open(path).await.map_err(io_err)?;
     f.seek(std::io::SeekFrom::Start(i as u64 * CHUNK_SIZE as u64))
         .await
@@ -111,6 +175,121 @@ pub async fn read_chunk(path: &Path, m: &Manifest, i: usize) -> Result<Vec<u8>, 
     Ok(buf)
 }
 
+/// Đọc trọn tệp khối mã hoá (đồng bộ, chạy trong `spawn_blocking`): lập bảng khối của bản rõ; `out` có thì ghi bản rõ ra.
+/// Mọi đoạn phải xác thực, đoạn cuối mang cờ cuối, BLAKE3 bản rõ = `hash`.
+pub(crate) fn sealed_manifest(
+    path: &Path,
+    k: &BlobKey,
+    hash: &str,
+    mut out: Option<&mut dyn Write>,
+) -> Result<Manifest, Error> {
+    const BAD: Error = Error::Corrupt("tệp khối mã hoá");
+    let mut f = std::fs::File::open(path).map_err(io_err)?;
+    let len = f.metadata().map_err(io_err)?.len();
+    let n = vault::segment_count(len).ok_or(BAD)?;
+    let mut head: BlobHead = [0u8; BLOB_HEAD_LEN];
+    f.read_exact(&mut head).map_err(|_| BAD)?;
+    if !k.check_head(&head) {
+        return Err(BAD);
+    }
+    let mut whole = blake3::Hasher::new();
+    let mut chunks = Vec::new();
+    let mut size = 0u64;
+    let seg = CHUNK_SIZE + TAG_LEN;
+    let mut ct = vec![0u8; seg];
+    for i in 0..n {
+        let want = if i + 1 == n {
+            (len - vault::segment_offset(i)) as usize
+        } else {
+            seg
+        };
+        f.read_exact(&mut ct[..want]).map_err(io_err)?;
+        let pt = k.open_segment(&head, hash, i, i + 1 == n, &ct[..want])?;
+        if pt.is_empty() && n > 1 {
+            return Err(Error::Corrupt("tệp khối mã hoá"));
+        }
+        if !pt.is_empty() {
+            whole.update(&pt);
+            chunks.push(hash_hex(&pt));
+            size += pt.len() as u64;
+            if let Some(w) = out.as_mut() {
+                w.write_all(&pt).map_err(io_err)?;
+            }
+        }
+    }
+    let m = Manifest {
+        hash: whole.finalize().to_hex().to_string(),
+        size,
+        chunks,
+    };
+    if m.hash != hash {
+        return Err(Error::Corrupt("tệp khối mã hoá"));
+    }
+    Ok(m)
+}
+
+/// Bảng khối của tệp rõ (đồng bộ - dùng khi chuyển dữ liệu cũ lúc mở kho).
+pub(crate) fn plain_manifest(path: &Path) -> Result<Manifest, Error> {
+    let mut f = std::fs::File::open(path).map_err(io_err)?;
+    let mut whole = blake3::Hasher::new();
+    let mut chunks = Vec::new();
+    let mut size = 0u64;
+    let mut buf = vec![0u8; CHUNK_SIZE];
+    loop {
+        let mut n = 0;
+        while n < CHUNK_SIZE {
+            match f.read(&mut buf[n..]) {
+                Ok(0) => break,
+                Ok(k) => n += k,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(e) => return Err(io_err(e)),
+            }
+        }
+        if n == 0 {
+            break;
+        }
+        whole.update(&buf[..n]);
+        chunks.push(hash_hex(&buf[..n]));
+        size += n as u64;
+        if n < CHUNK_SIZE {
+            break;
+        }
+    }
+    Ok(Manifest {
+        hash: whole.finalize().to_hex().to_string(),
+        size,
+        chunks,
+    })
+}
+
+/// Mã hoá tệp rõ `src` (đã biết bảng khối `m`) thành `dest` (đồng bộ, chạy trong `spawn_blocking`); `fsync` trước khi
+/// trả về. Nguồn đổi giữa chừng ⇒ đọc lại không khớp `m` ⇒ `Err(Corrupt)`.
+pub(crate) fn seal_file(src: &Path, dest: &Path, k: &BlobKey, m: &Manifest) -> Result<(), Error> {
+    let mut rd = std::fs::File::open(src).map_err(io_err)?;
+    let mut w = std::io::BufWriter::new(std::fs::File::create(dest).map_err(io_err)?);
+    let head = k.new_head()?;
+    w.write_all(&head).map_err(io_err)?;
+    let n = m.chunks.len().max(1);
+    let mut buf = vec![0u8; CHUNK_SIZE];
+    for i in 0..n {
+        let want = if m.chunks.is_empty() {
+            0
+        } else {
+            m.chunk_len(i)
+        };
+        rd.read_exact(&mut buf[..want])
+            .map_err(|_| Error::Corrupt("tệp đổi trong lúc chép"))?;
+        if want > 0 && hash_hex(&buf[..want]) != m.chunks[i] {
+            return Err(Error::Corrupt("tệp đổi trong lúc chép"));
+        }
+        let ct = k.seal_segment(&head, &m.hash, i as u64, i + 1 == n, &buf[..want])?;
+        w.write_all(&ct).map_err(io_err)?;
+    }
+    let f = w.into_inner().map_err(|e| io_err(e.into_error()))?;
+    f.sync_all().map_err(io_err)?;
+    Ok(())
+}
+
 /// Tệp đang nhận.
 #[derive(Debug)]
 pub struct Receiver {
@@ -119,21 +298,26 @@ pub struct Receiver {
     manifest: Manifest,
     file: tokio::fs::File,
     next: usize,
+    /// Kho mã hoá: khoá + phần đầu của tệp dở.
+    sealed: Option<(BlobKey, BlobHead)>,
 }
 
 impl Receiver {
     /// Mở (hoặc nối lại) tệp nhận cho `dest`. Khối đã có trong tệp dở mà khớp bảng khối được giữ; từ khối hỏng đầu tiên
     /// trở đi bị cắt bỏ.
     pub async fn open(dest: &Path, manifest: Manifest) -> Result<Self, Error> {
+        Self::open_as(dest, manifest, &BlobFormat::Plain).await
+    }
+
+    /// Như [`Receiver::open`], tệp dở và tệp đích lưu theo `fmt` (kho mã hoá: đoạn AEAD, ADR-0007).
+    pub async fn open_as(dest: &Path, manifest: Manifest, fmt: &BlobFormat) -> Result<Self, Error> {
+        if let BlobFormat::Sealed(k) = fmt {
+            return Self::open_sealed(dest, manifest, k.clone()).await;
+        }
         if !manifest.is_consistent() {
             return Err(Error::Protocol("bảng khối sai"));
         }
-        let mut name = dest
-            .file_name()
-            .ok_or(Error::Protocol("đường dẫn đích"))?
-            .to_os_string();
-        name.push(PART_SUFFIX);
-        let part = dest.with_file_name(name);
+        let part = part_path(dest)?;
         let mut file = tokio::fs::OpenOptions::new()
             .read(true)
             .write(true)
@@ -156,7 +340,6 @@ impl Receiver {
         file.set_len(keep.min(manifest.size))
             .await
             .map_err(io_err)?;
-        use tokio::io::AsyncSeekExt;
         file.seek(std::io::SeekFrom::Start(keep.min(manifest.size)))
             .await
             .map_err(io_err)?;
@@ -166,6 +349,66 @@ impl Receiver {
             manifest,
             file,
             next,
+            sealed: None,
+        })
+    }
+
+    async fn open_sealed(dest: &Path, manifest: Manifest, k: BlobKey) -> Result<Self, Error> {
+        if !manifest.is_consistent() {
+            return Err(Error::Protocol("bảng khối sai"));
+        }
+        let part = part_path(dest)?;
+        let mut file = tokio::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&part)
+            .await
+            .map_err(io_err)?;
+        let mut head: BlobHead = [0u8; BLOB_HEAD_LEN];
+        let have = read_full(&mut file, &mut head).await?;
+        let mut next = 0;
+        if have == BLOB_HEAD_LEN && k.check_head(&head) {
+            let n = manifest.chunks.len();
+            let mut ct = vec![0u8; CHUNK_SIZE + TAG_LEN];
+            while next < n {
+                let want = manifest.chunk_len(next) + TAG_LEN;
+                if read_full(&mut file, &mut ct[..want]).await? != want {
+                    break;
+                }
+                match k.open_segment(
+                    &head,
+                    &manifest.hash,
+                    next as u64,
+                    next + 1 == n,
+                    &ct[..want],
+                ) {
+                    Ok(pt) if hash_hex(&pt) == manifest.chunks[next] => next += 1,
+                    _ => break,
+                }
+            }
+        } else {
+            // Tệp dở mới hoặc hỏng phần đầu - bắt đầu lại với mã tệp mới.
+            head = k.new_head()?;
+            file.set_len(0).await.map_err(io_err)?;
+            file.seek(std::io::SeekFrom::Start(0))
+                .await
+                .map_err(io_err)?;
+            file.write_all(&head).await.map_err(io_err)?;
+        }
+        let keep = vault::segment_offset(next as u64);
+        file.set_len(keep).await.map_err(io_err)?;
+        file.seek(std::io::SeekFrom::Start(keep))
+            .await
+            .map_err(io_err)?;
+        Ok(Self {
+            dest: dest.to_owned(),
+            part,
+            manifest,
+            file,
+            next,
+            sealed: Some((k, head)),
         })
     }
 
@@ -199,7 +442,15 @@ impl Receiver {
         {
             return Err(Error::Corrupt("khối sai BLAKE3"));
         }
-        self.file.write_all(chunk).await.map_err(io_err)?;
+        match &self.sealed {
+            None => self.file.write_all(chunk).await.map_err(io_err)?,
+            Some((k, head)) => {
+                let last = self.next + 1 == self.manifest.chunks.len();
+                let ct =
+                    k.seal_segment(head, &self.manifest.hash, self.next as u64, last, chunk)?;
+                self.file.write_all(&ct).await.map_err(io_err)?;
+            }
+        }
         // `tokio::fs::File` ghi ở luồng nền: chưa `flush` mà phiên đứt (bỏ `Receiver`) thì khối vừa nhận có thể chưa
         // xuống tệp dở ⇒ nối lại phải tải lại (test `tep_khoi_blake3_dut_giua_chung...` chập chờn khi máy bận).
         self.file.flush().await.map_err(io_err)?;
@@ -212,10 +463,32 @@ impl Receiver {
         if !self.is_complete() {
             return Err(Error::Protocol("chưa đủ khối"));
         }
+        if let Some((k, head)) = &self.sealed
+            && self.manifest.chunks.is_empty()
+        {
+            // Tệp rỗng: đúng một đoạn rỗng mang cờ cuối.
+            let ct = k.seal_segment(head, &self.manifest.hash, 0, true, &[])?;
+            self.file.write_all(&ct).await.map_err(io_err)?;
+        }
         self.file.flush().await.map_err(io_err)?;
         self.file.sync_all().await.map_err(io_err)?;
         drop(self.file);
-        let got = Manifest::of_file(&self.part).await?;
+        let got = match self.sealed {
+            None => Manifest::of_file(&self.part).await,
+            Some((k, _)) => {
+                Manifest::of_stored(&self.part, &BlobFormat::Sealed(k), &self.manifest.hash).await
+            }
+        };
+        let got = match got {
+            Ok(m) => m,
+            Err(e) => {
+                let _ = tokio::fs::remove_file(&self.part).await;
+                return Err(match e {
+                    Error::Corrupt(_) => Error::Corrupt("tệp nhận không khớp BLAKE3"),
+                    e => e,
+                });
+            }
+        };
         if got.hash != self.manifest.hash || got.size != self.manifest.size {
             let _ = tokio::fs::remove_file(&self.part).await;
             return Err(Error::Corrupt("tệp nhận không khớp BLAKE3"));

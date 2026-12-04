@@ -14,7 +14,7 @@
 2. **Kho do lõi giữ trên đĩa** trong `data_dir` của app (`store`): `rows.jsonl` nối đuôi, `fsync` từng phiên bản TRƯỚC
    khi trả về (phiên bản đã gửi cho máy khác mà mất sau mất điện thì `seq` bị dùng lại và máy kia bỏ sót phiên bản mới
    mang `seq` đó); dòng cuối dở dang bị cắt, dòng hỏng giữa ⇒ `Corrupt`; viết gọn khi nhật ký > 2 lần số bản ghi sống
-   và khi xoá bia mộ. `rows-meta.json`, `devices.json` ghi nguyên tử (tạm + `fsync` + đổi tên + `fsync` thư mục).
+   và khi xoá bia mộ. `rows-meta.json`, `devices.json` ghi nguyên tử (tạm + `fsync` + đổi tên + `fsync` thư mục). Kho mã hoá: ADR-0007.
    Tài liệu Automerge `docs/<hex mã>.automerge`; tệp `blobs/<BLAKE3>` (định danh theo nội dung - tệp nhận về vào thẳng
    đây, `FileProvider` chỉ phục vụ tệp trong kho). App chép dữ liệu ra kho/giao diện của mình bằng `changes_after(seq)`
    (nhật ký máy này gồm cả thay đổi nhận về) - không cần callback.

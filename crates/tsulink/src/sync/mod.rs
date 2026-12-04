@@ -25,6 +25,7 @@ pub use automerge;
 use crate::{Error, frame};
 use automerge::AutoCommit;
 use automerge::sync::{Message as AmMessage, State as AmState, SyncDoc};
+pub use file::BlobFormat;
 use file::{Manifest, Receiver};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -331,6 +332,11 @@ async fn recv_doc_msg<S: AsyncRead + Unpin>(
 pub trait FileProvider: Send + Sync {
     /// Đường dẫn tệp có BLAKE3 = `hash`, nếu máy này có.
     fn path_of(&self, hash: &str) -> Option<PathBuf>;
+
+    /// Cách tệp nằm trên đĩa - dùng cho cả tệp phục vụ lẫn tệp nhận về trong [`run`]. Mặc định: rõ.
+    fn format(&self) -> BlobFormat {
+        BlobFormat::Plain
+    }
 }
 
 impl<F: Fn(&str) -> Option<PathBuf> + Send + Sync> FileProvider for F {
@@ -349,6 +355,17 @@ pub async fn fetch_file<S: AsyncRead + AsyncWrite + Unpin>(
     dest: &Path,
     progress: Progress<'_>,
 ) -> Result<Option<PathBuf>, Error> {
+    fetch_file_as(s, hash, dest, &BlobFormat::Plain, progress).await
+}
+
+/// Như [`fetch_file`], lưu theo `fmt` (kho mã hoá: đoạn AEAD, ADR-0007).
+pub async fn fetch_file_as<S: AsyncRead + AsyncWrite + Unpin>(
+    s: &mut S,
+    hash: &str,
+    dest: &Path,
+    fmt: &BlobFormat,
+    progress: Progress<'_>,
+) -> Result<Option<PathBuf>, Error> {
     if !file::is_valid_hash(hash) {
         return Err(Error::Protocol("BLAKE3 sai khuôn"));
     }
@@ -358,7 +375,7 @@ pub async fn fetch_file<S: AsyncRead + AsyncWrite + Unpin>(
         Msg::NoFile => return Ok(None),
         _ => return Err(Error::Protocol("chờ manifest")),
     };
-    let mut rx = Receiver::open(dest, m).await?;
+    let mut rx = Receiver::open_as(dest, m, fmt).await?;
     progress(hash, rx.received(), rx.manifest().size);
     if !rx.is_complete() {
         send(
@@ -383,13 +400,22 @@ pub async fn serve_files<S: AsyncRead + AsyncWrite + Unpin>(
     s: &mut S,
     provider: &dyn FileProvider,
 ) -> Result<(), Error> {
+    let fmt = provider.format();
     let mut open: Option<(PathBuf, Manifest)> = None;
     loop {
         match recv(s).await? {
             Msg::Done => return Ok(()),
             Msg::FileStat { hash } => match provider.path_of(&hash) {
                 Some(p) => {
-                    let m = Manifest::of_file(&p).await?;
+                    let m = match Manifest::of_stored(&p, &fmt, &hash).await {
+                        Ok(m) => m,
+                        // Tệp mã hoá hỏng/bị tráo trên đĩa máy này - coi như không có (máy kia xin máy khác).
+                        Err(Error::Corrupt(_)) => {
+                            send(s, &Msg::NoFile).await?;
+                            continue;
+                        }
+                        Err(e) => return Err(e),
+                    };
                     if m.hash != hash {
                         // Tệp đã đổi nội dung - coi như không có.
                         send(s, &Msg::NoFile).await?;
@@ -408,7 +434,7 @@ pub async fn serve_files<S: AsyncRead + AsyncWrite + Unpin>(
                     return Err(Error::Protocol("khối ngoài phạm vi"));
                 }
                 for i in from..m.chunks.len() {
-                    let chunk = file::read_chunk(p, m, i).await?;
+                    let chunk = file::read_chunk_as(p, m, i, &fmt).await?;
                     if file::hash_hex(&chunk) != m.chunks[i] {
                         return Err(Error::Corrupt("tệp nguồn đổi trong lúc gửi"));
                     }
@@ -445,8 +471,10 @@ pub struct SyncReport {
     pub rows: usize,
     /// Số tài liệu có thay đổi nhận về.
     pub docs: usize,
-    /// Tệp đã nhận đủ.
+    /// Tệp đã nhận đủ (kho mã hoá: đường dẫn bản mã - dùng `received` + `Node::file_export`).
     pub files: Vec<PathBuf>,
+    /// BLAKE3 các tệp đã nhận đủ (cùng thứ tự `files`).
+    pub received: Vec<String>,
     /// BLAKE3 các tệp máy kia không có.
     pub missing: Vec<String>,
 }
@@ -474,10 +502,14 @@ pub async fn run<S: AsyncRead + AsyncWrite + Unpin, R: RowStore>(
         }
     }
     rep.docs = sync_docs(s, role, data.docs).await?;
+    let fmt = data.files.format();
     let fetch = async |s: &mut S, rep: &mut SyncReport, progress: Progress<'_>| {
         for (hash, dest) in &data.wanted {
-            match fetch_file(s, hash, dest, &mut *progress).await? {
-                Some(p) => rep.files.push(p),
+            match fetch_file_as(s, hash, dest, &fmt, &mut *progress).await? {
+                Some(p) => {
+                    rep.files.push(p);
+                    rep.received.push(hash.clone());
+                }
                 None => rep.missing.push(hash.clone()),
             }
         }

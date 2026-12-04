@@ -31,6 +31,7 @@ use tsulink_core::node::{
     SyncListener,
 };
 use tsulink_core::tsubak;
+use tsulink_core::vault::StorageKey;
 
 /// Lỗi nội bộ (panic bị chặn ở biên).
 pub const TSULINK_PANIC: i32 = -1;
@@ -416,6 +417,69 @@ pub unsafe extern "C" fn tsulink_node_open(
     })
 }
 
+/// Sinh khoá kho mã hoá 32 byte (ADR-0007) vào `out` (mảng 32 byte của app). App cất khoá trong kho khoá hệ điều hành
+/// (DPAPI/CNG trên Windows) và đưa lại mỗi lần [`tsulink_node_open_encrypted`].
+///
+/// # Safety
+/// `out` trỏ tới 32 byte ghi được.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tsulink_storage_key_generate(out: *mut u8) -> i32 {
+    guard(|| {
+        if out.is_null() {
+            return Err(Error::InvalidInput("out"));
+        }
+        let k = StorageKey::generate()?;
+        // SAFETY: `out` không null và trỏ tới 32 byte ghi được (hợp đồng); hai vùng nhớ không chồng nhau.
+        unsafe { std::ptr::copy_nonoverlapping(k.as_bytes().as_ptr(), out, StorageKey::LEN) };
+        Ok(())
+    })
+}
+
+/// Mở thiết bị trên kho MÃ HOÁ (ADR-0007); `storage_key` đúng 32 byte. Thư mục rõ cũ được chuyển sang kho mã hoá.
+/// Sai khoá ⇒ `TSULINK_E_STORAGE_KEY`; kho mã hoá mà mở bằng [`tsulink_node_open`] ⇒ `TSULINK_E_STORAGE_KEY_REQUIRED`.
+///
+/// # Safety
+/// Chuỗi/mảng vào hợp lệ; `out` ghi được.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tsulink_node_open_encrypted(
+    config_json: *const c_char,
+    storage_key: *const u8,
+    storage_key_len: usize,
+    cert: *const u8,
+    cert_len: usize,
+    key: *const u8,
+    key_len: usize,
+    out: *mut *mut TsulinkNode,
+) -> i32 {
+    guard(|| {
+        // SAFETY: hợp đồng.
+        let (cfg, sk, cert, key) = unsafe {
+            (
+                cstr(config_json, "config")?,
+                bytes(storage_key, storage_key_len, "storage_key")?,
+                bytes(cert, cert_len, "cert")?,
+                bytes(key, key_len, "key")?,
+            )
+        };
+        let c: ConfigIn =
+            serde_json::from_str(cfg).map_err(|_| Error::InvalidInput("config JSON"))?;
+        let sk = StorageKey::from_bytes(sk)?;
+        let n = Node::open_encrypted(
+            NodeConfig {
+                data_dir: c.data_dir,
+                app: c.app,
+                alias: c.alias,
+                schema_version: c.schema_version,
+            },
+            &sk,
+            cert,
+            key,
+        )?;
+        // SAFETY: hợp đồng.
+        unsafe { put_handle(out, TsulinkNode(n)) }
+    })
+}
+
 /// Đóng thiết bị.
 ///
 /// # Safety
@@ -643,6 +707,49 @@ pub unsafe extern "C" fn tsulink_node_file_path(
         let p = n.0.file_path(h).map(|p| p.to_string_lossy().into_owned());
         // SAFETY: hợp đồng.
         unsafe { put_opt_str(out, p) }
+    })
+}
+
+/// `*out` = 1 nếu kho đã có đủ tệp BLAKE3 `hash` (kho rõ lẫn mã hoá), 0 nếu chưa.
+///
+/// # Safety
+/// Con trỏ vào hợp lệ; `out` ghi được.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tsulink_node_file_has(
+    n: *const TsulinkNode,
+    hash: *const c_char,
+    out: *mut i32,
+) -> i32 {
+    guard(|| {
+        // SAFETY: hợp đồng.
+        let (n, h) = unsafe { (handle(n, "node")?, cstr(hash, "hash")?) };
+        let r = i32::from(n.0.file_has(h));
+        // SAFETY: hợp đồng.
+        unsafe { put(out, r) }
+    })
+}
+
+/// Chép tệp BLAKE3 `hash` ra `dest_path` (kho mã hoá: giải mã), kiểm BLAKE3, đổi tên nguyên tử. Kho mã hoá không có
+/// [`tsulink_node_file_path`] (luôn NULL) - dùng hàm này.
+///
+/// # Safety
+/// Con trỏ vào hợp lệ.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tsulink_node_file_export(
+    n: *const TsulinkNode,
+    hash: *const c_char,
+    dest_path: *const c_char,
+) -> i32 {
+    guard(|| {
+        // SAFETY: hợp đồng.
+        let (n, h, d) = unsafe {
+            (
+                handle(n, "node")?.0.clone(),
+                cstr(hash, "hash")?.to_owned(),
+                PathBuf::from(cstr(dest_path, "dest_path")?),
+            )
+        };
+        node::block_on(async move { n.file_export(&h, &d).await })
     })
 }
 

@@ -124,6 +124,9 @@ Hậu lượng tử: TLS hiện dùng nhà cung cấp `ring` (X25519/P-256, chư
   `pairing_uri`. CI chạy mỗi đích 45 giây ở mọi PR (job `Fuzz`); trước phát hành chạy dài: `./fuzz/run.sh 1800`.
 - Test tệp hỏng: `tsubak/tests.rs` (Zip Slip, bom, sai mật khẩu, vector chéo), `store` (nhật ký hỏng), `sync/tests.rs`
   (đứt giữa chừng, khối hỏng).
+- Kho mã hoá (ADR-0007): `vault` (sai khoá, sửa `vault.json`, chuỗi nhật ký), `store` (sửa/xoá/đổi chỗ/lặp bản ghi, chèn vân tay,
+  tráo tệp, tài liệu bị tráo, chuyển kho rõ dừng ở mọi tổ hợp bước), `node` (tệp khối sửa/tráo/cắt cụt, chuyển kho có tệp, đồng bộ
+  mã hoá ↔ rõ/mã hoá qua mạng nội bộ, không tệp nào chứa bản rõ), `sync` (nhận dở vào kho mã hoá rồi nối lại), C ABI/.NET/Dart.
 - CI: `cargo clippy -D warnings`, `cargo audit` (RUSTSEC), gitleaks, Scorecard; `flutter analyze --fatal-infos`.
 
 ## 6. Rủi ro chấp nhận (cảnh báo quy trình không sửa được ở mức repo)

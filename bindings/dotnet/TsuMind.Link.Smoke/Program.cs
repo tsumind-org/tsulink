@@ -76,6 +76,31 @@ using (var b = TsulinkNode.Open(Path.Combine(root, "b"), "qulythuchi", "Máy B",
         Check(a.ChangesAfter(0).Single().Value?.GetProperty("so_tien").GetInt32() == 250, "nhật ký thay đổi");
     }
 }
+// ---- Kho mã hoá (ADR-0007): mở bằng khoá, tệp nhập/xuất, chặn mở không khoá / sai khoá.
+{
+    var dir = Path.Combine(root, "kho-ma");
+    var id = DeviceIdentity.Generate();
+    var sk = StorageKey.Generate();
+    Check(sk.Length == 32 && sk.Any(x => x != 0), "kho mã: sinh khoá 32 byte");
+    var src = Path.Combine(root, "bi-mat.bin");
+    File.WriteAllText(src, "NOI-DUNG-BI-MAT");
+    string h;
+    using (var n = TsulinkNode.OpenEncrypted(dir, "qulythuchi", "Máy A", 2, id, sk))
+    {
+        h = n.FileImport(src);
+        Check(n.FileHas(h) && n.FilePath(h) is null, "kho mã: có tệp, không trỏ tệp rõ");
+        var outPath = Path.Combine(root, "ra.bin");
+        n.FileExport(h, outPath);
+        Check(File.ReadAllText(outPath) == "NOI-DUNG-BI-MAT", "kho mã: xuất tệp khớp");
+    }
+    try { TsulinkNode.Open(dir, "qulythuchi", "Máy A", 2, id).Dispose(); Check(false, "kho mã: mở không khoá"); }
+    catch (TsulinkException e) { Check(e.Code == TsulinkError.StorageKeyRequired, "kho mã: mở không khoá ⇒ StorageKeyRequired"); }
+    try { TsulinkNode.OpenEncrypted(dir, "qulythuchi", "Máy A", 2, id, StorageKey.Generate()).Dispose(); Check(false, "kho mã: sai khoá"); }
+    catch (TsulinkException e) { Check(e.Code == TsulinkError.StorageKey, "kho mã: sai khoá ⇒ StorageKey"); }
+    var leak = Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories)
+        .Any(f => File.ReadAllText(f).Contains("NOI-DUNG-BI-MAT"));
+    Check(!leak, "kho mã: không tệp nào chứa bản rõ");
+}
 // ---- .tsubak (ADR-0002 + ADR-0006): xuất/nhập theo luồng, tiến độ, huỷ, lỗi có kiểu.
 {
     var dir = Path.Combine(root, "tsubak");

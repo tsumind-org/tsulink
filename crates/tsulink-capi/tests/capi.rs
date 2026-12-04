@@ -306,6 +306,8 @@ fn header_khop_ham_xuat() {
         ("TSULINK_E_INVALID_INPUT", Error::InvalidInput("x")),
         ("TSULINK_E_CLOSED", Error::Closed),
         ("TSULINK_E_INTERNAL", Error::Internal),
+        ("TSULINK_E_STORAGE_KEY", Error::StorageKey),
+        ("TSULINK_E_STORAGE_KEY_REQUIRED", Error::StorageKeyRequired),
     ];
     for (name, e) in cases {
         let line = h
@@ -318,7 +320,7 @@ fn header_khop_ham_xuat() {
             "{name}"
         );
     }
-    assert_eq!(h.matches("#define TSULINK_E_").count(), 23);
+    assert_eq!(h.matches("#define TSULINK_E_").count(), 25);
 }
 
 #[test]
@@ -515,4 +517,83 @@ fn tsubak_theo_luong_tien_do_huy_va_doc_vao_bo_nho() {
     drop(take(m2));
     assert_eq!(std::fs::read(dest.join("files/b.bin")).unwrap(), big);
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn kho_ma_hoa_qua_c_abi() {
+    let dir = std::env::temp_dir().join(format!("tsulink-capi-kho-ma-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (mut cert, mut cl, mut key, mut kl) = (null_mut(), 0, null_mut(), 0);
+    ok(unsafe { tsulink_identity_generate(&mut cert, &mut cl, &mut key, &mut kl) });
+    let mut sk = [0u8; 32];
+    ok(unsafe { tsulink_storage_key_generate(sk.as_mut_ptr()) });
+    assert_ne!(sk, [0u8; 32]);
+    assert_eq!(
+        unsafe { tsulink_storage_key_generate(null_mut()) },
+        Error::InvalidInput("").code()
+    );
+    let data = dir.join("data");
+    let cfg = c(&serde_json::json!({
+        "data_dir": data, "app": "qulythuchi", "alias": "Máy A", "schema_version": 1
+    })
+    .to_string());
+    let open_enc = |k: &[u8], out: &mut *mut TsulinkNode| unsafe {
+        tsulink_node_open_encrypted(cfg.as_ptr(), k.as_ptr(), k.len(), cert, cl, key, kl, out)
+    };
+    let mut node = null_mut();
+    assert_eq!(
+        open_enc(&sk[..31], &mut node),
+        Error::InvalidInput("").code(),
+        "khoá 31 byte"
+    );
+    ok(open_enc(&sk, &mut node));
+
+    let src = dir.join("tep.bin");
+    std::fs::write(&src, b"NOI-DUNG-BI-MAT").unwrap();
+    let mut h = null_mut();
+    ok(unsafe { tsulink_node_file_import(node, c(src.to_str().unwrap()).as_ptr(), &mut h) });
+    let h = take(h).unwrap();
+    let mut has = 0;
+    ok(unsafe { tsulink_node_file_has(node, c(&h).as_ptr(), &mut has) });
+    assert_eq!(has, 1);
+    let mut p = null_mut();
+    ok(unsafe { tsulink_node_file_path(node, c(&h).as_ptr(), &mut p) });
+    assert!(p.is_null(), "kho mã hoá không trỏ tệp rõ");
+    let out = dir.join("ra.bin");
+    ok(unsafe {
+        tsulink_node_file_export(node, c(&h).as_ptr(), c(out.to_str().unwrap()).as_ptr())
+    });
+    assert_eq!(std::fs::read(&out).unwrap(), b"NOI-DUNG-BI-MAT");
+    let missing = "0".repeat(64);
+    ok(unsafe { tsulink_node_file_has(node, c(&missing).as_ptr(), &mut has) });
+    assert_eq!(has, 0);
+    assert_eq!(
+        unsafe {
+            tsulink_node_file_export(
+                node,
+                c(&missing).as_ptr(),
+                c(out.to_str().unwrap()).as_ptr(),
+            )
+        },
+        Error::Io(std::io::ErrorKind::NotFound).code()
+    );
+    unsafe { tsulink_node_free(node) };
+
+    // Mở lại: không khoá ⇒ 25, khoá khác ⇒ 24.
+    let mut n2 = null_mut();
+    assert_eq!(
+        unsafe { tsulink_node_open(cfg.as_ptr(), cert, cl, key, kl, &mut n2) },
+        Error::StorageKeyRequired.code()
+    );
+    let mut other = [0u8; 32];
+    ok(unsafe { tsulink_storage_key_generate(other.as_mut_ptr()) });
+    assert_eq!(open_enc(&other, &mut n2), Error::StorageKey.code());
+    ok(open_enc(&sk, &mut n2));
+    unsafe {
+        tsulink_node_free(n2);
+        tsulink_bytes_free(cert, cl);
+        tsulink_bytes_free(key, kl);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }

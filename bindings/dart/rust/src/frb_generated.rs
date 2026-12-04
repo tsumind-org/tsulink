@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -883812893;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 665864300;
 
 // Section: executor
 
@@ -754,6 +754,119 @@ fn wire__crate__api__LinkNode_doc_save_impl(
         },
     )
 }
+fn wire__crate__api__LinkNode_file_export_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "LinkNode_file_export",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LinkNode>,
+            >>::sse_decode(&mut deserializer);
+            let api_hash = <String>::sse_decode(&mut deserializer);
+            let api_dest_path = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::LinkError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::api::LinkNode::file_export(
+                            &*api_that_guard,
+                            api_hash,
+                            api_dest_path,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__LinkNode_file_has_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "LinkNode_file_has",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LinkNode>,
+            >>::sse_decode(&mut deserializer);
+            let api_hash = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let mut api_that_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_that_guard = api_that_guard.unwrap();
+                    let output_ok =
+                        Ok::<_, ()>(crate::api::LinkNode::file_has(&*api_that_guard, api_hash))?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__LinkNode_file_import_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -903,6 +1016,52 @@ fn wire__crate__api__LinkNode_fingerprint_impl(
                 }
                 let api_that_guard = api_that_guard.unwrap();
                 let output_ok = Ok::<_, ()>(crate::api::LinkNode::fingerprint(&*api_that_guard))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__LinkNode_is_encrypted_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "LinkNode_is_encrypted",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LinkNode>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = Ok::<_, ()>(crate::api::LinkNode::is_encrypted(&*api_that_guard))?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -1155,6 +1314,51 @@ fn wire__crate__api__LinkNode_open_impl(
                         api_alias,
                         api_schema_version,
                         api_identity,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__LinkNode_open_encrypted_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "LinkNode_open_encrypted",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_data_dir = <String>::sse_decode(&mut deserializer);
+            let api_app = <String>::sse_decode(&mut deserializer);
+            let api_alias = <String>::sse_decode(&mut deserializer);
+            let api_schema_version = <u32>::sse_decode(&mut deserializer);
+            let api_identity = <crate::api::LinkIdentity>::sse_decode(&mut deserializer);
+            let api_storage_key = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::LinkError>((move || {
+                    let output_ok = crate::api::LinkNode::open_encrypted(
+                        api_data_dir,
+                        api_app,
+                        api_alias,
+                        api_schema_version,
+                        api_identity,
+                        api_storage_key,
                     )?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -2226,6 +2430,38 @@ fn wire__crate__api__generate_identity_impl(
         },
     )
 }
+fn wire__crate__api__generate_storage_key_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "generate_storage_key",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::LinkError>((move || {
+                    let output_ok = crate::api::generate_storage_key()?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__init_app_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -2954,11 +3190,13 @@ impl SseDecode for crate::api::LinkSyncReport {
         let mut var_docs = <u32>::sse_decode(deserializer);
         let mut var_files = <Vec<String>>::sse_decode(deserializer);
         let mut var_missing = <Vec<String>>::sse_decode(deserializer);
+        let mut var_received = <Vec<String>>::sse_decode(deserializer);
         return crate::api::LinkSyncReport {
             rows: var_rows,
             docs: var_docs,
             files: var_files,
             missing: var_missing,
+            received: var_received,
         };
     }
 }
@@ -3251,51 +3489,55 @@ fn pde_ffi_dispatcher_primary_impl(
         11 => wire__crate__api__LinkNode_doc_ids_impl(port, ptr, rust_vec_len, data_len),
         12 => wire__crate__api__LinkNode_doc_merge_impl(port, ptr, rust_vec_len, data_len),
         13 => wire__crate__api__LinkNode_doc_save_impl(port, ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__LinkNode_file_import_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__LinkNode_file_path_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__LinkNode_join_qr_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__LinkNode_join_sas_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__LinkNode_listen_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__LinkNode_open_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__LinkNode_open_pairing_host_impl(port, ptr, rust_vec_len, data_len),
-        22 => {
+        14 => wire__crate__api__LinkNode_file_export_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__LinkNode_file_has_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__LinkNode_file_import_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__LinkNode_file_path_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__LinkNode_join_qr_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__LinkNode_join_sas_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__LinkNode_listen_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__LinkNode_open_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__LinkNode_open_encrypted_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__LinkNode_open_pairing_host_impl(port, ptr, rust_vec_len, data_len),
+        26 => {
             wire__crate__api__LinkNode_prune_stale_devices_impl(port, ptr, rust_vec_len, data_len)
         }
-        23 => wire__crate__api__LinkNode_purge_tombstones_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__LinkNode_read_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__LinkNode_remove_device_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__LinkNode_start_discovery_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__LinkNode_sync_with_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__LinkNode_write_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__LinkPairingHost_accept_qr_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__LinkPairingHost_accept_sas_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__LinkPairingHost_port_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__LinkPairingHost_qr_uri_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__LinkSas_finish_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__conformance__conformance_derive_impl(
+        27 => wire__crate__api__LinkNode_purge_tombstones_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__LinkNode_read_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__LinkNode_remove_device_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__LinkNode_start_discovery_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__LinkNode_sync_with_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__LinkNode_write_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__LinkPairingHost_accept_qr_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__LinkPairingHost_accept_sas_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__LinkPairingHost_port_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__LinkPairingHost_qr_uri_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__LinkSas_finish_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__conformance__conformance_derive_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        38 => wire__crate__api__conformance__conformance_stream_decrypt_impl(
+        42 => wire__crate__api__conformance__conformance_stream_decrypt_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        39 => wire__crate__api__conformance__conformance_unlock_impl(
+        43 => wire__crate__api__conformance__conformance_unlock_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        40 => wire__crate__api__generate_identity_impl(port, ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__init_app_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__tsubak__tsubak_extract_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__tsubak__tsubak_inspect_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__tsubak__tsubak_read_impl(port, ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__tsubak__tsubak_write_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__generate_identity_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__generate_storage_key_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__init_app_impl(port, ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__tsubak__tsubak_extract_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__tsubak__tsubak_inspect_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__tsubak__tsubak_read_impl(port, ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__tsubak__tsubak_write_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3310,15 +3552,16 @@ fn pde_ffi_dispatcher_sync_impl(
     match func_id {
         1 => wire__crate__api__LinkCancel_cancel_impl(ptr, rust_vec_len, data_len),
         3 => wire__crate__api__LinkCancel_new_impl(ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__LinkNode_fingerprint_impl(ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__LinkSas_code_impl(ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__LinkSas_peer_alias_impl(ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__LinkSas_peer_fingerprint_impl(ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__local_ips_impl(ptr, rust_vec_len, data_len),
-        45 => {
+        18 => wire__crate__api__LinkNode_fingerprint_impl(ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__LinkNode_is_encrypted_impl(ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__LinkSas_code_impl(ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__LinkSas_peer_alias_impl(ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__LinkSas_peer_fingerprint_impl(ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__local_ips_impl(ptr, rust_vec_len, data_len),
+        50 => {
             wire__crate__api__tsubak__tsubak_min_password_length_impl(ptr, rust_vec_len, data_len)
         }
-        48 => wire__crate__api__tsulink_version_impl(ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__tsulink_version_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3547,6 +3790,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::LinkSyncReport {
             self.docs.into_into_dart().into_dart(),
             self.files.into_into_dart().into_dart(),
             self.missing.into_into_dart().into_dart(),
+            self.received.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -3940,6 +4184,7 @@ impl SseEncode for crate::api::LinkSyncReport {
         <u32>::sse_encode(self.docs, serializer);
         <Vec<String>>::sse_encode(self.files, serializer);
         <Vec<String>>::sse_encode(self.missing, serializer);
+        <Vec<String>>::sse_encode(self.received, serializer);
     }
 }
 
