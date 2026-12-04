@@ -1,7 +1,8 @@
 {
   "v": 1,
   "product": "tsulink",
-  "update_hosts": ["github.com"],
+  "kind": "library",
+  "update_hosts": [],
   "store": [],
   "local_network": true,
   "allow_open_in_browser": [],

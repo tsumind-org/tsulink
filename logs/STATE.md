@@ -13,15 +13,22 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Khi có thẻ bộ quy ước `v12.3.0`** (03:45 03/12: PR #194 bộ quy ước đã APPROVED + CLEAN, 👤 chủ dự án gộp + gắn thẻ; `gh event listen` trả 403 - bản xem trước chưa bật cho tài khoản): `./scripts/sync-standards.sh --ref v12.3.0`,
-> xoá `scripts/ci-cho.sh` riêng (dùng `.standards/scripts/ci-cho.sh`), `network-egress.json` đặt `"kind": "library"` +
-> `"update_hosts": []` - phiếu `logs/handover/20261203-KN1_ci-cho-v12-3-0-thay-script-rieng.md`.
->
-> **Bước tiếp (phiên sau)**: P6 còn 👤 thử thật hai máy theo `docs/THU_THAT.md` - tải artifact `tsulink-thu-apk` +
-> `tsulink-thu-windows` ở lần chạy CI trên `main` của commit `7262066` (run 46853812811, artifact còn tới 16/12/2026), dán nhật ký hai máy vào phiếu.
-> Màn "Đồng bộ thiết bị": phiếu TL3 (chưa bắt đầu ở `tsudev-ui-flutter`). Fuzz dài trước phát hành: `./fuzz/run.sh 1800`.
+> **Bước tiếp (phiên sau)**: Phase RQ1 → KN10 → HH1 trong `docs/PLAN.md` (nếu phiên này chưa xong). Fuzz dài trước phát hành: `./fuzz/run.sh 1800`.
+
+## Chờ chủ dự án
+
+> ADR-0014 mục 2.5-2.6: chỉ việc nhóm B/C (cần người/thiết bị/đăng nhập).
+
+- 👤 (C) P6 thử thật hai máy Android ↔ Windows theo `docs/THU_THAT.md`: tải artifact `tsulink-thu-apk` + `tsulink-thu-windows` của
+  lần chạy CI mới nhất trên `main` (artifact 14 ngày), dán nhật ký hai máy vào phiếu TL1.
+- 👤 (B) HH1/C1: đăng nhập bestpractices.dev (OAuth GitHub `tsumind-tsudev`) trong hồ sơ trình duyệt riêng khi agent báo hồ sơ đã
+  soạn (Phase HH1).
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 04/12/2026 - SYNC13: bộ quy ước v12.1.0 → v13.23.1; bỏ `scripts/ci-cho.sh` riêng; `network-egress.json` `kind: library`; phiếu KN5R
+  (`docs/vi/PHAT-TRIEN.md`, chỉ x64, cổng 5j đạt), HD9R + DP-0003 (không áp dụng - thư viện), DP-0001 (cổng 5k đạt, 0 phiếu dọn),
+  HD3 + KN9R (quy trình gộp ghi `AGENTS.md` B.5; không có PR mở, không PR ngoài máy), `## Kế hoạch huy hiệu` (HH1 mục 1, HD4R).
 
 - 03/12/2026 - HD1, 0.10.0: `Node::open_with_store(cfg, Arc<dyn RowStore>, ...)` cho app cắm kho mã hoá (tsutmylink D2),
   `RowStore` cho `Box`/`Arc`, `Node::write` vượt mốc phiên bản đang có; test hai `Node` với `InMemoryRowStore` qua mạng nội bộ.

@@ -50,6 +50,13 @@ gỡ, không thêm việc mới cho các nền tảng đó trước giai đoạn
 | `flutter-apk` (dựng APK tối giản + APK app thử thật `bindings/dart/example`, kiểm `libtsulink_dart.so` cho arm64-v8a, armeabi-v7a, x86_64) | Android - GĐ1 | Có (Phase P6); APK app thử là artifact `tsulink-thu-apk` (14 ngày) |
 | `flutter-windows` (dựng app thử thật `flutter build windows`, kiểm `tsulink_dart.dll`) | Windows - GĐ1 | Có (Phase P6): repo Public ⇒ runner `windows-2025` của GitHub 0 đồng; artifact `tsulink-thu-windows` (14 ngày). Không bắt buộc trong ruleset (job nặng, như `flutter-apk`) |
 
+**Target Windows (ADR-0009 mục 2.2.1, phiếu KN5R)**: chỉ `x64`. Ngoại lệ ARM64: không có. Vòng phát triển: `docs/vi/PHAT-TRIEN.md`.
+
+**Vị trí cài đặt + cập nhật một chạm (`INSTALL_LOCATIONS.md`, `APP_INTEGRITY.md` mục 2.6-2.7, phiếu DP-0003 + HD9R)**: không áp dụng -
+thư viện không có trình cài đặt, updater, bản kê phiên bản hay biểu tượng riêng; không có `app-integrity.json` (cổng 5e chỉ đòi khi có
+workflow phát hành sản phẩm chạy được). Kho bản ghi đĩa (`store`) ghi vào `NodeConfig::data_dir` do app truyền vào - app tự đặt theo
+`%APPDATA%\TsuMIND\<Sp>` (và tương đương mỗi nền tảng); huy hiệu "bản cũ" + "Cập nhật ngay" là việc của app.
+
 **Cổng sang giai đoạn kế (điểm 2)** - thư viện sang GĐ kế khi ĐỦ:
 
 1. Ít nhất một app dùng `tsulink` đã qua cổng giai đoạn của chính app đó (phát hành ổn định trên kênh chính của GĐ hiện tại).

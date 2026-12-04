@@ -4,6 +4,10 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ## [Chưa phát hành]
 
+### Thay đổi
+
+- Bộ quy ước v13.23.1; `network-egress.json` khai `kind: library`; hướng dẫn phát triển `docs/vi/PHAT-TRIEN.md` (target Windows chỉ x64).
+
 ## [0.10.0] - 03/12/2026
 
 ### Thêm

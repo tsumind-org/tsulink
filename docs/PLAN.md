@@ -92,3 +92,51 @@ Kết quả (02/12/2026): khuôn GIỮ `v = 1` - ADR-0006 (ghi hai lượt + b�
 giải mã từng khối). Đo (`bo_nho_dinh_tep_1gib`, release): ghi/bung 1 GiB đỉnh ~1 MiB không mã hoá, ~64 MiB có mã hoá
 (= Argon2id 64 MiB). Fuzz `tsubak_inner` + `tsubak_open` 2 phút mỗi đích: sạch. Dart tiến độ dùng callback `onProgress`
 (không `Stream`: frb `StreamSink` làm mất giá trị trả về) - app tự đẩy vào `StreamController` nếu cần.
+
+## Phase SYNC13 - bộ quy ước v13.23.1 (phiếu HD3, KN9R, KN5R, HD9R, DP-0001, DP-0003; HD4R/HH1 mục kế hoạch)
+
+- [x] `./scripts/sync-standards.sh --ref v13.23.1` (cập nhật `scripts/sync-standards.sh`); bỏ `scripts/ci-cho.sh` riêng ⇒
+      `.standards/scripts/ci-cho.sh` (phiếu KN1); `network-egress.json` `"kind": "library"`, `"update_hosts": []` (LO2 đã vá ở bộ quy ước)
+- [x] KN5R: `docs/vi/PHAT-TRIEN.md`; target Windows chỉ `x64`, không job ARM64, không workflow nền tảng dừng (cổng 5j đạt)
+- [x] HD9R + DP-0003: không áp dụng (thư viện, không updater/trình cài/biểu tượng) - ghi `docs/ARCHITECTURE.md` mục 2
+- [x] DP-0001: cổng 5k đạt, `tsu-phieu don --kiem` 0 phiếu; phiếu mới cấp mã bằng `tsu-phieu`
+- [x] HD3 + KN9R: quy trình gộp theo `AGENT_PROTOCOL.md` 6.3.1 + ADR-0014 ghi `AGENTS.md` B.5; STATE có mục `## Chờ chủ dự án`
+- [x] HH1 mục 1 + HD4R: `## Kế hoạch huy hiệu` (dưới); C10/C11 không áp dụng (có phí)
+- [x] Tiêu chí: `check-standards.sh` đạt, CI xanh, PR gộp
+
+## Phase RQ1 - rà quét sâu bảo mật (phiếu RQ1)
+
+- [ ] `gh-ra-quet.sh --sau` đo "trước"; `cargo audit` (cả `fuzz/Cargo.lock`), `dotnet list package --vulnerable`, `flutter pub outdated`,
+      gitleaks toàn lịch sử (binary ghim sha256), `tsuguard scan --history --all`
+- [ ] Xử lý PR Dependabot/cảnh báo code scanning (sửa nguyên nhân; rủi ro chấp nhận ghi `THREAT_MODEL.md` trước khi dismiss)
+- [ ] Cấu hình bảo mật repo (secret scanning, push protection, Dependabot alerts/updates, private vulnerability reporting) bật
+- [ ] Tiêu chí: `gh-ra-quet.sh --cong` thoát 0 (trừ dòng ruleset nếu điều phối chưa áp); điền phiếu mục 7, nhắn điều phối
+
+## Phase KN10 - tách crate `tsubak` không mạng (phiếu KN10 từ tsuguard)
+
+- [ ] `crates/tsubak`: chuyển `crates/tsulink/src/tsubak/` sang, không phụ thuộc tokio/rustls/automerge; lỗi kiểu riêng
+      (`tsubak::Error`), huỷ đồng bộ (`CancelToken` = `Arc<AtomicBool>`); `#![forbid(unsafe_code)]`
+- [ ] `tsulink` dùng lại crate (`tsulink::tsubak` re-export), `From<tsubak::Error> for tsulink::Error` giữ mã lỗi; C ABI/.NET/Dart không đổi
+- [ ] Fuzz đích `tsubak_*` trỏ crate mới; 36 vector + test nhập/xuất/zip bom/đường dẫn thoát xanh
+- [ ] Phiếu trả lời tsuguard (commit/thẻ để bỏ bản chép)
+- [ ] Tiêu chí: `cargo test --workspace`, clippy/fmt, `cargo tree -p tsubak` không có tokio/rustls/automerge; CI xanh; thẻ phiên bản
+
+## Phase HH1 - hồ sơ OpenSSF Best Practices (C1, phiếu HH1 mục 2)
+
+- [ ] Làm cho đạt tiêu chí MUST còn thiếu (CONTRIBUTING có phần English + chính sách test, mẫu Issue báo lỗi, ...)
+- [ ] `docs/certification/openssf-best-practices.{json,md}`; `bp-wsl.cjs new` + `fill` chạy thử; ghi id vào Kế hoạch huy hiệu
+- [ ] Nộp khi đủ điều kiện (ADR-0012 mục 2.5); gắn huy hiệu README
+
+## Kế hoạch huy hiệu
+
+Loại sản phẩm: thư viện ⇒ C1-C3 (`CERTIFICATION.md` mục 2); C4-C9 thuộc app dùng tsulink (thư viện không có app Windows/Android
+hay website riêng).
+
+| Mã | Huy hiệu | Trạng thái | Hồ sơ | Hạn | Người làm |
+| --- | --- | --- | --- | --- | --- |
+| C1 | OpenSSF Best Practices | chưa (Phase HH1) | `docs/certification/openssf-best-practices.md` | 10/12/2026 | agent (👤 đăng nhập) |
+| C2 | OpenSSF Scorecard | đang chạy (`.github/workflows/scorecard.yml` ghim SHA); đích >= 7 | `docs/THREAT_MODEL.md` (cảnh báo chấp nhận) | liên tục | agent |
+| C3 | Chữ ký + chứng thực bản phát hành | chưa: Release hiện chỉ có mã nguồn (thẻ git), không tệp nhị phân; phát hành gói nhị phân/NuGet/pub.dev/crates.io ⇒ attestation + SBOM trong CI cùng PR | - | bản phát hành gói đầu tiên | agent |
+| C4-C9 | Store, winget, ký mã, WDSI, Play, Search Console | không áp dụng: thư viện (thuộc app dùng tsulink) | - | - | - |
+| C10 | Nhãn hiệu | không áp dụng: có phí (nguyên tắc chi phí 0) | - | - | - |
+| C11 | Quyền tác giả | không áp dụng: có phí (nguyên tắc chi phí 0) | - | - | - |
