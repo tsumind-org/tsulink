@@ -14,9 +14,8 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: phiếu `HD` cho tsutmylink (nên chuyển `open_with_store_encrypted` - `devices.json` của họ đang rõ;
-> có `set_device_access`) và sound-db nếu chưa gửi; rồi Phase N2 (hậu lượng tử `X25519MLKEM768` - lập phương án bằng Opus, ADR có số đo).
-> Phase P6 chờ 👤 thử thật hai máy, không chặn N1-N6.
+> **Bước tiếp (phiên sau)**: Phase N2 (hậu lượng tử `X25519MLKEM768` + thay khoá thiết bị - lập phương án bằng Opus, ADR có số đo).
+> Phiếu đã gửi 05/12/2026: `HD-0020` (tsutmylink, chưa có phiên đang chạy - chỉ đặt tệp), `HD-0021` (sound-db, đã nhắn). Phase P6 chờ 👤 thử thật hai máy.
 
 ## Chờ chủ dự án
 
@@ -28,7 +27,7 @@
 ## Đã hoàn thành (mới nhất trên cùng)
 
 - 05/12/2026 - Phát hành 0.12.0 (cuối Phase N1c, DP-0007): N1a + N1b + N1c. Fuzz dài `./fuzz/run.sh 1800` 6 đích sạch (~346 triệu
-  lượt); phiên bản ở 4 crate + .NET + Dart + smoke; CHANGELOG, README.
+  lượt); phiên bản ở 4 crate + .NET + Dart + smoke; CHANGELOG, README. PR #46 (`808c630`), thẻ + Release `v0.12.0`.
 
 - 04/12/2026 - Phase N1c (DP-0007): quyền theo thiết bị ADR-0008 (`read_write` mặc định/`read_only`/`limited` bảng + mã tài liệu), kiểm ở
   bên NHẬN theo vân tay mTLS, không đổi giao thức; tài liệu ngoài quyền đồng bộ trên bản nháp rồi bỏ; ghép lại giữ quyền; nâng quyền đặt
