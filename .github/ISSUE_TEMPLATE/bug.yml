@@ -1,0 +1,57 @@
+name: Báo lỗi / Bug report
+description: Thư viện, ràng buộc (C ABI, .NET, Dart) hoặc tài liệu chạy sai / The library, a binding or a document behaves incorrectly
+title: '[Lỗi] '
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Lỗ hổng bảo mật: KHÔNG mở Issue - dùng kênh riêng tư ở `SECURITY.md`.
+        Security vulnerabilities: do NOT open an issue - use private vulnerability reporting (see `SECURITY.md`).
+        Viết tiếng Việt hoặc tiếng Anh. You may write in Vietnamese or English.
+
+  - type: input
+    id: version
+    attributes:
+      label: Phiên bản / Version
+      description: Thẻ git hoặc commit / git tag or commit
+      placeholder: v0.11.0
+    validations:
+      required: true
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Thành phần / Component
+      options:
+        - crate tsulink (Rust)
+        - crate tsubak (.tsubak)
+        - C ABI (tsulink-capi, include/tsulink.h)
+        - .NET (TsuMind.Link)
+        - Dart/Flutter (bindings/dart)
+        - Tài liệu / Documentation
+    validations:
+      required: true
+
+  - type: input
+    id: platform
+    attributes:
+      label: Nền tảng / Platform
+      placeholder: Android 15, Windows 11 x64, Linux x86_64
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Bước tái hiện / Steps to reproduce
+      description: Mã tối thiểu hoặc lệnh đã chạy, output (che dữ liệu cá nhân / redact personal data)
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Mong đợi và thực tế / Expected vs actual
+    validations:
+      required: true

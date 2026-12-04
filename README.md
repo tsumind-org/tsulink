@@ -69,4 +69,13 @@ no third-party cloud account. Spec: tsumind-standards `docs/LOCAL_SYNC.md`. Buil
 Version 0.5.0 added the sync framework (`schema_version` handshake, HLC last-writer-wins tables with tombstones,
 Automerge, resumable BLAKE3-chunked files); 0.6.0 adds bindings: a C ABI (`include/tsulink.h`) with a .NET wrapper and
 a Flutter plugin (flutter_rust_bridge), both over one safe `node` facade with durable on-disk stores; 0.7.0 exposes `.tsubak` backup files to Dart and the C
-ABI with typed errors. Apache-2.0.
+ABI with typed errors; 0.9.0 streams `.tsubak` files with progress and cancellation; 0.10.0 lets apps plug in their own
+encrypted record store; 0.11.0 splits the network-free `tsubak` crate. Apache-2.0.
+
+- **Build and test**: `cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test` (Rust 1.97,
+  pinned in `rust-toolchain.toml`); the bindings are built and tested as shown in *Phát triển* above.
+- **Releases**: semantic versioning, annotated tags `vX.Y.Z`, notes in [`CHANGELOG.md`](CHANGELOG.md) and
+  [GitHub Releases](https://github.com/tsumind-org/tsulink/releases).
+- **Contributing / bug reports**: [`CONTRIBUTING.md`](CONTRIBUTING.md#english) and the
+  [issue forms](https://github.com/tsumind-org/tsulink/issues/new/choose); security issues: [`SECURITY.md`](SECURITY.md#english-summary).
+- **Design and threat model**: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).

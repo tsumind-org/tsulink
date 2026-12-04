@@ -124,8 +124,8 @@ giải mã từng khối). Đo (`bo_nho_dinh_tep_1gib`, release): ghi/bung 1 GiB
 
 ## Phase HH1 - hồ sơ OpenSSF Best Practices (C1, phiếu HH1 mục 2)
 
-- [ ] Làm cho đạt tiêu chí MUST còn thiếu (CONTRIBUTING có phần English + chính sách test, mẫu Issue báo lỗi, ...)
-- [ ] `docs/certification/openssf-best-practices.{json,md}`; `bp-wsl.cjs new` + `fill` chạy thử; ghi id vào Kế hoạch huy hiệu
+- [x] Làm cho đạt tiêu chí MUST còn thiếu: `CONTRIBUTING.md` (English + chính sách test), mẫu Issue báo lỗi/đề xuất, English README/SECURITY, fuzz `-a`
+- [x] `docs/certification/openssf-best-practices.{json,md}`; `bp-wsl.cjs new` (id 17460) + `fill` chạy thử 100% (04/12/2026)
 - [ ] Nộp khi đủ điều kiện (ADR-0012 mục 2.5); gắn huy hiệu README
 
 ## Kế hoạch huy hiệu
@@ -135,7 +135,7 @@ hay website riêng).
 
 | Mã | Huy hiệu | Trạng thái | Hồ sơ | Hạn | Người làm |
 | --- | --- | --- | --- | --- | --- |
-| C1 | OpenSSF Best Practices | chưa (Phase HH1) | `docs/certification/openssf-best-practices.md` | 10/12/2026 | agent (👤 đăng nhập) |
+| C1 | OpenSSF Best Practices | hồ sơ [17460](https://www.bestpractices.dev/projects/17460) chạy thử 100%, chờ nộp | `docs/certification/openssf-best-practices.md` | 10/12/2026 | agent (👤 đăng nhập) |
 | C2 | OpenSSF Scorecard | đang chạy (`.github/workflows/scorecard.yml` ghim SHA); đích >= 7 | `docs/THREAT_MODEL.md` (cảnh báo chấp nhận) | liên tục | agent |
 | C3 | Chữ ký + chứng thực bản phát hành | chưa: Release hiện chỉ có mã nguồn (thẻ git), không tệp nhị phân; phát hành gói nhị phân/NuGet/pub.dev/crates.io ⇒ attestation + SBOM trong CI cùng PR | - | bản phát hành gói đầu tiên | agent |
 | C4-C9 | Store, winget, ký mã, WDSI, Play, Search Console | không áp dụng: thư viện (thuộc app dùng tsulink) | - | - | - |

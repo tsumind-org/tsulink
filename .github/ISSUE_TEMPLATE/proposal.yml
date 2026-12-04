@@ -1,0 +1,26 @@
+name: Đề xuất / Feature request
+description: Đề nghị thêm hoặc đổi một tính năng / Propose a new feature or a change
+title: '[Đề xuất] '
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Giao thức tuân theo tsumind-standards `docs/LOCAL_SYNC.md`: đổi giao thức cần sửa chuẩn ở đó trước.
+        The wire protocol follows tsumind-standards `docs/LOCAL_SYNC.md`; protocol changes start there.
+        Viết tiếng Việt hoặc tiếng Anh. You may write in Vietnamese or English.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Vấn đề / Problem
+      description: Việc gì chưa làm được, trong app/tình huống nào? / What can you not do today, in which app or situation?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Đề xuất / Proposal
+    validations:
+      required: true

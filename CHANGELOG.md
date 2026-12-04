@@ -4,6 +4,15 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ## [Chưa phát hành]
 
+### Thêm
+
+- `CONTRIBUTING.md` (tiếng Việt + English, chính sách kiểm thử), mẫu Issue báo lỗi/đề xuất, hồ sơ OpenSSF Best Practices
+  `docs/certification/`. Phần English của README/SECURITY thêm cách dựng/kiểm thử và thời hạn phản hồi lỗ hổng.
+
+### Đổi
+
+- Fuzz (CI + `fuzz/run.sh`) dựng với debug assertions và kiểm tràn số (`cargo fuzz ... -O -a`).
+
 ## [0.11.0] - 04/12/2026
 
 ### Thay đổi
