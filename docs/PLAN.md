@@ -150,7 +150,8 @@ giải mã từng khối). Đo (`bo_nho_dinh_tep_1gib`, release): ghi/bung 1 GiB
 
 - [x] Chỉ đọc, đọc/ghi, giới hạn theo bảng; kiểm ở bên NHẬN, gồm cả tài liệu Automerge; thiết bị cũ giữ quyền đọc/ghi - ADR-0008, `THREAT_MODEL.md` 3.3
 - [x] Có ở Rust, C ABI/.NET, Dart (04/12/2026: test lõi + `Node` qua mTLS, C ABI, smoke .NET, `flutter test`; fuzz `sync_session` phủ cả ba quyền)
-- [ ] Phát hành `0.12.0` sau khi N1a-N1c xong: fuzz dài `./fuzz/run.sh 1800` trước, đổi phiên bản ở smoke .NET + test Dart
+- [x] Phát hành `0.12.0` sau khi N1a-N1c xong: fuzz dài `./fuzz/run.sh 1800` trước, đổi phiên bản ở smoke .NET + test Dart
+      (05/12/2026: 6 đích × 1800 giây sạch, ~346 triệu lượt; `cargo test`, smoke .NET, `flutter test` đạt)
 
 ## Phase N2-N6 (phiếu DP-0007 mục 2 - chi tiết ở phiếu, chép vào đây khi mở từng Phase)
 

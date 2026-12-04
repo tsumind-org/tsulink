@@ -14,9 +14,8 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: phát hành **0.12.0** (mục cuối Phase N1c, `docs/PLAN.md`): fuzz dài `./fuzz/run.sh 1800` (6 đích ≈ 3 giờ,
-> chạy nền), đổi phiên bản `0.11.0` → `0.12.0` ở crate + smoke .NET + test Dart, CHANGELOG, thẻ + Release; phiếu `HD` cho tsutmylink (nên
-> chuyển `open_with_store_encrypted` - `devices.json` của họ đang rõ; có `set_device_access`) và sound-db. Sau đó Phase N2.
+> **Bước tiếp (phiên sau)**: phiếu `HD` cho tsutmylink (nên chuyển `open_with_store_encrypted` - `devices.json` của họ đang rõ;
+> có `set_device_access`) và sound-db nếu chưa gửi; rồi Phase N2 (hậu lượng tử `X25519MLKEM768` - lập phương án bằng Opus, ADR có số đo).
 > Phase P6 chờ 👤 thử thật hai máy, không chặn N1-N6.
 
 ## Chờ chủ dự án
@@ -27,6 +26,9 @@
   lần chạy CI mới nhất trên `main` (artifact 14 ngày), dán nhật ký hai máy vào phiếu TL1.
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 05/12/2026 - Phát hành 0.12.0 (cuối Phase N1c, DP-0007): N1a + N1b + N1c. Fuzz dài `./fuzz/run.sh 1800` 6 đích sạch (~346 triệu
+  lượt); phiên bản ở 4 crate + .NET + Dart + smoke; CHANGELOG, README.
 
 - 04/12/2026 - Phase N1c (DP-0007): quyền theo thiết bị ADR-0008 (`read_write` mặc định/`read_only`/`limited` bảng + mã tài liệu), kiểm ở
   bên NHẬN theo vân tay mTLS, không đổi giao thức; tài liệu ngoài quyền đồng bộ trên bản nháp rồi bỏ; ghép lại giữ quyền; nâng quyền đặt
