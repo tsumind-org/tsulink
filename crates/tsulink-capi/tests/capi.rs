@@ -195,7 +195,33 @@ fn ghep_doi_qr_dong_bo_va_doc_lai_qua_c_abi() {
     assert!(take(ch).unwrap().contains("\"seq\":1"));
     let mut devs = null_mut();
     ok(unsafe { tsulink_node_devices(a.node, &mut devs) });
-    assert!(take(devs).unwrap().contains(&fb));
+    let devs = take(devs).unwrap();
+    assert!(devs.contains(&fb));
+    assert!(devs.contains(r#""access":{"mode":"read_write"}"#));
+    // Quyền theo thiết bị (ADR-0008).
+    let mut found = -1;
+    let acc = c(r#"{"mode":"limited","tables":["chi"],"docs":[]}"#);
+    ok(unsafe {
+        tsulink_node_set_device_access(a.node, c(&fb).as_ptr(), acc.as_ptr(), &mut found)
+    });
+    assert_eq!(found, 1);
+    let mut devs = null_mut();
+    ok(unsafe { tsulink_node_devices(a.node, &mut devs) });
+    assert!(
+        take(devs)
+            .unwrap()
+            .contains(r#""mode":"limited","tables":["chi"]"#)
+    );
+    let ro = c(r#"{"mode":"read_only"}"#);
+    ok(unsafe {
+        tsulink_node_set_device_access(a.node, c(&"C".repeat(64)).as_ptr(), ro.as_ptr(), &mut found)
+    });
+    assert_eq!(found, 0);
+    let bad = c(r#"{"mode":"admin"}"#);
+    let rc = unsafe {
+        tsulink_node_set_device_access(a.node, c(&fb).as_ptr(), bad.as_ptr(), &mut found)
+    };
+    assert_eq!(rc, 21);
 }
 
 #[test]

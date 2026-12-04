@@ -7,7 +7,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `addr`, `invalid`, `progress_of`, `tok`, `token`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`
 
 /// Phiên bản lõi Rust.
 String tsulinkVersion() => RustLib.instance.api.crateApiTsulinkVersion();
@@ -152,6 +152,10 @@ abstract class LinkNode implements RustOpaqueInterface {
   /// Gỡ thiết bị.
   Future<bool> removeDevice({required String fingerprint});
 
+  /// Đặt quyền GHI của thiết bị ở máy này (ADR-0008); `false` nếu không có thiết bị đó. Đổi quyền ⇒ phiên kế tiếp tải
+  /// lại nhật ký của thiết bị đó từ đầu.
+  Future<bool> setDeviceAccess({required String fingerprint, required LinkAccess access});
+
   /// Bắt đầu khám phá thiết bị cùng app.
   Future<LinkDiscovery> startDiscovery();
 
@@ -196,6 +200,44 @@ abstract class LinkSas implements RustOpaqueInterface {
 
   /// Vân tay máy kia.
   String get peerFingerprint;
+}
+
+/// Quyền GHI của một thiết bị ở máy này, kiểm ở bên NHẬN (ADR-0008). `tables`/`docs` chỉ dùng khi `mode` = `limited`.
+class LinkAccess {
+  /// Kiểu quyền.
+  final LinkAccessMode mode;
+
+  /// Bảng được ghi.
+  final List<String> tables;
+
+  /// Mã tài liệu Automerge được ghi.
+  final List<String> docs;
+
+  const LinkAccess({required this.mode, required this.tables, required this.docs});
+
+  @override
+  int get hashCode => mode.hashCode ^ tables.hashCode ^ docs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LinkAccess &&
+          runtimeType == other.runtimeType &&
+          mode == other.mode &&
+          tables == other.tables &&
+          docs == other.docs;
+}
+
+/// Kiểu quyền GHI của một thiết bị (ADR-0008).
+enum LinkAccessMode {
+  /// Nhận mọi bản ghi, mọi tài liệu (mặc định).
+  readWrite,
+
+  /// Không nhận bản ghi hay thay đổi tài liệu nào.
+  readOnly,
+
+  /// Chỉ nhận bản ghi của `tables` và thay đổi của tài liệu có mã trong `docs`.
+  limited,
 }
 
 /// Một thay đổi trong nhật ký máy này.
@@ -246,10 +288,19 @@ class LinkDevice {
   /// Lần đồng bộ gần nhất (giây Unix).
   final PlatformInt64 lastSyncAt;
 
-  const LinkDevice({required this.fingerprint, required this.alias, required this.pairedAt, required this.lastSyncAt});
+  /// Máy này nhận gì từ thiết bị đó (ADR-0008).
+  final LinkAccess access;
+
+  const LinkDevice({
+    required this.fingerprint,
+    required this.alias,
+    required this.pairedAt,
+    required this.lastSyncAt,
+    required this.access,
+  });
 
   @override
-  int get hashCode => fingerprint.hashCode ^ alias.hashCode ^ pairedAt.hashCode ^ lastSyncAt.hashCode;
+  int get hashCode => fingerprint.hashCode ^ alias.hashCode ^ pairedAt.hashCode ^ lastSyncAt.hashCode ^ access.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -259,7 +310,8 @@ class LinkDevice {
           fingerprint == other.fingerprint &&
           alias == other.alias &&
           pairedAt == other.pairedAt &&
-          lastSyncAt == other.lastSyncAt;
+          lastSyncAt == other.lastSyncAt &&
+          access == other.access;
 }
 
 /// Lỗi trả về Dart.

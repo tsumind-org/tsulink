@@ -606,6 +606,7 @@ async fn chuyen_node_ro_sang_ma_hoa_giu_du_lieu_va_tep() {
                 alias: "Máy B".into(),
                 paired_at: 1,
                 last_sync_at: 1,
+                access: crate::devices::Access::ReadWrite,
             })
             .unwrap();
         (h, n.fingerprint().to_owned())
@@ -668,6 +669,7 @@ async fn kho_cua_app_ma_hoa_phan_con_lai() {
             alias: "Máy C".into(),
             paired_at: 1,
             last_sync_at: 1,
+            access: crate::devices::Access::ReadWrite,
         })
         .unwrap();
     let data = d.join("data");
@@ -749,4 +751,96 @@ async fn dong_bo_ma_hoa_voi_ro() {
 #[tokio::test(flavor = "multi_thread")]
 async fn dong_bo_ma_hoa_voi_ma_hoa() {
     dong_bo_ma_hoa_voi(true).await;
+}
+
+/// B nghe một phiên, A gọi; trả (báo cáo A, báo cáo B).
+async fn sync_once(a: &Arc<Node>, b: &Arc<Node>, ip: IpAddr) -> (SyncReport, SyncReport) {
+    let l = b.listen(0).await.unwrap();
+    let port = l.port().await.unwrap();
+    let srv = tokio::spawn(async move { l.serve_one(vec![], None, None).await });
+    let rep = a
+        .sync_with(
+            b.fingerprint().to_owned(),
+            SocketAddr::new(ip, port),
+            vec![],
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+    (rep, srv.await.unwrap().unwrap().report)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn quyen_theo_thiet_bi_kiem_o_ben_nhan() {
+    let Some(ip) = lan_ip() else { return };
+    let (da, db) = (tmp("qa"), tmp("qb"));
+    let (a, b) = (node(&da, "Máy A", 3), node(&db, "Máy B", 3));
+    pair_qr(&a, &b, ip).await;
+    let (fa, fb) = (a.fingerprint().to_owned(), b.fingerprint().to_owned());
+    assert_eq!(
+        b.devices()[0].access,
+        Access::ReadWrite,
+        "ghép mới: đọc/ghi"
+    );
+    assert!(
+        !b.set_device_access(&"C".repeat(64), Access::ReadOnly)
+            .unwrap()
+    );
+    assert!(matches!(
+        b.set_device_access(
+            &fa,
+            Access::Limited {
+                tables: vec![String::new()],
+                docs: vec![]
+            }
+        ),
+        Err(Error::InvalidInput(_))
+    ));
+
+    // B coi A là chỉ đọc (B là bên NGHE - kiểm theo vân tay mTLS của kết nối vào).
+    assert!(b.set_device_access(&fa, Access::ReadOnly).unwrap());
+    a.write("chi", "a1", json!(1)).unwrap();
+    let mut am = AutoCommit::new();
+    {
+        use automerge::transaction::Transactable;
+        am.put(automerge::ROOT, "ghi_chu", "từ A").unwrap();
+    }
+    a.doc_merge("so-tay", &am.save()).await.unwrap();
+    b.write("chi", "b1", json!(2)).unwrap();
+    // A coi B chỉ được ghi bảng `chi`.
+    a.set_device_access(
+        &fb,
+        Access::Limited {
+            tables: vec!["chi".into()],
+            docs: vec![],
+        },
+    )
+    .unwrap();
+    b.write("thu", "b2", json!(3)).unwrap();
+    let (ra, rb) = sync_once(&a, &b, ip).await;
+    assert_eq!((ra.rows, rb.rows, rb.docs), (1, 0, 0));
+    assert_eq!(a.read("chi", "b1"), Some(json!(2)));
+    assert_eq!(a.read("thu", "b2"), None);
+    assert_eq!(b.read("chi", "a1"), None);
+    assert!(b.doc_ids().await.is_empty(), "B không giữ tài liệu của A");
+
+    // Mở lại B: quyền còn trên đĩa; ghép đôi lại không nâng quyền.
+    drop(b);
+    let b = node(&db, "Máy B", 3);
+    assert_eq!(b.devices()[0].access, Access::ReadOnly);
+    pair_qr(&a, &b, ip).await;
+    assert_eq!(b.devices()[0].access, Access::ReadOnly);
+    let (_, rb) = sync_once(&a, &b, ip).await;
+    assert_eq!(rb.rows, 0);
+
+    // Nâng quyền ⇒ con trỏ đặt lại, bản ghi + tài liệu từng bị bỏ về đủ.
+    assert!(b.set_device_access(&fa, Access::ReadWrite).unwrap());
+    let (_, rb) = sync_once(&a, &b, ip).await;
+    assert_eq!((rb.rows, rb.docs), (1, 1));
+    assert_eq!(b.read("chi", "a1"), Some(json!(1)));
+    assert_eq!(b.doc_ids().await, vec!["so-tay".to_owned()]);
+    for d in [da, db] {
+        std::fs::remove_dir_all(d).unwrap();
+    }
 }

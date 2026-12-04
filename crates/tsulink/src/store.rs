@@ -904,6 +904,7 @@ mod tests {
             alias: "Máy A".into(),
             paired_at: 1,
             last_sync_at: 1,
+            access: crate::devices::Access::ReadWrite,
         };
         {
             let s = FileDeviceStore::open(&d).unwrap();
@@ -931,6 +932,7 @@ mod tests {
             alias: format!("Máy {c}"),
             paired_at: 1,
             last_sync_at: 1,
+            access: crate::devices::Access::ReadWrite,
         }
     }
 

@@ -18,7 +18,7 @@
 //! - **Huỷ**: các thao tác chờ lâu nhận [`CancelToken`]; huỷ ⇒ [`Error::Cancelled`], dữ liệu cục bộ không hỏng
 //!   (ADR-0004 mục 8).
 
-use crate::devices::{DeviceStore, PairedDevice, PinsFromStore};
+use crate::devices::{Access, DeviceStore, PairedDevice, PinsFromStore};
 use crate::discovery::{Announcement, DiscoveredPeer, Discovery};
 use crate::identity::DeviceIdentity;
 use crate::session::{AttemptLimiter, PairingHost, SasSession};
@@ -26,7 +26,7 @@ use crate::store::{DocStore, Docs, FileDeviceStore, FileRowStore, sync_dir};
 use crate::sync::automerge::AutoCommit;
 use crate::sync::file::{self, BlobFormat, Manifest, is_valid_hash};
 use crate::sync::hlc::Hlc;
-use crate::sync::table::{Replica, RowStore};
+use crate::sync::table::{Cursor, Replica, RowStore};
 use crate::sync::{FileProvider, Role, SyncConfig, SyncData, SyncReport};
 use crate::transport::{Listener, connect};
 use crate::vault::{self, BlobKey, StorageKey, Vault};
@@ -573,6 +573,31 @@ impl Node {
         self.devices.remove(fingerprint)
     }
 
+    /// Đặt quyền GHI của thiết bị `fingerprint` ở máy này (ADR-0008); trả `false` nếu không có thiết bị đó. Đổi quyền thực
+    /// sự ⇒ đặt lại con trỏ nhật ký của thiết bị đó: phiên kế tiếp tải lại từ đầu và gộp các bản ghi trước đây bị bỏ.
+    pub fn set_device_access(&self, fingerprint: &str, access: Access) -> Result<bool, Error> {
+        access.validate()?;
+        let Some(mut d) = self.devices.get(fingerprint) else {
+            return Ok(false);
+        };
+        if d.access == access {
+            return Ok(true);
+        }
+        // Con trỏ trước, quyền sau: tắt giữa chừng thì chỉ tải lại thừa, không bỏ sót bản ghi.
+        if self.replica.store().cursor(fingerprint).is_some() {
+            self.replica.store().set_cursor(
+                fingerprint,
+                Cursor {
+                    log: String::new(),
+                    seq: 0,
+                },
+            )?;
+        }
+        d.access = access;
+        self.devices.upsert(d)?;
+        Ok(true)
+    }
+
     /// Gỡ thiết bị không đồng bộ quá 180 ngày.
     pub fn prune_stale_devices(&self) -> Result<usize, Error> {
         self.devices.prune_stale(now().0)
@@ -705,6 +730,11 @@ impl Node {
             schema_version: self.cfg.schema_version,
         };
         let mut progress = progress.unwrap_or_else(|| Box::new(|_: &str, _, _| {}));
+        // Quyền theo vân tay mTLS của kết nối, đọc lúc bắt đầu phiên (ADR-0008). Không có (vừa bị gỡ) ⇒ không nhận gì.
+        let access = self
+            .devices
+            .get(peer)
+            .map_or(Access::ReadOnly, |d| d.access);
         let mut slot = self.docs.lock().await;
         let mut docs = self.take_docs(&mut slot)?;
         let rep = crate::sync::run(
@@ -717,6 +747,7 @@ impl Node {
                 docs: &mut docs,
                 files: &provider,
                 wanted: wanted_paths,
+                access,
             },
             now().1,
             &mut *progress,

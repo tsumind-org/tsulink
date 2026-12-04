@@ -67,7 +67,9 @@ Giả định: thiết bị bên kia đã ghép đôi nhưng có thể bị chi�
 
 | Mối | Kịch bản | Biện pháp | Còn lại |
 | --- | --- | --- | --- |
-| T | Gửi bản ghi ghi đè dữ liệu | LWW theo HLC là thiết kế (thiết bị ghép đôi được tin để ghi); bia mộ 180 ngày | Thiết bị bị chiếm sửa/xoá được dữ liệu - giới hạn bởi gỡ ghép đôi |
+| T | Gửi bản ghi ghi đè dữ liệu | LWW theo HLC; bia mộ 180 ngày. Quyền theo thiết bị (ADR-0008, 0.12.0): `read_only`/`limited` ⇒ bên NHẬN bỏ bản ghi ngoài quyền, kiểm theo vân tay mTLS của kết nối (không theo `hlc.node` tự khai) | Thiết bị `read_write` (mặc định, cả thiết bị cũ) bị chiếm sửa/xoá được dữ liệu - app hạ quyền hoặc gỡ ghép đôi |
+| T | Sửa tài liệu Automerge từ máy không được ghi | Tài liệu ngoài quyền đồng bộ trên bản nháp rồi bỏ (ADR-0008) ⇒ máy kia vẫn nhận thay đổi của máy này, máy này không giữ gì của máy kia, không tạo tài liệu theo mã máy kia khai | Máy chỉ đọc vẫn tốn băng thông/bộ nhớ như máy đọc/ghi |
+| E | Nâng quyền | Quyền lưu ở kho thiết bị (kho mã hoá ADR-0007 có xác thực); ghép đôi lại cùng vân tay giữ quyền cũ; chỉ `Node::set_device_access` của app đổi được | Kho rõ: ai ghi được thư mục dữ liệu thì sửa được (như dòng `devices.json` ở 3.5) |
 | T | Tệp nhận về bị tráo | Bảng khối BLAKE3 1 MiB, tệp chỉ thay khi đủ khối và khớp; ghi tệp tạm rồi đổi tên | - |
 | T | Đường dẫn trong tin tệp thoát thư mục | App chọn đường lưu (`wanted`); bên kia chỉ gửi BLAKE3 | - |
 | D | Khung khổng lồ / lồng sâu / vòng lặp | Trần khung: 64 KiB (ghép đôi), 1 MiB (lô bản ghi), 32 MiB (`MAX_BLOB`); ≤ 512 bản ghi/lô; ≤ 64 vòng Automerge/tài liệu; chờ mỗi tin ≤ 60 giây; `serde_json` giới hạn độ sâu 128 | Bộ nhớ đỉnh ~ 32 MiB/khung từ thiết bị đã ghép đôi |

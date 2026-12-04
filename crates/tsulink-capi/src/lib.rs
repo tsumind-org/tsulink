@@ -753,7 +753,8 @@ pub unsafe extern "C" fn tsulink_node_file_export(
     })
 }
 
-/// Thiết bị đã ghép đôi, mảng JSON `{fingerprint,alias,paired_at,last_sync_at}`.
+/// Thiết bị đã ghép đôi, mảng JSON `{fingerprint,alias,paired_at,last_sync_at,access}` (`access` như
+/// [`tsulink_node_set_device_access`]).
 ///
 /// # Safety
 /// `n` còn sống; `out` ghi được.
@@ -783,6 +784,35 @@ pub unsafe extern "C" fn tsulink_node_remove_device(
         let r = i32::from(n.0.remove_device(fp)?);
         // SAFETY: hợp đồng.
         unsafe { put(removed, r) }
+    })
+}
+
+/// Đặt quyền GHI của thiết bị ở máy này (ADR-0008). `access_json`: `{"mode":"read_write"}`, `{"mode":"read_only"}` hoặc
+/// `{"mode":"limited","tables":[...],"docs":[...]}`. `*found` = 1 nếu có thiết bị đó. Sai khuôn/giới hạn ⇒ mã `InvalidInput`.
+///
+/// # Safety
+/// Con trỏ vào hợp lệ; `found` ghi được.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tsulink_node_set_device_access(
+    n: *const TsulinkNode,
+    fingerprint: *const c_char,
+    access_json: *const c_char,
+    found: *mut i32,
+) -> i32 {
+    guard(|| {
+        // SAFETY: hợp đồng.
+        let (n, fp, acc) = unsafe {
+            (
+                handle(n, "node")?,
+                cstr(fingerprint, "fingerprint")?,
+                cstr(access_json, "access_json")?,
+            )
+        };
+        let access: tsulink_core::devices::Access =
+            serde_json::from_str(acc).map_err(|_| Error::InvalidInput("access JSON"))?;
+        let r = i32::from(n.0.set_device_access(fp, access)?);
+        // SAFETY: hợp đồng.
+        unsafe { put(found, r) }
     })
 }
 

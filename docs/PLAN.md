@@ -144,12 +144,13 @@ giải mã từng khối). Đo (`bo_nho_dinh_tep_1gib`, release): ghi/bung 1 GiB
 - [x] ADR-0007 + `THREAT_MODEL.md` bản 4 trước mã: khoá 32 byte do app lấy từ kho khoá hệ điều hành; `vault.json` + đầu tệp `TLKV` có phiên bản + tên thuật toán
 - [x] Mã hoá có xác thực `rows.tlk`, `rows-meta.tlk`, `devices.tlk`, `docs/*.tlk`, `blobs/*.tlk` (XChaCha20-Poly1305, khoá con BLAKE3); sửa tệp hay chèn vân tay bị phát hiện
 - [x] Chuyển dữ liệu cũ không mất mát (dừng ở mọi tổ hợp bước vẫn mở lại được); `file_path` ở kho mã hoá trả rỗng, thêm `file_has`/`file_export` - đối chiếu app: chưa app nào dùng `file_path` (tsutmylink `open_with_store`, sound-db chỉ `tsubak`)
-- [ ] Có ở Rust, C ABI/.NET, Dart; tiêu chí: test sửa từng loại tệp đều bị phát hiện, CI xanh, PR gộp
+- [x] Có ở Rust, C ABI/.NET, Dart; tiêu chí: test sửa từng loại tệp đều bị phát hiện, CI xanh, PR gộp (PR #44)
 
 ## Phase N1c - quyền theo thiết bị (phiếu DP-0007 N1)
 
-- [ ] Chỉ đọc, đọc/ghi, giới hạn theo bảng; kiểm ở bên NHẬN, gồm cả tài liệu Automerge; thiết bị cũ giữ quyền đọc/ghi
-- [ ] Có ở Rust, C ABI/.NET, Dart; phát hành `0.12.0` sau khi N1a-N1c xong (fuzz dài trước phát hành)
+- [x] Chỉ đọc, đọc/ghi, giới hạn theo bảng; kiểm ở bên NHẬN, gồm cả tài liệu Automerge; thiết bị cũ giữ quyền đọc/ghi - ADR-0008, `THREAT_MODEL.md` 3.3
+- [x] Có ở Rust, C ABI/.NET, Dart (04/12/2026: test lõi + `Node` qua mTLS, C ABI, smoke .NET, `flutter test`; fuzz `sync_session` phủ cả ba quyền)
+- [ ] Phát hành `0.12.0` sau khi N1a-N1c xong: fuzz dài `./fuzz/run.sh 1800` trước, đổi phiên bản ở smoke .NET + test Dart
 
 ## Phase N2-N6 (phiếu DP-0007 mục 2 - chi tiết ở phiếu, chép vào đây khi mở từng Phase)
 

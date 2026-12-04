@@ -49,6 +49,8 @@ internal static unsafe partial class Native
     [LibraryImport(Lib)] internal static partial int tsulink_node_devices(nint n, out nint json);
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     internal static partial int tsulink_node_remove_device(nint n, string fingerprint, out int removed);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int tsulink_node_set_device_access(nint n, string fingerprint, string accessJson, out int found);
     [LibraryImport(Lib)] internal static partial int tsulink_node_prune_stale_devices(nint n, out ulong count);
 
     [LibraryImport(Lib)] internal static partial int tsulink_pairing_host_open(nint n, ushort port, out nint host);

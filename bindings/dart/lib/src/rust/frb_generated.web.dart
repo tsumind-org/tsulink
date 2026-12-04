@@ -130,6 +130,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_bool(dynamic raw);
 
   @protected
+  LinkAccess dco_decode_box_autoadd_link_access(dynamic raw);
+
+  @protected
   LinkIdentity dco_decode_box_autoadd_link_identity(dynamic raw);
 
   @protected
@@ -149,6 +152,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64 dco_decode_isize(dynamic raw);
+
+  @protected
+  LinkAccess dco_decode_link_access(dynamic raw);
+
+  @protected
+  LinkAccessMode dco_decode_link_access_mode(dynamic raw);
 
   @protected
   LinkChange dco_decode_link_change(dynamic raw);
@@ -349,6 +358,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
+  LinkAccess sse_decode_box_autoadd_link_access(SseDeserializer deserializer);
+
+  @protected
   LinkIdentity sse_decode_box_autoadd_link_identity(SseDeserializer deserializer);
 
   @protected
@@ -368,6 +380,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64 sse_decode_isize(SseDeserializer deserializer);
+
+  @protected
+  LinkAccess sse_decode_link_access(SseDeserializer deserializer);
+
+  @protected
+  LinkAccessMode sse_decode_link_access_mode(SseDeserializer deserializer);
 
   @protected
   LinkChange sse_decode_link_change(SseDeserializer deserializer);
@@ -598,6 +616,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_link_access(LinkAccess self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_link_identity(LinkIdentity self, SseSerializer serializer);
 
   @protected
@@ -617,6 +638,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_isize(PlatformInt64 self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_link_access(LinkAccess self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_link_access_mode(LinkAccessMode self, SseSerializer serializer);
 
   @protected
   void sse_encode_link_change(LinkChange self, SseSerializer serializer);

@@ -74,6 +74,20 @@ using (var b = TsulinkNode.Open(Path.Combine(root, "b"), "qulythuchi", "Máy B",
         Check(a.Read("chi", "1") == """{"so_tien":250}""", "đọc bản ghi nhận về");
         Check(a.FilePath(hash) is { } p && new FileInfo(p).Length == 1_300_000, "tệp nhận đủ");
         Check(a.ChangesAfter(0).Single().Value?.GetProperty("so_tien").GetInt32() == 250, "nhật ký thay đổi");
+
+        // Quyền theo thiết bị (ADR-0008): B coi A chỉ đọc ⇒ không nhận bản ghi của A.
+        Check(b.Devices().Single().Access?.Mode == "read_write", "quyền: ghép mới đọc/ghi");
+        Check(b.SetDeviceAccess(a.Fingerprint, DeviceAccess.ReadOnly), "quyền: đặt chỉ đọc");
+        Check(b.Devices().Single().Access?.Mode == "read_only", "quyền: lưu chỉ đọc");
+        Check(!b.SetDeviceAccess(new string('C', 64), DeviceAccess.ReadOnly), "quyền: thiết bị không có");
+        a.Write("chi", "2", """{"so_tien":1}""");
+        using var l2 = b.Listen();
+        var served2 = l2.ServeOneAsync();
+        await a.SyncWithAsync(b.Fingerprint, $"{ip}:{l2.Port}", []);
+        var srv2 = await served2;
+        Check(srv2.Report.Rows == 0 && b.Read("chi", "2") is null, "quyền: B không nhận bản ghi của máy chỉ đọc");
+        Check(b.SetDeviceAccess(a.Fingerprint, DeviceAccess.Limited(["chi"])), "quyền: giới hạn bảng");
+        Check(b.Devices().Single().Access?.Tables?.SequenceEqual(["chi"]) == true, "quyền: lưu bảng giới hạn");
     }
 }
 // ---- Kho mã hoá (ADR-0007): mở bằng khoá, tệp nhập/xuất, chặn mở không khoá / sai khoá.

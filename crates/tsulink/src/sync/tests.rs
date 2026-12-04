@@ -2,7 +2,7 @@
 //! thời; đứt giữa chừng ⇒ nối lại, không nhân đôi; lược đồ khác ⇒ dừng. Thêm: Automerge, tệp khối BLAKE3, chạy thật
 //! trên mTLS `tsulink/1`.
 
-use super::table::{InMemoryRowStore, Replica, RowStore};
+use super::table::{Cursor, InMemoryRowStore, Replica, RowStore};
 use super::*;
 use automerge::transaction::Transactable;
 use automerge::{ROOT, ReadDoc};
@@ -268,7 +268,8 @@ async fn khac_luoc_do_thi_run_khong_dong_du_lieu() {
                 replica: &a,
                 docs: &mut da,
                 files: &fa,
-                wanted: vec![]
+                wanted: vec![],
+                access: Access::ReadWrite,
             },
             NOW,
             &mut pa
@@ -282,7 +283,8 @@ async fn khac_luoc_do_thi_run_khong_dong_du_lieu() {
                 replica: &b,
                 docs: &mut db,
                 files: &fb,
-                wanted: vec![]
+                wanted: vec![],
+                access: Access::ReadWrite,
             },
             NOW,
             &mut pb
@@ -538,6 +540,7 @@ async fn tron_phien_tren_mtls_tsulink_1() {
                 docs: &mut docs,
                 files: &files,
                 wanted: vec![],
+                access: Access::ReadWrite,
             },
             NOW,
             &mut |_, _, _| {},
@@ -560,6 +563,7 @@ async fn tron_phien_tren_mtls_tsulink_1() {
             docs: &mut docs,
             files: &no_files(),
             wanted: vec![(file::hash_hex(&anh), dest.clone())],
+            access: Access::ReadWrite,
         },
         NOW,
         &mut |_, _, _| {},
@@ -692,4 +696,137 @@ async fn tep_vao_kho_ma_hoa_dut_giua_chung_noi_lai_tep_do_la_ban_ma() {
     );
     s.unwrap();
     assert_eq!(r.unwrap(), None);
+}
+
+// ---- Quyền theo thiết bị (ADR-0008) ----
+
+fn limited(tables: &[&str], docs: &[&str]) -> Access {
+    Access::Limited {
+        tables: tables.iter().map(|s| s.to_string()).collect(),
+        docs: docs.iter().map(|s| s.to_string()).collect(),
+    }
+}
+
+/// A kéo từ B theo `access`, B kéo từ A với quyền đọc/ghi.
+async fn sync_rows_access(
+    a: &Replica<InMemoryRowStore>,
+    b: &Replica<InMemoryRowStore>,
+    access: &Access,
+) -> (usize, usize) {
+    let (mut x, mut y) = pipe();
+    let fa = async {
+        let n = pull_rows_with(&mut x, a, FP_B, NOW, access).await.unwrap();
+        serve_rows(&mut x, a).await.unwrap();
+        n
+    };
+    let fb = async {
+        serve_rows(&mut y, b).await.unwrap();
+        pull_rows(&mut y, b, FP_A, NOW).await.unwrap()
+    };
+    tokio::join!(fa, fb)
+}
+
+#[tokio::test]
+async fn quyen_gioi_han_bang_bo_ban_ghi_ngoai_quyen_con_tro_van_tien() {
+    let a = replica(FP_A);
+    let b = replica(FP_B);
+    a.write("notes", "a1", json!("cua A"), NOW).unwrap();
+    b.write("notes", "n1", json!("ghi chu"), NOW).unwrap();
+    b.write("accounts", "k1", json!({"so_du": 1}), NOW).unwrap();
+    b.delete("accounts", "k0", NOW).unwrap();
+    // A chỉ nhận bảng `notes` từ B; B vẫn nhận đủ từ A (máy này luôn GỬI đủ).
+    assert_eq!(
+        sync_rows_access(&a, &b, &limited(&["notes"], &[])).await,
+        (1, 1)
+    );
+    assert_eq!(a.read("notes", "n1"), Some(json!("ghi chu")));
+    assert_eq!(a.read("accounts", "k1"), None);
+    assert_eq!(
+        a.store().get("accounts", "k0"),
+        None,
+        "bia mộ cùng luật bảng"
+    );
+    assert_eq!(b.read("notes", "a1"), Some(json!("cua A")));
+    // Con trỏ tiến qua cả bản ghi bị bỏ ⇒ lần sau không tải lại.
+    assert_eq!(a.store().cursor(FP_B).unwrap().seq, 3);
+    assert_eq!(sync_rows_access(&a, &b, &Access::ReadOnly).await, (0, 0));
+    // Chỉ đọc: sửa mới của B không vào A.
+    b.write("notes", "n1", json!("B sua"), NOW + 1).unwrap();
+    assert_eq!(sync_rows_access(&a, &b, &Access::ReadOnly).await, (0, 0));
+    assert_eq!(a.read("notes", "n1"), Some(json!("ghi chu")));
+    // Nâng quyền + đặt lại con trỏ (như `Node::set_device_access`) ⇒ các bản ghi từng bị bỏ về đủ.
+    a.store()
+        .set_cursor(
+            FP_B,
+            Cursor {
+                log: String::new(),
+                seq: 0,
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        sync_rows_access(&a, &b, &Access::ReadWrite).await.0,
+        3,
+        "n1 mới, k1, bia mộ k0"
+    );
+    assert_eq!(a.read("notes", "n1"), Some(json!("B sua")));
+    assert_eq!(a.read("accounts", "k1"), Some(json!({"so_du": 1})));
+}
+
+#[tokio::test]
+async fn quyen_tai_lieu_ngoai_quyen_dong_bo_tren_ban_nhap() {
+    for role_a in [Role::Initiator, Role::Responder] {
+        let role_b = if role_a == Role::Initiator {
+            Role::Responder
+        } else {
+            Role::Initiator
+        };
+        let mut base = doc_with("chung");
+        let mut fork = base.fork();
+        base.put(ROOT, "a_sua", "tu A").unwrap();
+        fork.put(ROOT, "b_sua", "tu B").unwrap();
+        let mut so_chi_b = doc_with("so chi B");
+        let mut da = BTreeMap::from([("so-chi".to_string(), base)]);
+        let mut db = BTreeMap::from([
+            ("so-chi".to_string(), fork),
+            ("chi-co-o-b".to_string(), so_chi_b.fork()),
+        ]);
+        let a_heads = da.get_mut("so-chi").unwrap().get_heads();
+        // A coi B là chỉ đọc; chạy hai lần (lần hai: bên kia vẫn có thay đổi A không giữ ⇒ vẫn phải hội tụ).
+        for _ in 0..2 {
+            let (mut x, mut y) = pipe();
+            let (ra, rb) = tokio::join!(
+                sync_docs_with(&mut x, role_a, &mut da, &Access::ReadOnly),
+                sync_docs(&mut y, role_b, &mut db)
+            );
+            assert_eq!(ra.unwrap(), 0);
+            rb.unwrap();
+        }
+        assert_eq!(da.len(), 1, "không tạo tài liệu theo mã B khai");
+        let d = da.get_mut("so-chi").unwrap();
+        assert_eq!(d.get_heads(), a_heads, "tài liệu của A không đổi");
+        assert_eq!(doc_text(d, "b_sua"), None);
+        let d = db.get_mut("so-chi").unwrap();
+        assert_eq!(
+            doc_text(d, "a_sua").as_deref(),
+            Some("tu A"),
+            "B vẫn nhận của A"
+        );
+        assert_eq!(doc_text(d, "b_sua").as_deref(), Some("tu B"));
+
+        // Giới hạn chỉ `chi-co-o-b`: nhận tài liệu đó, `so-chi` vẫn đứng yên.
+        let only = limited(&[], &["chi-co-o-b"]);
+        let (mut x, mut y) = pipe();
+        let (ra, rb) = tokio::join!(
+            sync_docs_with(&mut x, role_a, &mut da, &only),
+            sync_docs(&mut y, role_b, &mut db)
+        );
+        assert_eq!(ra.unwrap(), 1);
+        rb.unwrap();
+        assert_eq!(
+            da.get_mut("chi-co-o-b").unwrap().get_heads(),
+            so_chi_b.get_heads()
+        );
+        assert_eq!(da.get_mut("so-chi").unwrap().get_heads(), a_heads);
+    }
 }
