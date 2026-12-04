@@ -1048,7 +1048,7 @@ dependencies = [
 
 [[package]]
 name = "tsubak"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "crc32fast",
  "dryoc",
@@ -1064,7 +1064,7 @@ dependencies = [
 
 [[package]]
 name = "tsulink"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "automerge",
  "base64",

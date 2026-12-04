@@ -4,6 +4,8 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ## [Chưa phát hành]
 
+## [0.12.0] - 04/12/2026
+
 ### Bảo mật
 
 - Quyền theo thiết bị (ADR-0008): mỗi thiết bị đã ghép đôi là đọc/ghi (mặc định, cả thiết bị ghép trước bản này), chỉ đọc,
