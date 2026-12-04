@@ -13,14 +13,14 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase RQ1 → KN10 → HH1 trong `docs/PLAN.md` (nếu phiên này chưa xong). Fuzz dài trước phát hành: `./fuzz/run.sh 1800`.
+> **Bước tiếp (phiên sau)**: thẻ `v0.11.0` (nếu #37 đã gộp) + dismiss Scorecard #3 → Phase HH1 trong `docs/PLAN.md` (nếu phiên này chưa xong). Fuzz dài trước phát hành: `./fuzz/run.sh 1800`.
 
 ## Chờ chủ dự án
 
 > ADR-0014 mục 2.5-2.6: chỉ việc nhóm B/C (cần người/thiết bị/đăng nhập).
 
 - [OWNER] 04/12/2026 - Approve/gộp PR bị lớp quyền Claude Code chặn (`[Undermining Oversight]`, ADR-0014 2.4) - agent KHÔNG lách.
-  Chủ dự án chạy (mỗi dòng RIÊNG, theo thứ tự; PR sau chỉ gộp khi CI xanh): gộp #35 (SYNC13) → #36 (RQ1) → PR KN10 → thẻ `v0.11.0`.
+  #35 (SYNC13) + #36 (RQ1) chủ dự án đã gộp 04/12/2026. Còn: gộp #37 (KN10) khi CI xanh → thẻ + Release `v0.11.0`.
   Hoặc thêm quy tắc hẹp qua `/permissions` theo mẫu `.standards/templates/claude-permissions.json`.
 
 - 👤 (C) P6 thử thật hai máy Android ↔ Windows theo `docs/THU_THAT.md`: tải artifact `tsulink-thu-apk` + `tsulink-thu-windows` của
