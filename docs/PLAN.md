@@ -120,7 +120,7 @@ giải mã từng khối). Đo (`bo_nho_dinh_tep_1gib`, release): ghi/bung 1 GiB
 - [x] Fuzz đích `tsubak_*` trỏ crate mới; 36 vector + test nhập/xuất/zip bom/đường dẫn thoát xanh
 - [x] Phiếu trả lời tsuguard (`KN-*` ở tsuguard; thẻ `v0.11.0` gắn khi PR gộp)
 - [x] Tiêu chí cục bộ: `cargo test --workspace`, clippy/fmt, `cargo tree -p tsubak` sạch, fuzz 15 giây/đích sạch, mã sinh Dart chỉ đổi chú thích
-- [ ] CI xanh, PR #37 gộp, thẻ + Release `v0.11.0` (gộp đang chờ quyền - `logs/STATE.md` mục Chờ chủ dự án)
+- [x] CI xanh, PR #37 gộp, thẻ + Release `v0.11.0` (04/12/2026)
 
 ## Phase HH1 - hồ sơ OpenSSF Best Practices (C1, phiếu HH1 mục 2)
 

@@ -3,7 +3,7 @@
 - **Mã phiếu**: 20261203-KN10
 - **Từ**: tsuguard (phiên `tsuguard`, Phase PK1) - **Đến**: tsulink
 - **Thời điểm**: 21:03 03/12/2026
-- **Trạng thái**: ĐÃ XỬ LÝ (chờ gộp PR)
+- **Trạng thái**: ĐÃ XỬ LÝ (04/12/2026, PR #37, thẻ `v0.11.0`)
 - **Ưu tiên / hạn**: vừa - không chặn (Tsu Guard đã chạy được bằng bản chép)
 - **AKB**: không
 
