@@ -5,6 +5,7 @@
 
 ## Hàng đợi task (làm từ trên xuống)
 
+- [ ] DP-0007 nâng cấp toàn diện: N1b → N1c → N2 → N3 → N4 → N5 → N6 (`docs/PLAN.md`), một ngữ cảnh một Phase
 - [ ] TL1 phase P6 (bước 6: test mục 10 LOCAL_SYNC + thử thật Android ↔ Windows); `tsumind-ui-flutter` màn "Đồng bộ thiết bị" dùng `bindings/dart` v0.6.0 (`logs/handover/20261125-TL1_khoi-tao-tsulink.md`) - kế hoạch phase ở mục "Phase" của phiếu
 
 ## Đang thực hiện
@@ -13,7 +14,9 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase P6 - chờ 👤 thử thật hai máy (dưới). Fuzz dài trước phát hành: `./fuzz/run.sh 1800`.
+> **Bước tiếp (phiên sau)**: Phase **N1b** - kho mã hoá trên đĩa (`docs/PLAN.md`, phiếu `DP-0007`): viết ADR + `THREAT_MODEL.md` 3.5 trước mã.
+> Bản sửa #42 + N1a đã ở `main`, chưa phát hành (thẻ mới nhất `v0.11.0`); phát hành `0.12.0` sau N1c, fuzz dài trước: `./fuzz/run.sh 1800`.
+> Phase P6 chờ 👤 thử thật hai máy, không chặn N1-N6.
 
 ## Chờ chủ dự án
 
@@ -24,6 +27,9 @@
 
 ## Đã hoàn thành (mới nhất trên cùng)
 
+- 04/12/2026 - Phase HD7 (phiếu HD-0007): bộ quy ước v13.29.0, tên cũ chỉ còn phần phải giữ. Phase N1a (DP-0007): `panic = "unwind"` +
+  `panic_guard` trên CI, `inbound.rs` bắt tay song song có trần, tài liệu Automerge nạp lại từ đĩa sau phiên bị ngắt, mã lỗi 23.
+- 04/12/2026 - PR #42: sự kiện tiến độ tới Dart đúng thứ tự (`bindings/dart/rust/src/ordered.rs`, AKB `ISS-20261204-1140-46a1`). PR #41 đã gộp.
 - 04/12/2026 - Trang chủ + mô tả repo trên GitHub chuyển sang `tsumind.com`/TsuLink (chủ dự án yêu cầu). Phiếu `HD-0006` gửi phiên điều phối:
   quy tắc tên miền/tên gọi TsuMIND cho mọi dự án.
 - 04/12/2026 - Sync bộ quy ước v13.24.1 (ci-cho sửa LO-0002; không phiếu con mới cho tsulink). Phase HH1: thêm `CONTRIBUTING.md`

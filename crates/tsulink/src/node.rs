@@ -58,7 +58,13 @@ where
     T: Send + 'static,
     F: Future<Output = Result<T, Error>> + Send + 'static,
 {
-    runtime()?.spawn(fut).await.map_err(|_| Error::Cancelled)?
+    runtime()?.spawn(fut).await.map_err(|e| {
+        if e.is_panic() {
+            Error::Internal
+        } else {
+            Error::Cancelled
+        }
+    })?
 }
 
 /// Chặn luồng hiện tại tới khi `fut` xong (cho C ABI; KHÔNG gọi từ trong runtime).
@@ -167,6 +173,8 @@ pub struct Change {
     pub hlc: Hlc,
 }
 
+type Docs = BTreeMap<String, AutoCommit>;
+
 /// Một thiết bị trong một app (xem tài liệu module).
 #[derive(Debug)]
 pub struct Node {
@@ -174,7 +182,9 @@ pub struct Node {
     identity: DeviceIdentity,
     replica: Replica<Arc<dyn RowStore>>,
     devices: Arc<FileDeviceStore>,
-    docs: Mutex<BTreeMap<String, AutoCommit>>,
+    /// `None` = bản trong bộ nhớ không còn đáng tin (phiên bị huỷ, hoảng hoặc ghi đĩa hỏng giữa chừng) ⇒ nạp lại từ đĩa.
+    /// Thao tác sửa lấy bản này RA, chỉ trả lại khi bộ nhớ và đĩa đã khớp.
+    docs: Mutex<Option<Docs>>,
     limiter: Mutex<AttemptLimiter>,
 }
 
@@ -224,27 +234,14 @@ impl Node {
         let docs_dir = cfg.data_dir.join("docs");
         std::fs::create_dir_all(&docs_dir).map_err(|e| Error::Io(e.kind()))?;
         std::fs::create_dir_all(cfg.data_dir.join("blobs")).map_err(|e| Error::Io(e.kind()))?;
-        let mut docs = BTreeMap::new();
-        for ent in std::fs::read_dir(&docs_dir).map_err(|e| Error::Io(e.kind()))? {
-            let p = ent.map_err(|e| Error::Io(e.kind()))?.path();
-            let (Some(stem), Some("automerge")) = (
-                p.file_stem().and_then(|s| s.to_str()),
-                p.extension().and_then(|s| s.to_str()),
-            ) else {
-                continue;
-            };
-            let Some(id) = unhex(stem) else { continue };
-            let bytes = std::fs::read(&p).map_err(|e| Error::Io(e.kind()))?;
-            let doc = AutoCommit::load(&bytes).map_err(|_| Error::Corrupt("tài liệu Automerge"))?;
-            docs.insert(id, doc);
-        }
+        let docs = load_docs(&docs_dir)?;
         let replica = Replica::new(identity.fingerprint(), store);
         Ok(Arc::new(Self {
             cfg,
             identity,
             replica,
             devices,
-            docs: Mutex::new(docs),
+            docs: Mutex::new(Some(docs)),
             limiter: Mutex::new(AttemptLimiter::default()),
         }))
     }
@@ -318,12 +315,18 @@ impl Node {
 
     /// Mã các tài liệu.
     pub async fn doc_ids(&self) -> Vec<String> {
-        self.docs.lock().await.keys().cloned().collect()
+        let mut slot = self.docs.lock().await;
+        let Ok(docs) = self.take_docs(&mut slot) else {
+            return Vec::new();
+        };
+        slot.insert(docs).keys().cloned().collect()
     }
 
     /// Bản lưu Automerge của tài liệu `id`.
     pub async fn doc_save(&self, id: &str) -> Option<Vec<u8>> {
-        self.docs.lock().await.get_mut(id).map(AutoCommit::save)
+        let mut slot = self.docs.lock().await;
+        let docs = self.take_docs(&mut slot).ok()?;
+        slot.insert(docs).get_mut(id).map(AutoCommit::save)
     }
 
     /// Gộp bản lưu/thay đổi Automerge `bytes` (do app sửa bằng thư viện Automerge của nó) vào tài liệu `id`.
@@ -331,12 +334,21 @@ impl Node {
         check_name(id, "doc id")?;
         let mut incoming =
             AutoCommit::load(bytes).map_err(|_| Error::InvalidInput("bản lưu Automerge"))?;
-        let mut docs = self.docs.lock().await;
+        let mut slot = self.docs.lock().await;
+        let mut docs = self.take_docs(&mut slot)?;
         let doc = docs.entry(id.to_owned()).or_insert_with(AutoCommit::new);
         doc.merge(&mut incoming)
             .map_err(|_| Error::InvalidInput("bản lưu Automerge"))?;
         let saved = doc.save();
-        write_atomic(&self.doc_path(id), &saved)
+        write_atomic(&self.doc_path(id), &saved)?;
+        *slot = Some(docs);
+        Ok(())
+    }
+
+    /// Lấy tài liệu ra khỏi ô, nạp lại từ đĩa nếu ô trống.
+    fn take_docs(&self, slot: &mut Option<Docs>) -> Result<Docs, Error> {
+        slot.take()
+            .map_or_else(|| load_docs(&self.cfg.data_dir.join("docs")), Ok)
     }
 
     fn doc_path(&self, id: &str) -> PathBuf {
@@ -346,7 +358,7 @@ impl Node {
             .join(format!("{}.automerge", hex(id.as_bytes())))
     }
 
-    async fn save_docs(&self, docs: &mut BTreeMap<String, AutoCommit>) -> Result<(), Error> {
+    async fn save_docs(&self, docs: &mut Docs) -> Result<(), Error> {
         for (id, d) in docs.iter_mut() {
             write_atomic(&self.doc_path(id), &d.save())?;
         }
@@ -544,7 +556,8 @@ impl Node {
             schema_version: self.cfg.schema_version,
         };
         let mut progress = progress.unwrap_or_else(|| Box::new(|_: &str, _, _| {}));
-        let mut docs = self.docs.lock().await;
+        let mut slot = self.docs.lock().await;
+        let mut docs = self.take_docs(&mut slot)?;
         let rep = crate::sync::run(
             s,
             role,
@@ -562,6 +575,8 @@ impl Node {
         .await;
         // Tài liệu đã gộp tới đâu thì lưu tới đó, kể cả khi phiên đứt giữa chừng.
         self.save_docs(&mut docs).await?;
+        *slot = Some(docs);
+        drop(slot);
         let rep = rep?;
         self.devices.touch(peer, now().0)?;
         Ok(rep)
@@ -582,6 +597,25 @@ impl Node {
             inner: Arc::new(Mutex::new(d)),
         })
     }
+}
+
+/// Đọc mọi tài liệu Automerge trong `dir`.
+fn load_docs(dir: &Path) -> Result<Docs, Error> {
+    let mut docs = Docs::new();
+    for ent in std::fs::read_dir(dir).map_err(|e| Error::Io(e.kind()))? {
+        let p = ent.map_err(|e| Error::Io(e.kind()))?.path();
+        let (Some(stem), Some("automerge")) = (
+            p.file_stem().and_then(|s| s.to_str()),
+            p.extension().and_then(|s| s.to_str()),
+        ) else {
+            continue;
+        };
+        let Some(id) = unhex(stem) else { continue };
+        let bytes = std::fs::read(&p).map_err(|e| Error::Io(e.kind()))?;
+        let doc = AutoCommit::load(&bytes).map_err(|_| Error::Corrupt("tài liệu Automerge"))?;
+        docs.insert(id, doc);
+    }
+    Ok(docs)
 }
 
 fn unhex(s: &str) -> Option<String> {

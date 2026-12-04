@@ -389,3 +389,31 @@ fn the_huy_node_dung_ca_tsubak() {
     assert!(!out.exists(), "huỷ không để lại tệp dở");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[tokio::test]
+async fn tac_vu_hoang_bao_loi_noi_bo_chu_khong_phai_da_huy() {
+    let r: Result<(), Error> = spawn(async { panic!("thử") }).await;
+    assert_eq!(r.unwrap_err(), Error::Internal);
+}
+
+/// Phiên đồng bộ bị huỷ/hoảng để lại ô tài liệu trống ⇒ lần dùng sau đọc lại từ đĩa, không mất và không ghi đè.
+#[tokio::test]
+async fn tai_lieu_nap_lai_tu_dia_sau_phien_bi_ngat() {
+    use crate::sync::automerge::{ROOT, ReadDoc, transaction::Transactable};
+    let dir = tmp("nap-lai");
+    let n = node(&dir, "A", 1);
+    let mut d = AutoCommit::new();
+    d.put(ROOT, "x", 1).unwrap();
+    n.doc_merge("ghi-chu", &d.save()).await.unwrap();
+
+    *n.docs.lock().await = None;
+    assert_eq!(n.doc_ids().await, ["ghi-chu"]);
+    *n.docs.lock().await = None;
+    d.put(ROOT, "y", 2).unwrap();
+    n.doc_merge("ghi-chu", &d.save()).await.unwrap();
+
+    let got = AutoCommit::load(&n.doc_save("ghi-chu").await.unwrap()).unwrap();
+    assert!(got.get(ROOT, "x").unwrap().is_some());
+    assert!(got.get(ROOT, "y").unwrap().is_some());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

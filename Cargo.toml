@@ -12,7 +12,8 @@ rust-version = "1.97"
 strip = "symbols"
 lto = "fat"
 codegen-units = 1
-panic = "abort"
+# PHẢI là unwind: `catch_unwind` ở biên C ABI và cầu Dart vô hiệu khi abort ⇒ một panic làm sập cả app (phiếu DP-0007 N1).
+panic = "unwind"
 debug = false
 
 # Argon2id 64 MiB ở chế độ debug chậm hàng chục giây - tối ưu phụ thuộc cả khi chạy test.

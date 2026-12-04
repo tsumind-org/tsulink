@@ -3,7 +3,7 @@
 > Mô hình mối đe doạ (STRIDE) cho thư viện `tsulink` theo `LANGUAGE_SELECTION.md` 5.2 điểm 5 và `SECURITY_BASELINE.md`.
 > Chuẩn giao thức: `.standards/docs/LOCAL_SYNC.md`. Cập nhật file này TRƯỚC khi đổi mã chạm mạng, định dạng tệp hay quyền.
 >
-> Phiên bản tài liệu: 2 - 02/12/2026 (Phase P7: `.tsubak` theo luồng, ADR-0006). Rà lại khi: thêm vận chuyển mới (BLE,
+> Phiên bản tài liệu: 3 - 04/12/2026 (Phase N1a: bắt tay song song có trần, chặn panic; trước đó P7: `.tsubak` theo luồng, ADR-0006). Rà lại khi: thêm vận chuyển mới (BLE,
 > WebRTC cho `@tsumind/link`), `.tsubak` v2, đổi bộ mật mã, hay một nền tảng mới tới giai đoạn (`docs/ARCHITECTURE.md`).
 
 ## 1. Phạm vi và tài sản
@@ -48,6 +48,7 @@ C/C++ tự viết; phụ thuộc mật mã: rustls + ring (TLS), dryoc thuần R
 | T - sửa trên dây | Kẻ đứng giữa trong Wi-Fi | TLS 1.3 + ghim chứng thư, không có đường `http` | - |
 | I - lộ | Nghe lén Wi-Fi | Mã hoá TLS; lời rao không chứa dữ liệu người dùng | Siêu dữ liệu: thời điểm, kích thước luồng |
 | D - từ chối dịch vụ | Dội lời rao/kết nối | Datagram > 2048 byte bỏ; IP công cộng bỏ (L1, `addr`); cổng chỉ mở khi màn đồng bộ mở, tự đóng sau 10 phút (L4) | Dội trong mạng nội bộ vẫn làm chậm được khi màn mở |
+| D - từ chối dịch vụ | Mở kết nối rồi im lặng (trước hoặc sau bắt tay TLS) để chặn thiết bị thật | `inbound`: mở đầu song song, trần 8/địa chỉ và 64 tổng, chạm trần bỏ kết nối chờ lâu nhất; hạn đóng cổng (L4) xét trước kết nối mới | Nhiều máy cùng dội nhanh hơn thời gian bắt tay thật vẫn chen được |
 | E - leo quyền | Máy chưa ghép đôi gọi API đồng bộ | ALPN `tsulink/1` chỉ chấp nhận vân tay đã ghim (L2); máy lạ chỉ vào được ALPN ghép đôi | - |
 
 ### 3.2. Ghép đôi (B2, B4)
@@ -57,7 +58,7 @@ C/C++ tự viết; phụ thuộc mật mã: rustls + ring (TLS), dryoc thuần R
 | S | QR giả trỏ tới máy kẻ gian | QR chứa vân tay `fp` bên hiện mã; bên quét ghim đúng `fp`; app hiện tên máy để người dùng xác nhận | Người dùng quét QR của kẻ gian chủ động đưa ra |
 | S | Kẻ đứng giữa so mã số | Cam kết SHA-256 nonce TRƯỚC khi lộ nonce; 6 chữ số so trên CẢ HAI máy (vector `conformance/sas-vector-1.txt`) | Xác suất trùng ngẫu nhiên 1/10⁶ mỗi lần thử |
 | T/R | Dùng lại mã ghép đôi | Mã 128 bit một lần, hạn 120 giây, `exp` quá xa bị từ chối | - |
-| D/E | Đoán mã / so mã số | 5 lần sai / 10 phút ⇒ khoá 10 phút (`session`) | - |
+| D/E | Đoán mã / so mã số | 5 lần sai / 10 phút ⇒ khoá 10 phút (`session`) | Máy lạ cố ý gửi 5 mã sai khoá được ghép đôi 10 phút (không lộ dữ liệu) |
 
 ### 3.3. Đồng bộ (B5)
 
@@ -95,6 +96,7 @@ Giả định: thiết bị bên kia đã ghép đôi nhưng có thể bị chi�
 | I | Dữ liệu D3 lưu rõ trên đĩa | App chịu mã hoá khi lưu (`LOCAL_SYNC.md` mục 6); thư viện không ghi nội dung vào nhật ký | `rows.jsonl` của `FileRowStore` là JSON rõ - app có dữ liệu D2+ cắm kho riêng mã hoá qua `Node::open_with_store` (0.10.0, phiếu HD1); `devices.json`, `docs/`, `blobs/` vẫn rõ ⇒ app D2+ không đưa dữ liệu nhạy cảm vào tài liệu Automerge/tệp |
 | D | Tệp `.tsulink-part`/nhật ký hỏng | Khối không khớp BLAKE3 bị cắt; dòng nhật ký hỏng ⇒ `Error::Corrupt` | - |
 | E | Con trỏ sai qua C ABI | Kiểm null/độ dài/UTF-8 ở biên, mỗi khối `unsafe` có `// SAFETY:`; test header `header_khop_ham_xuat` | App gọi sai hợp đồng ⇒ hành vi không xác định ở phía app |
+| D | Hoảng (`panic`) trong thư viện làm sập app | `panic = "unwind"` + `catch_unwind` ở biên C/Dart; `compile_error!` nếu dựng `abort`; CI chạy `panic_guard` trên bản `--release`; tài liệu nạp lại từ đĩa sau phiên bị ngắt | Tràn ngăn xếp, hết bộ nhớ vẫn dừng tiến trình |
 
 ## 4. Phòng thủ cho tương lai (crypto-agility)
 

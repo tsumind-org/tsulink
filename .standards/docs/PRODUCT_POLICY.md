@@ -121,8 +121,8 @@ của Apple ở lõi. `MUST NOT` chứng chỉ doanh nghiệp, dịch vụ "ký 
    | --- | --- | --- |
    | App tải từ **Google Play** | **Google Play Billing** (thuê bao `tsudev_pro`, gói cơ sở **trả trước** `nam` P1Y - không tự gia hạn, gia hạn bằng nạp thêm) | **Google Play Billing** (sản phẩm tiêu hao "Ủng hộ") - đã chốt 19/11/2026, mục 4.3 |
    | App từ **App Store** (2027) | **In-App Purchase** Non-Renewing Subscription | IAP (tip) hoặc ẩn hẳn - theo phiếu `20261112-02` |
-   | Website, app desktop tải trực tiếp, winget/Scoop/APT/Homebrew, APK ngoài Play | Thanh toán trên **tsudev.com** (VietQR có xác nhận tự động/thủ công), không nhúng cổng thanh toán vào app | Trang `tsudev.com/ung-ho` (VietQR) |
-   | Microsoft Store | App desktop được dùng thanh toán ngoài: mở trang tsudev.com | Như website |
+   | Website, app desktop tải trực tiếp, winget/Scoop/APT/Homebrew, APK ngoài Play | Thanh toán trên **tsumind.com** (VietQR có xác nhận tự động/thủ công), không nhúng cổng thanh toán vào app | Trang `tsumind.com/ung-ho` (VietQR) |
+   | Microsoft Store | App desktop được dùng thanh toán ngoài: mở trang tsumind.com | Như website |
 
 4. **Quyền lợi kiểm trên thiết bị, không tài khoản** (v5.0.0, ADR-0008 2.4). Kênh cửa hàng: app hỏi thư viện cửa hàng trên
    thiết bị (Play Billing `queryPurchasesAsync`, Microsoft Store `StoreContext`); kênh ngoài cửa hàng: giấy phép `.tsulic` ký Ed25519
@@ -131,7 +131,7 @@ của Apple ở lõi. `MUST NOT` chứng chỉ doanh nghiệp, dịch vụ "ký 
 5. Hiển thị giá: theo giá cửa hàng trả về (Play/App Store tự quy đổi tiền tệ); trên web hiển thị VNĐ đã gồm thuế.
    Điều khoản (giá, thời hạn 1 năm, không tự gia hạn, điều gì xảy ra khi hết hạn) `MUST` hiện TRƯỚC nút mua - yêu cầu
    của cả Google và Apple; nội dung nguyên văn ở mục 7.5.
-6. Hoàn tiền, huỷ: theo chính sách của kênh mua; ghi rõ ở trang Điều khoản của tsudev.com.
+6. Hoàn tiền, huỷ: theo chính sách của kênh mua; ghi rõ ở trang Điều khoản của tsumind.com.
 
 ### 3.7. Pro là gói tự nguyện ủng hộ tác giả (v1.3.0 - chủ dự án 25/11/2026, phiếu `20261125-PRO3`)
 
@@ -158,7 +158,7 @@ bản miễn phí.
 
 #### 3.7.2. Mời mua - không thao túng
 
-- Lối vào Pro chỉ ở: **Tài khoản / Cài đặt**, màn **Giới thiệu**, trang `tsudev.com/pro`, và hộp thoại nhắc gia hạn/hết kỳ
+- Lối vào Pro chỉ ở: **Tài khoản / Cài đặt**, màn **Giới thiệu**, trang `tsumind.com/pro`, và hộp thoại nhắc gia hạn/hết kỳ
   đã duyệt (mục 7.6). `MUST NOT` chèn lời mời Pro giữa luồng làm việc chính, màn khởi động, thông báo đẩy, email tiếp thị.
 - `MUST NOT`: đếm ngược, "giảm giá chỉ hôm nay", giá gạch giả, nút "Không, tôi không muốn ủng hộ" kiểu bêu riếu
   (confirmshaming), chọn sẵn Pro, ẩn nút đóng.
@@ -178,7 +178,7 @@ Theo thứ tự, TRƯỚC nút thanh toán:
      (mục 3.7.7). Mọi nơi hiển thị câu này `MUST` dùng nguyên văn mới.
 2. Danh sách quyền lợi **đang hoạt động thật** (Q1-Q2; quyền lợi chưa làm xong `MUST NOT` hiện).
 3. Điều khoản kỳ hạn nguyên văn mục 7.5 + liên kết **Chính sách thanh toán, hoàn tiền và khiếu nại**
-   (`tsudev.com/chinh-sach-thanh-toan`) và Điều khoản.
+   (`tsumind.com/chinh-sach-thanh-toan`) và Điều khoản.
 4. **Ô xác nhận** (web/desktop/APK ngoài cửa hàng - nút thanh toán bị vô hiệu tới khi đánh dấu; Play/App Store - đánh
    dấu trước khi mở luồng mua của cửa hàng), không chọn sẵn:
    - vi: "Tôi hiểu TsuMIND Pro là gói dịch vụ trả phí không bắt buộc, có thời hạn 1 năm và không tự gia hạn."
@@ -196,10 +196,10 @@ Theo thứ tự, TRƯỚC nút thanh toán:
 
 #### 3.7.5. Nghĩa vụ pháp lý (Việt Nam)
 
-- **Chỉ `tsudev.com` nhận thanh toán web** cho Pro/Ủng hộ của cả hệ (mục 3.3). Website sản phẩm khác `MUST NOT` tự
-  nhận tiền (QR, chuyển khoản, cổng thanh toán) - chỉ liên kết tới `tsudev.com/pro?app=<client_id>` /
-  `tsudev.com/ung-ho?app=<client_id>`.
-- `tsudev.com` `MUST` thông báo website TMĐT với Bộ Công Thương (online.gov.vn; phiếu `20261124-DK2`) và giữ trang
+- **Chỉ `tsumind.com` nhận thanh toán web** cho Pro/Ủng hộ của cả hệ (mục 3.3). Website sản phẩm khác `MUST NOT` tự
+  nhận tiền (QR, chuyển khoản, cổng thanh toán) - chỉ liên kết tới `tsumind.com/pro?app=<client_id>` /
+  `tsumind.com/ung-ho?app=<client_id>`.
+- `tsumind.com` `MUST` thông báo website TMĐT với Bộ Công Thương (online.gov.vn; phiếu `20261124-DK2`) và giữ trang
   `/chinh-sach-thanh-toan`, `/terms`, `/privacy`, thông tin chủ sở hữu ở chân trang khớp với hồ sơ đã nộp. Đổi giá,
   quyền lợi, kênh thanh toán ⇒ cập nhật trang + khai sửa đổi hồ sơ BCT.
 - **Logo "Đã thông báo Bộ Công Thương"** chỉ hiện trên **đúng tên miền đã được duyệt**, bằng mã nhúng/liên kết do cổng
@@ -219,7 +219,7 @@ Theo thứ tự, TRƯỚC nút thanh toán:
 
 #### 3.7.7. Nhãn OPEN / PRIVATE (v1.4.0 - chủ dự án 25/11/2026, phiếu `20261125-ECO2`)
 
-Mọi nơi giới thiệu dự án (tsudev.com `/apps`, trang chủ, website sản phẩm, trang "Giới thiệu" trong app) gắn đúng một
+Mọi nơi giới thiệu dự án (tsumind.com `/apps`, trang chủ, website sản phẩm, trang "Giới thiệu" trong app) gắn đúng một
 nhãn theo **trạng thái hiển thị thật của repo GitHub** chứa mã nguồn:
 
 | Repo GitHub | Nhãn | Được hiện | `MUST NOT` |
@@ -297,7 +297,7 @@ họ, sản phẩm không tự chen vào để xin gì.
 Phiếu `20261112-02` dựa trên điều kiện ủng hộ **không mở khoá gì** để được đặt liên kết ủng hộ ngoài Play. Huy hiệu
 Ủng hộ là một quyền lợi số (dù chỉ hiển thị), nên:
 
-- **Website, desktop tải trực tiếp, APK ngoài Play, Microsoft Store:** ủng hộ qua `tsudev.com/ung-ho` (VietQR có mã nội
+- **Website, desktop tải trực tiếp, APK ngoài Play, Microsoft Store:** ủng hộ qua `tsumind.com/ung-ho` (VietQR có mã nội
   dung chuyển khoản gắn với tài khoản, ví dụ `TSU <mã-ngắn>`); chủ dự án xác nhận trong trang quản trị (0 đồng) hoặc
   webhook ngân hàng khi có giải pháp 0 đồng cố định ⇒ cấp huy hiệu.
 - **App từ Google Play - ĐÃ CHỐT (chủ dự án 19/11/2026): Google Play Billing.** Nút Ủng hộ trong bản Play `MUST` dùng
@@ -313,7 +313,7 @@ Phiếu `20261112-02` dựa trên điều kiện ủng hộ **không mở khoá 
 
 ## 5. Website của từng sản phẩm: hình ảnh và video
 
-Mọi website sản phẩm (`<ten>.tsudev.com`) `MUST` giới thiệu bằng hình, không chỉ bằng chữ:
+Mọi website sản phẩm (`<ten>.tsumind.com`) `MUST` giới thiệu bằng hình, không chỉ bằng chữ:
 
 | Khối | Tối thiểu | Ghi chú |
 | --- | --- | --- |
@@ -432,8 +432,8 @@ app (Flutter `ProNotice*`/`maybeShowProNotice` trong `tsumind_ui` ngừng dùng)
 | Nơi | Pro | Ủng hộ |
 | --- | --- | --- |
 | Google Play (từng app tạo cùng mã) | Thuê bao `tsudev_pro`, MỘT gói cơ sở **trả trước** `nam` (P1Y, không tự gia hạn, cho phép nạp thêm) | Tiêu hao `ung_ho_20k`, `ung_ho_50k`, `ung_ho_100k`, `ung_ho_200k` |
-| App Store (2027) | Non-Renewing Subscription `com.tsudev.pro.nam` | Tiêu hao `com.tsudev.ung_ho.20k` … `com.tsudev.ung_ho.200k` |
-| Web/desktop/APK ngoài Play/Microsoft Store | `https://tsudev.com/pro?app=<client_id>` (VietQR 1 năm, mã nội dung `TSU <mã 8 ký tự>`) | `https://tsudev.com/ung-ho?app=<client_id>` |
+| App Store (2027) | Non-Renewing Subscription `com.tsumind.pro.nam` | Tiêu hao `com.tsumind.ung_ho.20k` … `com.tsumind.ung_ho.200k` |
+| Web/desktop/APK ngoài Play/Microsoft Store | `https://tsumind.com/pro?app=<client_id>` (VietQR 1 năm, mã nội dung `TSU <mã 8 ký tự>`) | `https://tsumind.com/ung-ho?app=<client_id>` |
 
 **Giấy phép ngoại tuyến `.tsulic`** (v5.0.0, kênh ngoài cửa hàng; ADR-0008 2.4): JSON chuẩn hoá (khoá sắp xếp, UTF-8, không khoảng
 trắng) `{"v":1,"product":"<mã>|*","kind":"pro|donor","pro_until":0,"issued_at":0,"lic_id":"<128 bit base64url>"}` + chữ ký Ed25519
@@ -448,14 +448,14 @@ Giữ để đọc mã cũ và gỡ đúng chỗ. `MUST NOT` dùng cho mã mới
 `/api/me/entitlements`, `/api/rp/*`, HTTP `402 pro_required`.
 
 Luồng mua Play: `obfuscatedAccountId` = base64url(SHA-256(`tsudev-pro|` + `sub`)), 43 ký tự (giới hạn 64). Biên nhận
-**chỉ** được xác minh ở máy chủ quyền lợi tsudev.com - không ở app, không ở máy chủ sản phẩm.
+**chỉ** được xác minh ở máy chủ quyền lợi tsumind.com - không ở app, không ở máy chủ sản phẩm.
 
-**JWS quyền lợi** (ES256, header `typ` = `tsu-ent+jwt`, ký bằng khoá OIDC của tsudev.com; kiểm bằng JWKS
-`https://tsudev.com/oidc/jwks` - lấy từ discovery `https://tsudev.com/oidc/.well-known/openid-configuration`, chọn khoá
+**JWS quyền lợi** (ES256, header `typ` = `tsu-ent+jwt`, ký bằng khoá OIDC của tsumind.com; kiểm bằng JWKS
+`https://tsumind.com/oidc/jwks` - lấy từ discovery `https://tsumind.com/oidc/.well-known/openid-configuration`, chọn khoá
 theo `kid`):
 
 ```json
-{ "iss": "https://tsudev.com/oidc", "sub": "<id tài khoản>", "aud": "<client_id>", "iat": 0, "exp": 0,
+{ "iss": "https://tsumind.com/oidc", "sub": "<id tài khoản>", "aud": "<client_id>", "iat": 0, "exp": 0,
   "pro_until": 0, "pro_source": "play|appstore|web|null", "donor": false,
   "badge": "pro|donor|both|none", "devices_30d": 1, "cnf": { "jkt": "<thumbprint khoá thiết bị>" } }
 ```
@@ -465,23 +465,23 @@ theo `kid`):
 - `badge` là kết quả SAU khi áp `badge_display`. `pro_until` = 0 nghĩa là chưa từng có Pro; Pro còn hạn khi
   `pro_until` > giờ hiện tại.
 - Lấy JWS (thân trả về `{"jws": "<compact>"}`, `Cache-Control: no-store`): app có access token TsuMIND ⇒
-  `GET https://tsudev.com/api/me/entitlements` (scope `tsudev.entitlements`, thiếu ⇒ `403 insufficient_scope`). App
-  đăng nhập qua máy chủ sản phẩm (RP) ⇒ máy chủ đó gọi `GET https://tsudev.com/api/rp/entitlements/{sub}` với
+  `GET https://tsumind.com/api/me/entitlements` (scope `tsumind.entitlements`, thiếu ⇒ `403 insufficient_scope`). App
+  đăng nhập qua máy chủ sản phẩm (RP) ⇒ máy chủ đó gọi `GET https://tsumind.com/api/rp/entitlements/{sub}` với
   `Authorization: Bearer <client assertion>` - JWT ES256 kiểu `private_key_jwt` (RFC 7523): `iss` = `sub` = `client_id`,
-  `aud` = `https://tsudev.com/api/rp/entitlements`, `exp` ≤ 300 giây, `jti` dùng một lần. Gửi biên nhận Play qua
-  `POST https://tsudev.com/api/rp/entitlements/play` (cùng xác thực).
+  `aud` = `https://tsumind.com/api/rp/entitlements`, `exp` ≤ 300 giây, `jti` dùng một lần. Gửi biên nhận Play qua
+  `POST https://tsumind.com/api/rp/entitlements/play` (cùng xác thực).
 - Mã cài đặt gửi trong header `X-Tsu-Installation` (`AUTH_AND_ACCOUNT.md` mục 14.3); phiên bản app trong `X-Tsu-App`
   (`APP_INTEGRITY.md` mục 2.1).
 - **Gắn khoá thiết bị (DPoP, RFC 9449) - `MUST` từ v2.0.0**: app tạo khoá P-256 riêng mỗi cài đặt trong kho khoá an
   toàn của nền tảng (Android: khoá có Key Attestation - `APP_INTEGRITY.md` mục 3), gửi header `DPoP` khi gọi
-  `GET /api/me/entitlements`; tsudev.com chỉ cấp JWS cho `jkt` đã đăng ký (và đã chứng thực ở nền tảng có chứng thực),
+  `GET /api/me/entitlements`; tsumind.com chỉ cấp JWS cho `jkt` đã đăng ký (và đã chứng thực ở nền tảng có chứng thực),
   thêm `cnf.jkt`. Máy chủ nhận JWS có `cnf.jkt` `MUST` đòi `Authorization: DPoP <jws>` + bằng chứng `DPoP` hợp lệ
   (`htm`, `htu`, `iat` ±60 giây, `jti` một lần, `ath`).
 - Không có Pro ở tính năng đòi Pro trên máy chủ ⇒ HTTP **402** `{"error":"pro_required"}`; app gặp mã này ⇒ hiện màn
   Pro, không thử lại.
 - Các phần của v1.x chỉ phục vụ đồng bộ đám mây - JWS gửi thẳng lên máy chủ đồng bộ (`iat` ≤ 24 giờ), kênh trạng thái
-  `POST /api/rp/entitlements/status`, xoá dữ liệu đám mây sau 90 ngày, thư viện `tsusync`/`TsuSync`/`@tsudev/sync`,
-  repo `tsudev-org/tsusync` - **bị bỏ**. tsudev.com `MAY` giữ kênh trạng thái cho RP khác tới khi không còn ai gọi.
+  `POST /api/rp/entitlements/status`, xoá dữ liệu đám mây sau 90 ngày, thư viện `tsusync`/`TsuSync`/`@tsumind/sync`,
+  repo `tsumind-org/tsusync` - **bị bỏ**. tsumind.com `MAY` giữ kênh trạng thái cho RP khác tới khi không còn ai gọi.
 
 ### 7.5. Giao diện huy hiệu và điều khoản trên màn mua
 
