@@ -13,7 +13,9 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase P6 - chờ 👤 thử thật hai máy (dưới). Fuzz dài trước phát hành: `./fuzz/run.sh 1800`.
+> **Bước tiếp (phiên sau)**: mở PR cho nhánh `docs/state-truoc-khoi-dong-lai` (chỉ STATE), chờ CI, duyệt, gộp. Rồi Phase P6 - chờ 👤 thử thật hai
+> máy (dưới). Bản sửa tiến độ Dart (#42) đã ở `main`, chưa phát hành (thẻ mới nhất `v0.11.0`). Phiếu `HD-0006` ở phiên điều phối còn MỞ.
+> Fuzz dài trước phát hành: `./fuzz/run.sh 1800`.
 
 ## Chờ chủ dự án
 
@@ -24,6 +26,7 @@
 
 ## Đã hoàn thành (mới nhất trên cùng)
 
+- 04/12/2026 - PR #42: sự kiện tiến độ tới Dart đúng thứ tự (`bindings/dart/rust/src/ordered.rs`, AKB `ISS-20261204-1140-46a1`). PR #41 đã gộp.
 - 04/12/2026 - Trang chủ + mô tả repo trên GitHub chuyển sang `tsumind.com`/TsuLink (chủ dự án yêu cầu). Phiếu `HD-0006` gửi phiên điều phối:
   quy tắc tên miền/tên gọi TsuMIND cho mọi dự án.
 - 04/12/2026 - Sync bộ quy ước v13.24.1 (ci-cho sửa LO-0002; không phiếu con mới cho tsulink). Phase HH1: thêm `CONTRIBUTING.md`
