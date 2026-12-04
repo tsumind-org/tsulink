@@ -74,7 +74,7 @@ encrypted record store; 0.11.0 splits the network-free `tsubak` crate. Apache-2.
 
 - **Build and test**: `cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test` (Rust 1.97,
   pinned in `rust-toolchain.toml`); the bindings are built and tested as shown in *Phát triển* above.
-- **Releases**: semantic versioning, annotated tags `vX.Y.Z`, notes in [`CHANGELOG.md`](CHANGELOG.md) and
+- **Releases**: semantic versioning, git tags `vX.Y.Z`, notes in [`CHANGELOG.md`](CHANGELOG.md) and
   [GitHub Releases](https://github.com/tsumind-org/tsulink/releases).
 - **Contributing / bug reports**: [`CONTRIBUTING.md`](CONTRIBUTING.md#english) and the
   [issue forms](https://github.com/tsumind-org/tsulink/issues/new/choose); security issues: [`SECURITY.md`](SECURITY.md#english-summary).

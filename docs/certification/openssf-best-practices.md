@@ -6,7 +6,7 @@ Mỗi `Met` có bằng chứng kiểm được trên `main`; chỗ chưa đạt 
 
 _English: self-certification answers for the OpenSSF Best Practices passing level; every `Met` links to evidence on `main`._
 
-- Hồ sơ: [17460](https://www.bestpractices.dev/projects/17460), tạo 04/12/2026; `fill` chạy thử 70 ô, 100% (chủ hồ sơ: user 61041 = GitHub `tsumind-tsudev`)
+- Hồ sơ: [17460](https://www.bestpractices.dev/projects/17460), tạo 04/12/2026; `fill` chạy thử 70 ô, 100% (chủ hồ sơ: user 61041)
 - Đối chiếu: 04/12/2026, tsulink v0.11.0, bộ quy ước 13.24.1
 - Làm cho đạt trước khi khai (Phase HH1): thêm `CONTRIBUTING.md` (có phần English + chính sách test), mẫu Issue báo lỗi/đề xuất,
   phần English README/SECURITY (cách dựng/test, thời hạn phản hồi), fuzz bật debug assertions (`cargo fuzz ... -O -a`).
@@ -18,7 +18,7 @@ Trường hồ sơ: tên `TsuLink`, trang chủ https://github.com/tsumind-org/t
 | --- | --- | --- |
 | `description_good` | Met | README.md has an English summary: tsulink lets two apps sync user data directly between devices on the same local network (QR / 6-digit comparison pairing, mutual TLS 1.3 with pinned fingerprints), never over the internet: https://github.com/tsumind-org/tsulink/blob/main/README.md#english-summary |
 | `interact` | Met | README.md explains how to build, test and use the crate and its bindings (C ABI, .NET, Flutter); CONTRIBUTING.md and the issue forms explain how to report bugs, propose features and contribute: https://github.com/tsumind-org/tsulink/blob/main/CONTRIBUTING.md#english |
-| `contribution` | Met | CONTRIBUTING.md describes the pull request process (branch from main, required CI checks, maintainer review, squash merge, CHANGELOG): https://github.com/tsumind-org/tsulink/blob/main/CONTRIBUTING.md#english |
+| `contribution` | Met | CONTRIBUTING.md describes the pull request process (branch from main, required CI checks, maintainer review of contributions, squash merge, CHANGELOG): https://github.com/tsumind-org/tsulink/blob/main/CONTRIBUTING.md#english |
 | `contribution_requirements` | Met | CONTRIBUTING.md (section English) lists the acceptance requirements: rustfmt, clippy with zero warnings, cargo test, the SAS conformance vector, tests for every behaviour change, fuzz targets for parsers of untrusted input, append-only conformance vectors: https://github.com/tsumind-org/tsulink/blob/main/CONTRIBUTING.md#english |
 | `floss_license` | Met | Apache License 2.0: https://github.com/tsumind-org/tsulink/blob/main/LICENSE |
 | `floss_license_osi` | Met | Apache-2.0 is OSI approved; GitHub detects the license as Apache-2.0. |
@@ -35,9 +35,9 @@ Trường hồ sơ: tên `TsuLink`, trang chủ https://github.com/tsumind-org/t
 | `repo_distributed` | Met | git (a distributed version control system) on GitHub. |
 | `version_unique` | Met | Each release has a unique version in Cargo.toml and a git tag, e.g. v0.9.0, v0.10.0, v0.11.0: https://github.com/tsumind-org/tsulink/releases |
 | `version_semver` | Met | Semantic Versioning MAJOR.MINOR.PATCH (0.x while the API stabilises; breaking changes bump the minor version and are listed in CHANGELOG.md). |
-| `version_tags` | Met | Every release is an annotated git tag vX.Y.Z: https://github.com/tsumind-org/tsulink/tags |
-| `release_notes` | Met | CHANGELOG.md has human-readable notes for every version (added/changed/fixed, migration notes) and each GitHub release repeats them: https://github.com/tsumind-org/tsulink/blob/main/CHANGELOG.md |
-| `release_notes_vulns` | N/A | No vulnerability with a CVE or similar public identifier has been fixed in this project. Such fixes would be named in CHANGELOG.md and published as a GitHub Security Advisory (SECURITY.md). |
+| `version_tags` | Met | Every release is identified by a git tag vX.Y.Z: https://github.com/tsumind-org/tsulink/tags |
+| `release_notes` | Met | CHANGELOG.md has human-readable notes for every version (added/changed/fixed, migration notes): https://github.com/tsumind-org/tsulink/blob/main/CHANGELOG.md |
+| `release_notes_vulns` | N/A | No vulnerability with a CVE or similar public identifier has been fixed in this project, so there is none to list in the release notes. |
 | `report_process` | Met | Bug reports go to GitHub Issues using the bug report form: https://github.com/tsumind-org/tsulink/issues/new/choose |
 | `report_tracker` | Met | GitHub Issues with bug report and feature request forms: https://github.com/tsumind-org/tsulink/issues |
 | `report_responses` | Met | No external bug report has been filed so far; the maintainer reads every issue and acknowledges reports within days (CONTRIBUTING.md). |
@@ -45,7 +45,7 @@ Trường hồ sơ: tên `TsuLink`, trang chủ https://github.com/tsumind-org/t
 | `report_archive` | Met | GitHub Issues are public and searchable: https://github.com/tsumind-org/tsulink/issues?q=is%3Aissue |
 | `vulnerability_report_process` | Met | SECURITY.md describes how to report vulnerabilities (English summary included): https://github.com/tsumind-org/tsulink/blob/main/SECURITY.md |
 | `vulnerability_report_private` | Met | GitHub private vulnerability reporting is enabled: https://github.com/tsumind-org/tsulink/security/advisories/new |
-| `vulnerability_report_response` | Met | No vulnerability report was received in the last 6 months. SECURITY.md commits to an acknowledgement within 7 days and a fix for critical or high-severity issues within 30 days. |
+| `vulnerability_report_response` | Met | No vulnerability report was received in the last 6 months. SECURITY.md commits to an acknowledgement within 7 days and a fix for critical issues within 30 days. |
 | `build` | Met | Standard cargo build (cargo build / cargo test) with the toolchain pinned in rust-toolchain.toml and all dependencies pinned in Cargo.lock; bindings are built with dotnet and flutter as shown in README.md: https://github.com/tsumind-org/tsulink/blob/main/README.md |
 | `build_common_tools` | Met | Standard tools only: cargo/rustc, dotnet (.NET 8), Flutter/Dart and flutter_rust_bridge for the bindings. |
 | `build_floss_tools` | Met | Rust/cargo, .NET, Flutter/Dart and flutter_rust_bridge are FLOSS. |
@@ -69,11 +69,11 @@ Trường hồ sơ: tên `TsuLink`, trang chủ https://github.com/tsumind-org/t
 | `crypto_weaknesses` | Met | No algorithm with known serious weaknesses (SHA-1, MD5, RC4, CBC-mode TLS) is used. CRC-32 appears only as the ZIP container checksum, never for security; integrity relies on SHA-256 and AEAD. |
 | `crypto_pfs` | Met | The only network protocol is TLS 1.3 (rustls configured with TLS13 only), whose key exchange is always ephemeral (EC)DHE, so every session has perfect forward secrecy: https://github.com/tsumind-org/tsulink/blob/main/crates/tsulink/src/tls.rs |
 | `crypto_password_storage` | N/A | The library does not keep any user password for authentication. Backup passphrases are only used to derive an encryption key with Argon2id and a random salt and are never written to disk. |
-| `crypto_random` | Met | Keys, pairing tokens, nonces and salts come from the operating system CSPRNG (getrandom, ring SystemRandom, libsodium randombytes); the library fails closed with Error::Rng if it is unavailable. |
+| `crypto_random` | Met | Keys, pairing tokens, nonces and salts come from the operating system CSPRNG (getrandom, ring SystemRandom, dryoc randombytes, which uses getrandom); the library fails closed with Error::Rng if it is unavailable. |
 | `delivery_mitm` | Met | The project is delivered as source over HTTPS only (GitHub git tags and releases); consumers pin a tag and Cargo.lock records a checksum of every dependency: https://github.com/tsumind-org/tsulink/releases |
 | `delivery_unsigned` | Met | Hashes are never retrieved over plain HTTP: tags and Cargo.lock checksums come over HTTPS from GitHub and crates.io. |
 | `vulnerabilities_fixed_60_days` | Met | No unpatched vulnerability of medium or higher severity: 0 open Dependabot alerts, 0 open secret scanning alerts and 0 CodeQL code alerts; cargo audit --deny warnings passes in CI (checked 04/12/2026). |
-| `vulnerabilities_critical_fixed` | Met | No critical vulnerability has been reported; SECURITY.md commits to a fix for critical/high issues within 30 days. |
+| `vulnerabilities_critical_fixed` | Met | No critical vulnerability has been reported; SECURITY.md commits to a fix for critical issues within 30 days. |
 | `no_leaked_credentials` | Met | No valid credentials in the repository: gitleaks scans the full history on every push and pull request, GitHub secret scanning with push protection is enabled: https://github.com/tsumind-org/tsulink/blob/main/.github/workflows/ci.yml |
 | `static_analysis` | Met | CodeQL (Rust, Python, GitHub Actions) on every push and pull request, clippy with -D warnings, cargo audit (RustSec) and OpenSSF Scorecard: https://github.com/tsumind-org/tsulink/security/code-scanning |
 | `static_analysis_common_vulnerabilities` | Met | CodeQL security queries look for injection, path traversal, hard-coded credentials, insecure workflow patterns and similar vulnerabilities; cargo audit checks dependencies against the RustSec advisory database. |

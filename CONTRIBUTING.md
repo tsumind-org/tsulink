@@ -14,7 +14,7 @@ Cảm ơn bạn quan tâm. Repo theo bộ quy ước chung
 ## Quy trình PR
 
 1. Tách nhánh từ `main` (`feat/...`, `fix/...`, `docs/...`); commit dạng `type(scope): mô tả`.
-2. Mở PR vào `main`; check CI bắt buộc phải xanh; người duy trì rà và duyệt từng PR trước khi gộp (squash). Không đẩy thẳng `main`.
+2. Mở PR vào `main`; check CI bắt buộc phải xanh; người duy trì rà PR của người đóng góp trước khi gộp (squash). Không đẩy thẳng `main`.
 3. Cập nhật `CHANGELOG.md` mục `[Chưa phát hành]` cho mọi thay đổi người dùng thấy được.
 
 ## Yêu cầu để PR được nhận
@@ -43,7 +43,7 @@ python3 conformance/check_sas_vector.py
   tsumind-standards.
 - **Security vulnerabilities**: never in a public issue - follow [`SECURITY.md`](SECURITY.md#english-summary).
 - **Pull requests**: branch from `main`, open a PR against `main`; the required CI checks must pass and the maintainer reviews
-  and approves every pull request before a squash merge. Update `CHANGELOG.md` (`[Chưa phát hành]` = Unreleased) for any user-visible change.
+  contributors' pull requests before a squash merge. Update `CHANGELOG.md` (`[Chưa phát hành]` = Unreleased) for any user-visible change.
 - **Acceptance requirements**: `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings` (zero warnings),
   `cargo test`, `python3 conformance/check_sas_vector.py`.
 - **Test policy (mandatory)**: every new feature or behaviour change MUST add automated tests in the same pull request, and

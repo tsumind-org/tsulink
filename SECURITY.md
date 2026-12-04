@@ -21,5 +21,4 @@ relay or cloud; mandatory one-time pairing; mutual TLS 1.3 with pinned fingerpri
 is open; no unsafe code, no home-made cryptography.
 
 Include the component, version (git tag), reproduction steps and impact. We acknowledge every report within 7 days and ship
-a fix for critical or high-severity issues within 30 days; fixes are credited in `CHANGELOG.md` and published as a GitHub
-Security Advisory.
+a fix for critical issues within 30 days.

@@ -15,7 +15,7 @@
     ],
     "contribution": [
       "Met",
-      "CONTRIBUTING.md describes the pull request process (branch from main, required CI checks, maintainer review, squash merge, CHANGELOG): https://github.com/tsumind-org/tsulink/blob/main/CONTRIBUTING.md#english"
+      "CONTRIBUTING.md describes the pull request process (branch from main, required CI checks, maintainer review of contributions, squash merge, CHANGELOG): https://github.com/tsumind-org/tsulink/blob/main/CONTRIBUTING.md#english"
     ],
     "contribution_requirements": [
       "Met",
@@ -83,15 +83,15 @@
     ],
     "version_tags": [
       "Met",
-      "Every release is an annotated git tag vX.Y.Z: https://github.com/tsumind-org/tsulink/tags"
+      "Every release is identified by a git tag vX.Y.Z: https://github.com/tsumind-org/tsulink/tags"
     ],
     "release_notes": [
       "Met",
-      "CHANGELOG.md has human-readable notes for every version (added/changed/fixed, migration notes) and each GitHub release repeats them: https://github.com/tsumind-org/tsulink/blob/main/CHANGELOG.md"
+      "CHANGELOG.md has human-readable notes for every version (added/changed/fixed, migration notes): https://github.com/tsumind-org/tsulink/blob/main/CHANGELOG.md"
     ],
     "release_notes_vulns": [
       "N/A",
-      "No vulnerability with a CVE or similar public identifier has been fixed in this project. Such fixes would be named in CHANGELOG.md and published as a GitHub Security Advisory (SECURITY.md)."
+      "No vulnerability with a CVE or similar public identifier has been fixed in this project, so there is none to list in the release notes."
     ],
     "report_process": [
       "Met",
@@ -123,7 +123,7 @@
     ],
     "vulnerability_report_response": [
       "Met",
-      "No vulnerability report was received in the last 6 months. SECURITY.md commits to an acknowledgement within 7 days and a fix for critical or high-severity issues within 30 days."
+      "No vulnerability report was received in the last 6 months. SECURITY.md commits to an acknowledgement within 7 days and a fix for critical issues within 30 days."
     ],
     "build": [
       "Met",
@@ -219,7 +219,7 @@
     ],
     "crypto_random": [
       "Met",
-      "Keys, pairing tokens, nonces and salts come from the operating system CSPRNG (getrandom, ring SystemRandom, libsodium randombytes); the library fails closed with Error::Rng if it is unavailable."
+      "Keys, pairing tokens, nonces and salts come from the operating system CSPRNG (getrandom, ring SystemRandom, dryoc randombytes, which uses getrandom); the library fails closed with Error::Rng if it is unavailable."
     ],
     "delivery_mitm": [
       "Met",
@@ -235,7 +235,7 @@
     ],
     "vulnerabilities_critical_fixed": [
       "Met",
-      "No critical vulnerability has been reported; SECURITY.md commits to a fix for critical/high issues within 30 days."
+      "No critical vulnerability has been reported; SECURITY.md commits to a fix for critical issues within 30 days."
     ],
     "no_leaked_credentials": [
       "Met",
