@@ -37,4 +37,10 @@ abstract final class LinkErrorCode {
 
   /// Tham số không hợp lệ.
   static const invalidInput = 21;
+
+  /// Khoá kho sai hoặc tệp đầu kho `vault.json` bị sửa (ADR-0007).
+  static const storageKey = 24;
+
+  /// Kho đã mã hoá - mở bằng [LinkNode.openEncrypted].
+  static const storageKeyRequired = 25;
 }

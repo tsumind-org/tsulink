@@ -3,7 +3,7 @@
 > Mô hình mối đe doạ (STRIDE) cho thư viện `tsulink` theo `LANGUAGE_SELECTION.md` 5.2 điểm 5 và `SECURITY_BASELINE.md`.
 > Chuẩn giao thức: `.standards/docs/LOCAL_SYNC.md`. Cập nhật file này TRƯỚC khi đổi mã chạm mạng, định dạng tệp hay quyền.
 >
-> Phiên bản tài liệu: 3 - 04/12/2026 (Phase N1a: bắt tay song song có trần, chặn panic; trước đó P7: `.tsubak` theo luồng, ADR-0006). Rà lại khi: thêm vận chuyển mới (BLE,
+> Phiên bản tài liệu: 4 - 04/12/2026 (Phase N1b: kho mã hoá trên đĩa, ADR-0007; trước đó N1a: bắt tay song song có trần, chặn panic; P7: `.tsubak` theo luồng, ADR-0006). Rà lại khi: thêm vận chuyển mới (BLE,
 > WebRTC cho `@tsumind/link`), `.tsubak` v2, đổi bộ mật mã, hay một nền tảng mới tới giai đoạn (`docs/ARCHITECTURE.md`).
 
 ## 1. Phạm vi và tài sản
@@ -16,7 +16,8 @@ nền tảng (`LOCAL_SYNC.md` mục 2).
 | --- | --- | --- |
 | Dữ liệu người dùng đi qua (bản ghi, tài liệu Automerge, tệp) | D3 | Trên dây (mTLS), trong bộ nhớ khi gộp, trên đĩa trong thư mục dữ liệu app (`store`) |
 | Khoá riêng ECDSA P-256 của thiết bị | Bí mật | App cấp vào `node` dạng PKCS#8 DER; lõi chỉ giữ trong bộ nhớ |
-| Danh sách vân tay đã ghép đôi (`devices.json`) | Toàn vẹn | Thư mục dữ liệu app; sửa được ⇒ ghép đôi giả |
+| Danh sách vân tay đã ghép đôi (`devices.json`, kho mã hoá: `devices.tlk`) | Toàn vẹn | Thư mục dữ liệu app; sửa được ⇒ ghép đôi giả - kho mã hoá phát hiện (ADR-0007) |
+| Khoá kho `StorageKey` (32 byte) | Bí mật | App cấp từ kho khoá hệ điều hành; lõi chỉ giữ khoá con trong bộ nhớ (`Zeroizing`) |
 | Mã ghép đôi QR (128 bit, 120 giây, một lần), nonce so mã số | Bí mật ngắn hạn | Bộ nhớ |
 | Mật khẩu + khoá suy ra của `.tsubak` mã hoá | Bí mật | Bộ nhớ, xoá bằng `Zeroizing` |
 | Tính sẵn sàng của app khi nhận dữ liệu hỏng | Sẵn sàng | Mọi bộ đọc bên dưới |
@@ -32,11 +33,11 @@ nền tảng (`LOCAL_SYNC.md` mục 2).
 | B5 | Phiên đồng bộ: khung độ dài + JSON, lô bản ghi, tin Automerge, bảng khối, khối tệp | Thiết bị ĐÃ ghép đôi (có thể bị chiếm/hỏng) | `frame`, `sync`, `sync::file`, `automerge` | `sync_session` |
 | B6 | Tệp `.tsubak` người dùng chọn: zip ngoài, `tsubak.json`, các mục | Bất kỳ ai gửi được tệp cho người dùng | `tsubak::inspect`/`import`/`extract` | `tsubak_open` |
 | B7 | Bản mã `TS 01` (`payload.ts01`) + zip trong đọc tuần tự | Như B6 | `tsubak::crypto::decrypt`, `StreamDecryptor`, `read_sequential` | `tsubak_payload`, `tsubak_inner` |
-| B8 | Tệp trên đĩa của chính app (`rows.jsonl`, `rows-meta.json`, `devices.json`, tệp `.tsulink-part`) | Mã độc cùng người dùng hệ điều hành, đĩa hỏng | `store`, `sync::file::Receiver::open` | - (test tệp hỏng trong `store`) |
+| B8 | Tệp trên đĩa của chính app: kho rõ (`rows.jsonl`, `rows-meta.json`, `devices.json`, `docs/`, `blobs/`, `.tsulink-part`) hoặc kho mã hoá (`vault.json`, `*.tlk`) | Mã độc cùng người dùng hệ điều hành, người cầm máy/ổ, bản sao lưu hệ điều hành, đĩa hỏng | `store`, `vault`, `sync::file::Receiver::open` | - (test sửa từng loại tệp trong `vault`/`store`; fuzz B8 ở N3) |
 | B9 | Lời gọi qua C ABI / Dart (con trỏ, độ dài, chuỗi UTF-8) | App gọi sai | `tsulink-capi` (`unsafe` có `// SAFETY:`), mã sinh frb | - (test .NET/Dart trọn đường) |
 
 Ngôn ngữ: lõi Rust `#![forbid(unsafe_code)]`; `unsafe` chỉ ở `tsulink-capi` và `frb_generated.rs` (mã sinh). Không có
-C/C++ tự viết; phụ thuộc mật mã: rustls + ring (TLS), dryoc thuần Rust (`.tsubak`, vector chéo libsodium).
+C/C++ tự viết; phụ thuộc mật mã: rustls + ring (TLS), dryoc thuần Rust (`.tsubak`, vector chéo libsodium; AEAD kho mã hoá), BLAKE3 (KDF/MAC có khoá của kho mã hoá).
 
 ## 3. STRIDE theo thành phần
 
@@ -92,8 +93,10 @@ Giả định: thiết bị bên kia đã ghép đôi nhưng có thể bị chi�
 
 | Mối | Kịch bản | Biện pháp | Còn lại |
 | --- | --- | --- | --- |
-| T | Sửa `devices.json` để thêm vân tay | Nằm trong thư mục dữ liệu riêng của app (sandbox Android/MSIX); ghi nguyên tử | Mã độc cùng tài khoản hệ điều hành trên máy tính - ngoài phạm vi |
-| I | Dữ liệu D3 lưu rõ trên đĩa | App chịu mã hoá khi lưu (`LOCAL_SYNC.md` mục 6); thư viện không ghi nội dung vào nhật ký | `rows.jsonl` của `FileRowStore` là JSON rõ - app có dữ liệu D2+ cắm kho riêng mã hoá qua `Node::open_with_store` (0.10.0, phiếu HD1); `devices.json`, `docs/`, `blobs/` vẫn rõ ⇒ app D2+ không đưa dữ liệu nhạy cảm vào tài liệu Automerge/tệp |
+| T | Sửa `devices.json` để thêm vân tay | Thư mục dữ liệu riêng của app (sandbox Android/MSIX); ghi nguyên tử. Kho mã hoá (`Node::open_encrypted`, ADR-0007): `devices.tlk` AEAD XChaCha20-Poly1305, AAD có tên tệp ⇒ chèn/sửa/tráo bị phát hiện (`Error::Corrupt`) | Kho rõ (app chưa bật mã hoá): như cũ. Quay lui `devices.tlk` về bản cũ hợp lệ (thiết bị đã gỡ trở lại) - cần bộ đếm đơn điệu ngoài đĩa, ngoài phạm vi |
+| I | Dữ liệu D3 lưu rõ trên đĩa | Kho mã hoá (ADR-0007): khoá 32 byte do app lấy từ kho khoá hệ điều hành; khoá con BLAKE3 `derive_key` theo việc; mọi tệp `*.tlk` AEAD; tên tài liệu/tệp khối là BLAKE3 có khoá (không lộ mã tài liệu hay BLAKE3 nội dung). Kho rõ cũ chuyển sang mã hoá khi mở bằng khoá, không mất mát, chịu tắt giữa chừng. Thư viện không ghi nội dung vào nhật ký | App chưa bật mã hoá ⇒ vẫn rõ (giữ tương thích); siêu dữ liệu: số tệp, kích thước, thời điểm sửa |
+| T | Sửa/xoá/chèn/đổi chỗ bản ghi trong nhật ký, tráo tài liệu hay tệp khối | `rows.tlk`: AAD mỗi bản ghi nối chuỗi BLAKE3 có khoá với bản ghi trước; `docs/*.tlk`: AAD có tên, bản rõ có mã khớp tên; `blobs/*.tlk`: AAD từng đoạn có BLAKE3 bản rõ + số thứ tự + cờ cuối ⇒ tráo/cắt cụt bị phát hiện | Cắt đuôi nhật ký đúng ranh giới bản ghi, xoá trọn một tệp, quay lui cả thư mục - như dòng trên |
+| S | Mở kho mã hoá bằng hàm không khoá (app cũ, lỗi app) rồi ghi đè thành kho rõ | `vault.json` có ⇒ hàm không khoá trả `Error::StorageKeyRequired` (25) trước khi chạm tệp nào; sai khoá/sửa `vault.json` ⇒ `Error::StorageKey` (24) | Mất khoá ở kho khoá hệ điều hành (cài lại app) ⇒ dữ liệu cục bộ không mở được; ghép đôi lại rồi đồng bộ về |
 | D | Tệp `.tsulink-part`/nhật ký hỏng | Khối không khớp BLAKE3 bị cắt; dòng nhật ký hỏng ⇒ `Error::Corrupt` | - |
 | E | Con trỏ sai qua C ABI | Kiểm null/độ dài/UTF-8 ở biên, mỗi khối `unsafe` có `// SAFETY:`; test header `header_khop_ham_xuat` | App gọi sai hợp đồng ⇒ hành vi không xác định ở phía app |
 | D | Hoảng (`panic`) trong thư viện làm sập app | `panic = "unwind"` + `catch_unwind` ở biên C/Dart; `compile_error!` nếu dựng `abort`; CI chạy `panic_guard` trên bản `--release`; tài liệu nạp lại từ đĩa sau phiên bị ngắt | Tràn ngăn xếp, hết bộ nhớ vẫn dừng tiến trình |
@@ -109,6 +112,7 @@ Mọi định dạng/giao thức mang số phiên bản + tên thuật toán (`L
 | Khung đồng bộ | `hello.proto = 1` + `schema_version` | - |
 | Lời rao | `tsulink.v = 1` | - |
 | `.tsubak` | `format = "tsubak"`, `v = 1` | `kdf.alg = "argon2id13"`, `kdf.v = 1`; payload `TS 01` (XChaCha20-Poly1305 secretstream) |
+| Kho mã hoá trên đĩa (ADR-0007) | `vault.json` `format = "tsulink-vault"`, `v = 1`; đầu tệp `TLKV` + `v = 1` | `aead = "xchacha20poly1305-ietf"` (mã `alg = 1` ở đầu tệp), `kdf = "blake3-derive-key"` |
 
 Hậu lượng tử: TLS hiện dùng nhà cung cấp `ring` (X25519/P-256, chưa có ML-KEM). Khi `rustls` + nhà cung cấp hỗ trợ
 `X25519MLKEM768` ổn định cho mọi đích (Android, Windows, Linux) ⇒ bật chế độ lai, không đổi ALPN (TLS tự thương lượng).
@@ -120,6 +124,9 @@ Hậu lượng tử: TLS hiện dùng nhà cung cấp `ring` (X25519/P-256, chư
   `pairing_uri`. CI chạy mỗi đích 45 giây ở mọi PR (job `Fuzz`); trước phát hành chạy dài: `./fuzz/run.sh 1800`.
 - Test tệp hỏng: `tsubak/tests.rs` (Zip Slip, bom, sai mật khẩu, vector chéo), `store` (nhật ký hỏng), `sync/tests.rs`
   (đứt giữa chừng, khối hỏng).
+- Kho mã hoá (ADR-0007): `vault` (sai khoá, sửa `vault.json`, chuỗi nhật ký), `store` (sửa/xoá/đổi chỗ/lặp bản ghi, chèn vân tay,
+  tráo tệp, tài liệu bị tráo, chuyển kho rõ dừng ở mọi tổ hợp bước), `node` (tệp khối sửa/tráo/cắt cụt, chuyển kho có tệp, đồng bộ
+  mã hoá ↔ rõ/mã hoá qua mạng nội bộ, không tệp nào chứa bản rõ), `sync` (nhận dở vào kho mã hoá rồi nối lại), C ABI/.NET/Dart.
 - CI: `cargo clippy -D warnings`, `cargo audit` (RUSTSEC), gitleaks, Scorecard; `flutter analyze --fatal-infos`.
 
 ## 6. Rủi ro chấp nhận (cảnh báo quy trình không sửa được ở mức repo)

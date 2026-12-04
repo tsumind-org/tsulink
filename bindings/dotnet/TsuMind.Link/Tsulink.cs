@@ -58,6 +58,10 @@ public enum TsulinkError
     Closed = 22,
     /// <summary>Lỗi nội bộ của thư viện (đã chặn lại, app chạy tiếp được).</summary>
     Internal = 23,
+    /// <summary>Khoá kho sai hoặc tệp đầu kho <c>vault.json</c> bị sửa (ADR-0007).</summary>
+    StorageKey = 24,
+    /// <summary>Kho đã mã hoá - mở bằng <see cref="TsulinkNode.OpenEncrypted"/>.</summary>
+    StorageKeyRequired = 25,
 }
 
 /// <summary>Lỗi từ thư viện TsuLink.</summary>
@@ -77,7 +81,8 @@ public sealed record Hlc(ulong Ms, uint C, string Node);
 public sealed record Change(ulong Seq, string Table, string Key, JsonElement? Value, Hlc Hlc);
 
 /// <summary>Kết quả một phiên đồng bộ.</summary>
-public sealed record SyncReport(int Rows, int Docs, string[] Files, string[] Missing);
+/// <remarks>Kho mã hoá: <c>Files</c> trỏ tới bản mã - dùng <c>Received</c> (BLAKE3) + <see cref="TsulinkNode.FileExport"/>.</remarks>
+public sealed record SyncReport(int Rows, int Docs, string[] Files, string[] Missing, string[] Received);
 
 /// <summary>Kết quả phiên phía bên nghe.</summary>
 public sealed record ServedSync(string Peer, SyncReport Report);
@@ -112,6 +117,24 @@ public sealed record DeviceIdentity(byte[] CertDer, byte[] KeyPkcs8Der)
     {
         Native.Check(Native.tsulink_identity_generate(out var c, out var cl, out var k, out var kl));
         return new DeviceIdentity(Native.TakeBytes(c, cl)!, Native.TakeBytes(k, kl)!);
+    }
+}
+
+/// <summary>Khoá kho mã hoá 32 byte (ADR-0007). App cất trong kho khoá hệ điều hành (DPAPI/CNG), không ghi rõ ra đĩa.</summary>
+public static class StorageKey
+{
+    /// <summary>Độ dài khoá.</summary>
+    public const int Length = 32;
+
+    /// <summary>Sinh khoá ngẫu nhiên mới.</summary>
+    public static unsafe byte[] Generate()
+    {
+        var k = new byte[Length];
+        fixed (byte* p = k)
+        {
+            Native.Check(Native.tsulink_storage_key_generate(p));
+        }
+        return k;
     }
 }
 
@@ -192,6 +215,24 @@ public sealed class TsulinkNode : NativeObject
         }
     }
 
+    /// <summary>Mở thiết bị trên kho MÃ HOÁ (ADR-0007): mọi tệp trong <paramref name="dataDir"/> mã hoá có xác thực bằng
+    /// <paramref name="storageKey"/> (32 byte, <see cref="StorageKey.Generate"/>). Thư mục rõ cũ được chuyển sang kho mã hoá.
+    /// Sai khoá ⇒ <see cref="TsulinkError.StorageKey"/>; mở kho mã hoá bằng <see cref="Open"/> ⇒
+    /// <see cref="TsulinkError.StorageKeyRequired"/>.</summary>
+    public static unsafe TsulinkNode OpenEncrypted(string dataDir, string app, string alias, uint schemaVersion, DeviceIdentity id,
+        byte[] storageKey)
+    {
+        var cfg = JsonSerializer.Serialize(new NodeConfigJson(dataDir, app, alias, schemaVersion), Json.Default.NodeConfigJson);
+        fixed (byte* sk = storageKey)
+        fixed (byte* c = id.CertDer)
+        fixed (byte* k = id.KeyPkcs8Der)
+        {
+            Native.Check(Native.tsulink_node_open_encrypted(cfg, sk, (nuint)storageKey.Length, c, (nuint)id.CertDer.Length,
+                k, (nuint)id.KeyPkcs8Der.Length, out var h));
+            return new TsulinkNode(h);
+        }
+    }
+
     /// <summary>Vân tay máy này.</summary>
     public string Fingerprint
     {
@@ -256,12 +297,23 @@ public sealed class TsulinkNode : NativeObject
         return Native.Take(s)!;
     }
 
-    /// <summary>Đường dẫn tệp trong kho, null nếu chưa có.</summary>
+    /// <summary>Đường dẫn tệp RÕ trong kho, null nếu chưa có. Kho mã hoá luôn null - dùng <see cref="FileHas"/> +
+    /// <see cref="FileExport"/>.</summary>
     public string? FilePath(string hash)
     {
         Native.Check(Native.tsulink_node_file_path(H, hash, out var s));
         return Native.Take(s);
     }
+
+    /// <summary>Kho đã có đủ tệp BLAKE3 <paramref name="hash"/> chưa (kho rõ lẫn mã hoá).</summary>
+    public bool FileHas(string hash)
+    {
+        Native.Check(Native.tsulink_node_file_has(H, hash, out var r));
+        return r != 0;
+    }
+
+    /// <summary>Chép tệp ra <paramref name="destPath"/> (kho mã hoá: giải mã), kiểm BLAKE3, đổi tên nguyên tử.</summary>
+    public void FileExport(string hash, string destPath) => Native.Check(Native.tsulink_node_file_export(H, hash, destPath));
 
     /// <summary>Thiết bị đã ghép đôi.</summary>
     public PairedDevice[] Devices()

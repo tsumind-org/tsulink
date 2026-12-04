@@ -10,14 +10,17 @@
 
 use crate::Error;
 use crate::devices::{DeviceStore, PairedDevice};
+use crate::sync::automerge::AutoCommit;
 use crate::sync::hlc::Hlc;
 use crate::sync::table::{Cursor, Row, RowStore};
+use crate::vault::{self, LogChain, Vault};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs::{self, File, OpenOptions};
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+use zeroize::Zeroizing;
 
 fn io(e: std::io::Error) -> Error {
     Error::Io(e.kind())
@@ -68,6 +71,17 @@ struct Meta {
     log: String,
     #[serde(default)]
     cursors: BTreeMap<String, Cursor>,
+    /// `seq` lớn nhất từng cấp - viết gọn/xoá bia mộ có thể bỏ mất dòng mang `seq` lớn nhất, mở lại không được cấp lại
+    /// số đã dùng (máy kia giữ con trỏ theo số này). Bản cũ không có trường ⇒ 0.
+    #[serde(default)]
+    next: u64,
+}
+
+/// Cách tệp nằm trên đĩa: rõ (JSON) hay kho mã hoá (ADR-0007).
+#[derive(Debug, Clone)]
+enum Codec {
+    Plain,
+    Sealed(Arc<Vault>),
 }
 
 #[derive(Debug)]
@@ -78,6 +92,10 @@ struct State {
     lines: u64,
     cursors: BTreeMap<String, Cursor>,
     file: File,
+    /// Độ dài nhật ký đã ghi trọn - ghi hỏng giữa chừng thì cắt về đây (không để bản ghi dở nằm giữa nhật ký).
+    len: u64,
+    /// Mắt xích chuỗi của nhật ký mã hoá.
+    chain: Option<LogChain>,
 }
 
 /// Kho bản ghi trên đĩa (xem tài liệu module).
@@ -85,83 +103,177 @@ struct State {
 pub struct FileRowStore {
     dir: PathBuf,
     id: String,
+    codec: Codec,
     st: Mutex<State>,
 }
 
 const ROWS: &str = "rows.jsonl";
 const META: &str = "rows-meta.json";
+const ROWS_SEALED: &str = "rows.tlk";
+const META_SEALED: &str = "rows-meta.tlk";
+const DEVICES: &str = "devices.json";
+const DEVICES_SEALED: &str = "devices.tlk";
+
+/// Kết quả phát lại nhật ký.
+struct Replay {
+    rows: BTreeMap<(String, String), (u64, Row)>,
+    log: BTreeMap<u64, (String, String)>,
+    next: u64,
+    lines: u64,
+    good_len: u64,
+    torn: bool,
+    chain: Option<LogChain>,
+}
+
+impl Replay {
+    fn new() -> Self {
+        Self {
+            rows: BTreeMap::new(),
+            log: BTreeMap::new(),
+            next: 0,
+            lines: 0,
+            good_len: 0,
+            torn: false,
+            chain: None,
+        }
+    }
+
+    fn apply(&mut self, l: Line, n: u64) {
+        let k = (l.row.table.clone(), l.row.key.clone());
+        if let Some((old, _)) = self.rows.insert(k.clone(), (l.seq, l.row)) {
+            self.log.remove(&old);
+        }
+        self.log.insert(l.seq, k);
+        self.next = self.next.max(l.seq);
+        self.lines += 1;
+        self.good_len += n;
+    }
+}
+
+/// Đọc tới khi đầy `buf` hoặc hết; trả số byte đọc được.
+fn read_full(r: &mut impl Read, buf: &mut [u8]) -> Result<usize, Error> {
+    let mut n = 0;
+    while n < buf.len() {
+        match r.read(&mut buf[n..]) {
+            Ok(0) => break,
+            Ok(k) => n += k,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(io(e)),
+        }
+    }
+    Ok(n)
+}
+
+/// Mã một dòng nhật ký: byte ghi ra + mắt xích kế (nhật ký mã hoá, chỉ nhận khi đã ghi xong).
+fn encode(chain: Option<&LogChain>, line: &Line) -> Result<(Vec<u8>, Option<[u8; 32]>), Error> {
+    let mut b = serde_json::to_vec(line).map_err(|_| Error::Corrupt("ghi nhật ký"))?;
+    match chain {
+        None => {
+            b.push(b'\n');
+            Ok((b, None))
+        }
+        Some(c) => {
+            let b = Zeroizing::new(b);
+            let (out, next) = c.seal(&b)?;
+            Ok((out, Some(next)))
+        }
+    }
+}
 
 impl FileRowStore {
-    /// Mở (hoặc tạo) kho trong thư mục `dir`.
+    /// Mở (hoặc tạo) kho RÕ trong thư mục `dir`. Thư mục đã là kho mã hoá ⇒ [`Error::StorageKeyRequired`].
     pub fn open(dir: &Path) -> Result<Self, Error> {
-        fs::create_dir_all(dir).map_err(io)?;
-        let meta_path = dir.join(META);
-        let meta: Meta = match fs::read(&meta_path) {
-            Ok(b) => serde_json::from_slice(&b).map_err(|_| Error::Corrupt("rows-meta.json"))?,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                let m = Meta {
-                    log: random_hex16()?,
-                    cursors: BTreeMap::new(),
-                };
-                write_atomic(&meta_path, &serde_json::to_vec(&m).map_err(|_| Error::Rng)?)?;
-                m
-            }
-            Err(e) => return Err(io(e)),
-        };
-        let rows_path = dir.join(ROWS);
-        let mut rows = BTreeMap::new();
-        let mut log = BTreeMap::new();
-        let (mut next, mut lines, mut good_len) = (0u64, 0u64, 0u64);
-        let mut torn = false;
-        if let Ok(f) = File::open(&rows_path) {
-            let mut rd = BufReader::new(f);
-            let mut buf = Vec::new();
-            loop {
-                buf.clear();
-                let n = rd.read_until(b'\n', &mut buf).map_err(io)?;
-                if n == 0 {
-                    break;
-                }
-                let complete = buf.last() == Some(&b'\n');
-                match serde_json::from_slice::<Line>(&buf) {
-                    Ok(l) if complete => {
-                        let k = (l.row.table.clone(), l.row.key.clone());
-                        if let Some((old, _)) = rows.insert(k.clone(), (l.seq, l.row)) {
-                            log.remove(&old);
-                        }
-                        log.insert(l.seq, k);
-                        next = next.max(l.seq);
-                        lines += 1;
-                        good_len += n as u64;
-                    }
-                    // Dòng cuối chưa ghi xong (mất điện) - cắt bỏ.
-                    _ if !complete => {
-                        torn = true;
-                        break;
-                    }
-                    _ => return Err(Error::Corrupt("rows.jsonl")),
+        vault::refuse_if_vault(dir)?;
+        Self::open_with(dir, Codec::Plain)
+    }
+
+    /// Mở (hoặc tạo) kho mã hoá (`rows.tlk` + `rows-meta.tlk`).
+    pub(crate) fn open_sealed(dir: &Path, v: Arc<Vault>) -> Result<Self, Error> {
+        Self::open_with(dir, Codec::Sealed(v))
+    }
+
+    fn load_meta(dir: &Path, codec: &Codec) -> Result<Option<Meta>, Error> {
+        match codec {
+            Codec::Plain => match fs::read(dir.join(META)) {
+                Ok(b) => serde_json::from_slice(&b)
+                    .map(Some)
+                    .map_err(|_| Error::Corrupt("rows-meta.json")),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+                Err(e) => Err(io(e)),
+            },
+            Codec::Sealed(v) => {
+                match v.read_small(&dir.join(META_SEALED), META_SEALED, META_SEALED)? {
+                    Some(b) => serde_json::from_slice(&b)
+                        .map(Some)
+                        .map_err(|_| Error::Corrupt(META_SEALED)),
+                    None => Ok(None),
                 }
             }
         }
+    }
+
+    fn write_meta(dir: &Path, codec: &Codec, m: &Meta) -> Result<(), Error> {
+        let b = Zeroizing::new(serde_json::to_vec(m).map_err(|_| Error::Corrupt("rows-meta"))?);
+        match codec {
+            Codec::Plain => write_atomic(&dir.join(META), &b),
+            Codec::Sealed(v) => v.write_small(&dir.join(META_SEALED), META_SEALED, &b),
+        }
+    }
+
+    fn rows_path(&self) -> PathBuf {
+        self.dir.join(match self.codec {
+            Codec::Plain => ROWS,
+            Codec::Sealed(_) => ROWS_SEALED,
+        })
+    }
+
+    fn open_with(dir: &Path, codec: Codec) -> Result<Self, Error> {
+        fs::create_dir_all(dir).map_err(io)?;
+        let meta = match Self::load_meta(dir, &codec)? {
+            Some(m) => m,
+            None => {
+                let m = Meta {
+                    log: random_hex16()?,
+                    ..Meta::default()
+                };
+                Self::write_meta(dir, &codec, &m)?;
+                m
+            }
+        };
+        let (rows_path, rp) = match &codec {
+            Codec::Plain => (dir.join(ROWS), Self::replay_plain(&dir.join(ROWS))?),
+            Codec::Sealed(v) => {
+                let p = dir.join(ROWS_SEALED);
+                if !p.exists() {
+                    let (head, _) = v.log_new()?;
+                    write_atomic(&p, &head)?;
+                }
+                let rp = Self::replay_sealed(&p, v)?;
+                (p, rp)
+            }
+        };
         let file = OpenOptions::new()
             .create(true)
             .append(true)
             .open(&rows_path)
             .map_err(io)?;
-        if torn {
-            file.set_len(good_len).map_err(io)?;
+        if rp.torn {
+            file.set_len(rp.good_len).map_err(io)?;
             file.sync_all().map_err(io)?;
         }
         let me = Self {
             dir: dir.to_owned(),
             id: meta.log,
+            codec,
             st: Mutex::new(State {
-                rows,
-                log,
-                next,
-                lines,
+                rows: rp.rows,
+                log: rp.log,
+                next: rp.next.max(meta.next),
+                lines: rp.lines,
                 cursors: meta.cursors,
                 file,
+                len: rp.good_len,
+                chain: rp.chain,
             }),
         };
         {
@@ -173,23 +285,100 @@ impl FileRowStore {
         Ok(me)
     }
 
+    fn replay_plain(path: &Path) -> Result<Replay, Error> {
+        let mut rp = Replay::new();
+        let Ok(f) = File::open(path) else {
+            return Ok(rp);
+        };
+        let mut rd = BufReader::new(f);
+        let mut buf = Vec::new();
+        loop {
+            buf.clear();
+            let n = rd.read_until(b'\n', &mut buf).map_err(io)?;
+            if n == 0 {
+                break;
+            }
+            let complete = buf.last() == Some(&b'\n');
+            match serde_json::from_slice::<Line>(&buf) {
+                Ok(l) if complete => rp.apply(l, n as u64),
+                // Dòng cuối chưa ghi xong (mất điện) - cắt bỏ.
+                _ if !complete => {
+                    rp.torn = true;
+                    break;
+                }
+                _ => return Err(Error::Corrupt("rows.jsonl")),
+            }
+        }
+        Ok(rp)
+    }
+
+    /// Phát lại nhật ký mã hoá: kiểm đầu, từng bản ghi giải mã theo chuỗi. Bản ghi cuối thiếu byte ⇒ cắt; bản ghi đủ
+    /// byte mà sai xác thực ⇒ [`Error::Corrupt`].
+    fn replay_sealed(path: &Path, v: &Arc<Vault>) -> Result<Replay, Error> {
+        let mut rp = Replay::new();
+        let mut rd = BufReader::new(File::open(path).map_err(io)?);
+        let mut head = [0u8; vault::LOG_HEAD_LEN];
+        if read_full(&mut rd, &mut head)? != head.len() {
+            return Err(Error::Corrupt(ROWS_SEALED));
+        }
+        let mut chain = v.log_chain(&head)?;
+        rp.good_len = head.len() as u64;
+        let mut body = Vec::new();
+        loop {
+            let mut len = [0u8; 4];
+            let n = read_full(&mut rd, &mut len)?;
+            if n == 0 {
+                break;
+            }
+            if n < 4 {
+                rp.torn = true;
+                break;
+            }
+            let Some(want) = LogChain::body_len(u32::from_le_bytes(len)) else {
+                return Err(Error::Corrupt(ROWS_SEALED));
+            };
+            body.resize(want, 0);
+            if read_full(&mut rd, &mut body)? != want {
+                rp.torn = true;
+                break;
+            }
+            let pt = chain.open(&body)?;
+            let l: Line = serde_json::from_slice(&pt).map_err(|_| Error::Corrupt(ROWS_SEALED))?;
+            rp.apply(l, (4 + want) as u64);
+        }
+        rp.chain = Some(chain);
+        Ok(rp)
+    }
+
     fn lock(&self) -> std::sync::MutexGuard<'_, State> {
         self.st.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Viết lại nhật ký chỉ còn phiên bản sống (giữ nguyên `seq`).
+    /// Viết lại nhật ký chỉ còn phiên bản sống (giữ nguyên `seq`; nhật ký mã hoá lấy hạt mới).
     fn compact(&self, st: &mut State) -> Result<(), Error> {
-        let mut out = Vec::new();
+        // Lưu `next` TRƯỚC: dòng mang `seq` lớn nhất có thể biến mất khỏi nhật ký.
+        self.save_meta(st)?;
+        let (mut out, mut chain) = match &self.codec {
+            Codec::Plain => (Vec::new(), None),
+            Codec::Sealed(v) => {
+                let (head, c) = v.log_new()?;
+                (head, Some(c))
+            }
+        };
         for (seq, k) in &st.log {
             let row = st.rows[k].1.clone();
-            serde_json::to_writer(&mut out, &Line { seq: *seq, row })
-                .map_err(|_| Error::Corrupt("ghi nhật ký"))?;
-            out.push(b'\n');
+            let (b, next) = encode(chain.as_ref(), &Line { seq: *seq, row })?;
+            out.extend_from_slice(&b);
+            if let (Some(c), Some(n)) = (chain.as_mut(), next) {
+                c.commit(n);
+            }
         }
-        let path = self.dir.join(ROWS);
+        let path = self.rows_path();
         write_atomic(&path, &out)?;
         st.file = OpenOptions::new().append(true).open(&path).map_err(io)?;
         st.lines = st.log.len() as u64;
+        st.len = out.len() as u64;
+        st.chain = chain;
         Ok(())
     }
 
@@ -197,9 +386,9 @@ impl FileRowStore {
         let m = Meta {
             log: self.id.clone(),
             cursors: st.cursors.clone(),
+            next: st.next,
         };
-        let b = serde_json::to_vec(&m).map_err(|_| Error::Corrupt("rows-meta.json"))?;
-        write_atomic(&self.dir.join(META), &b)
+        Self::write_meta(&self.dir, &self.codec, &m)
     }
 }
 
@@ -218,14 +407,23 @@ impl RowStore for FileRowStore {
     fn put(&self, row: Row) -> Result<u64, Error> {
         let mut st = self.lock();
         let seq = st.next + 1;
-        let mut line = serde_json::to_vec(&Line {
-            seq,
-            row: row.clone(),
-        })
-        .map_err(|_| Error::Corrupt("ghi nhật ký"))?;
-        line.push(b'\n');
-        st.file.write_all(&line).map_err(io)?;
-        st.file.sync_data().map_err(io)?;
+        let (bytes, next) = encode(
+            st.chain.as_ref(),
+            &Line {
+                seq,
+                row: row.clone(),
+            },
+        )?;
+        let written = st.file.write_all(&bytes).and_then(|()| st.file.sync_data());
+        if let Err(e) = written {
+            // Không để bản ghi dở nằm giữa nhật ký (bản ghi sau sẽ nối vào sau nó ⇒ mở lại báo hỏng).
+            let _ = st.file.set_len(st.len);
+            return Err(io(e));
+        }
+        st.len += bytes.len() as u64;
+        if let (Some(c), Some(n)) = (st.chain.as_mut(), next) {
+            c.commit(n);
+        }
         st.next = seq;
         st.lines += 1;
         let k = (row.table.clone(), row.key.clone());
@@ -280,25 +478,51 @@ impl RowStore for FileRowStore {
     }
 }
 
-/// Kho thiết bị đã ghép đôi trên đĩa (`devices.json`).
+/// Kho thiết bị đã ghép đôi trên đĩa (`devices.json`, kho mã hoá: `devices.tlk`).
 #[derive(Debug)]
 pub struct FileDeviceStore {
     path: PathBuf,
+    codec: Codec,
     mem: Mutex<BTreeMap<String, PairedDevice>>,
 }
 
 impl FileDeviceStore {
-    /// Mở (hoặc tạo) kho trong thư mục `dir`.
+    /// Mở (hoặc tạo) kho RÕ trong thư mục `dir`. Thư mục đã là kho mã hoá ⇒ [`Error::StorageKeyRequired`].
     pub fn open(dir: &Path) -> Result<Self, Error> {
+        vault::refuse_if_vault(dir)?;
+        Self::open_with(dir, Codec::Plain)
+    }
+
+    /// Mở (hoặc tạo) kho mã hoá: sửa, chèn vân tay hay tráo tệp ⇒ [`Error::Corrupt`].
+    pub(crate) fn open_sealed(dir: &Path, v: Arc<Vault>) -> Result<Self, Error> {
+        Self::open_with(dir, Codec::Sealed(v))
+    }
+
+    fn open_with(dir: &Path, codec: Codec) -> Result<Self, Error> {
         fs::create_dir_all(dir).map_err(io)?;
-        let path = dir.join("devices.json");
-        let list: Vec<PairedDevice> = match fs::read(&path) {
-            Ok(b) => serde_json::from_slice(&b).map_err(|_| Error::Corrupt("devices.json"))?,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
-            Err(e) => return Err(io(e)),
+        let (path, bytes) = match &codec {
+            Codec::Plain => {
+                let path = dir.join(DEVICES);
+                let b = match fs::read(&path) {
+                    Ok(b) => Some(Zeroizing::new(b)),
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+                    Err(e) => return Err(io(e)),
+                };
+                (path, b)
+            }
+            Codec::Sealed(v) => {
+                let path = dir.join(DEVICES_SEALED);
+                let b = v.read_small(&path, DEVICES_SEALED, DEVICES_SEALED)?;
+                (path, b)
+            }
+        };
+        let list: Vec<PairedDevice> = match bytes {
+            Some(b) => serde_json::from_slice(&b).map_err(|_| Error::Corrupt("devices"))?,
+            None => Vec::new(),
         };
         Ok(Self {
             path,
+            codec,
             mem: Mutex::new(
                 list.into_iter()
                     .map(|d| (d.fingerprint.clone(), d))
@@ -309,8 +533,11 @@ impl FileDeviceStore {
 
     fn save(&self, m: &BTreeMap<String, PairedDevice>) -> Result<(), Error> {
         let list: Vec<_> = m.values().collect();
-        let b = serde_json::to_vec_pretty(&list).map_err(|_| Error::Corrupt("devices.json"))?;
-        write_atomic(&self.path, &b)
+        let b = serde_json::to_vec_pretty(&list).map_err(|_| Error::Corrupt("devices"))?;
+        match &self.codec {
+            Codec::Plain => write_atomic(&self.path, &b),
+            Codec::Sealed(v) => v.write_small(&self.path, DEVICES_SEALED, &b),
+        }
     }
 }
 
@@ -340,6 +567,223 @@ impl DeviceStore for FileDeviceStore {
         *m = next;
         Ok(true)
     }
+}
+
+/// Tài liệu Automerge theo mã.
+pub(crate) type Docs = BTreeMap<String, AutoCommit>;
+
+/// Thư mục tài liệu Automerge `docs/`: rõ `<hex mã>.automerge`, kho mã hoá `<BLAKE3 có khoá của mã>.tlk` (bản rõ =
+/// độ dài mã u32 LE ‖ mã ‖ bản lưu Automerge; ADR-0007 mục 5).
+#[derive(Debug, Clone)]
+pub(crate) struct DocStore {
+    dir: PathBuf,
+    codec: Codec,
+}
+
+impl DocStore {
+    pub(crate) fn plain(dir: PathBuf) -> Self {
+        Self {
+            dir,
+            codec: Codec::Plain,
+        }
+    }
+
+    pub(crate) fn sealed(dir: PathBuf, v: Arc<Vault>) -> Self {
+        Self {
+            dir,
+            codec: Codec::Sealed(v),
+        }
+    }
+
+    fn sealed_name(v: &Vault, id: &str) -> String {
+        format!(
+            "{}.{}",
+            v.name_hex("doc:", id.as_bytes()),
+            vault::SEALED_EXT
+        )
+    }
+
+    fn path(&self, id: &str) -> (PathBuf, String) {
+        let name = match &self.codec {
+            Codec::Plain => format!("{}.automerge", hex(id.as_bytes())),
+            Codec::Sealed(v) => Self::sealed_name(v, id),
+        };
+        (self.dir.join(&name), format!("docs/{name}"))
+    }
+
+    /// Ghi bản lưu của tài liệu `id` (nguyên tử).
+    pub(crate) fn save(&self, id: &str, bytes: &[u8]) -> Result<(), Error> {
+        let (path, logical) = self.path(id);
+        match &self.codec {
+            Codec::Plain => write_atomic(&path, bytes),
+            Codec::Sealed(v) => {
+                let mut pt = Zeroizing::new(Vec::with_capacity(4 + id.len() + bytes.len()));
+                let n = u32::try_from(id.len()).map_err(|_| Error::InvalidInput("mã tài liệu"))?;
+                pt.extend_from_slice(&n.to_le_bytes());
+                pt.extend_from_slice(id.as_bytes());
+                pt.extend_from_slice(bytes);
+                v.write_small(&path, &logical, &pt)
+            }
+        }
+    }
+
+    /// Đọc mọi tài liệu.
+    pub(crate) fn load_all(&self) -> Result<Docs, Error> {
+        let mut docs = Docs::new();
+        for ent in fs::read_dir(&self.dir).map_err(io)? {
+            let p = ent.map_err(io)?.path();
+            let (Some(stem), Some(ext)) = (
+                p.file_stem().and_then(|s| s.to_str()),
+                p.extension().and_then(|s| s.to_str()),
+            ) else {
+                continue;
+            };
+            let (id, bytes) = match &self.codec {
+                Codec::Plain if ext == "automerge" => {
+                    let Some(id) = unhex(stem) else { continue };
+                    (id, Zeroizing::new(fs::read(&p).map_err(io)?))
+                }
+                Codec::Sealed(v) if ext == vault::SEALED_EXT => {
+                    let name = format!("{stem}.{ext}");
+                    let pt = v
+                        .read_small(&p, &format!("docs/{name}"), "docs/*.tlk")?
+                        .ok_or(Error::Corrupt("docs/*.tlk"))?;
+                    let (id, rest) = split_doc(&pt).ok_or(Error::Corrupt("docs/*.tlk"))?;
+                    // Tên tệp phải đúng là tên của mã bên trong (chống tráo/chép đè tệp khác tên).
+                    if Self::sealed_name(v, &id) != name {
+                        return Err(Error::Corrupt("docs/*.tlk"));
+                    }
+                    (id, Zeroizing::new(rest.to_vec()))
+                }
+                _ => continue,
+            };
+            let doc = AutoCommit::load(&bytes).map_err(|_| Error::Corrupt("tài liệu Automerge"))?;
+            docs.insert(id, doc);
+        }
+        Ok(docs)
+    }
+}
+
+fn split_doc(pt: &[u8]) -> Option<(String, &[u8])> {
+    let n = u32::from_le_bytes(pt.get(..4)?.try_into().ok()?) as usize;
+    let id = pt.get(4..4usize.checked_add(n)?)?;
+    Some((String::from_utf8(id.to_vec()).ok()?, &pt[4 + n..]))
+}
+
+pub(crate) fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+pub(crate) fn unhex(s: &str) -> Option<String> {
+    if !s.len().is_multiple_of(2) {
+        return None;
+    }
+    let bytes: Option<Vec<u8>> = (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(s.get(i..i + 2)?, 16).ok())
+        .collect();
+    String::from_utf8(bytes?).ok()
+}
+
+fn remove_if_exists(p: &Path) -> Result<(), Error> {
+    match fs::remove_file(p) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(io(e)),
+    }
+}
+
+/// Chuyển `devices.json`, `rows.jsonl` + `rows-meta.json` (khi `rows`), `docs/*.automerge` sang kho mã hoá (ADR-0007
+/// mục 7): mỗi phần ghi bản mã nguyên tử RỒI mới xoá bản rõ; bản rõ còn ⇒ chuyển lại phần đó. Chạy lại bao nhiêu lần
+/// cũng ra cùng kết quả, tắt giữa chừng không mất dữ liệu. Tệp khối chuyển ở `node` (cần đọc theo khối).
+pub(crate) fn migrate_plain(dir: &Path, v: &Arc<Vault>, rows: bool) -> Result<(), Error> {
+    // Tệp tạm rõ của lần ghi nguyên tử dở dang (bản đầy đủ vẫn còn hoặc đã chuyển).
+    for n in [DEVICES, META, ROWS] {
+        remove_if_exists(&dir.join(format!("{n}.tmp")))?;
+    }
+    let devices = dir.join(DEVICES);
+    if devices.exists() {
+        let plain = FileDeviceStore::open_with(dir, Codec::Plain)?;
+        let sealed = FileDeviceStore::open_with(dir, Codec::Sealed(v.clone()))?;
+        sealed.save(&plain.mem.lock().unwrap_or_else(|e| e.into_inner()))?;
+        remove_if_exists(&devices)?;
+        sync_dir(dir);
+    }
+
+    let (rows_plain, meta_plain) = (dir.join(ROWS), dir.join(META));
+    if rows && (rows_plain.exists() || meta_plain.exists()) {
+        if rows_plain.exists() || !dir.join(ROWS_SEALED).exists() {
+            let sealed_codec = Codec::Sealed(v.clone());
+            // Meta rõ đã xoá (lần chuyển trước) mà nhật ký rõ còn ⇒ giữ mã nhật ký + con trỏ của meta mã hoá đã ghi.
+            let prior = if meta_plain.exists() {
+                None
+            } else {
+                FileRowStore::load_meta(dir, &sealed_codec)?
+            };
+            let plain = FileRowStore::open_with(dir, Codec::Plain)?;
+            let st = plain.lock();
+            let (mut out, mut chain) = v.log_new()?;
+            for (seq, k) in &st.log {
+                let (b, next) = encode(
+                    Some(&chain),
+                    &Line {
+                        seq: *seq,
+                        row: st.rows[k].1.clone(),
+                    },
+                )?;
+                out.extend_from_slice(&b);
+                if let Some(n) = next {
+                    chain.commit(n);
+                }
+            }
+            let meta = match prior {
+                Some(m) => Meta {
+                    next: m.next.max(st.next),
+                    ..m
+                },
+                None => Meta {
+                    log: plain.id.clone(),
+                    cursors: st.cursors.clone(),
+                    next: st.next,
+                },
+            };
+            FileRowStore::write_meta(dir, &sealed_codec, &meta)?;
+            write_atomic(&dir.join(ROWS_SEALED), &out)?;
+            drop(st);
+            drop(plain);
+        }
+        remove_if_exists(&rows_plain)?;
+        sync_dir(dir);
+        remove_if_exists(&meta_plain)?;
+        sync_dir(dir);
+    }
+
+    let docs_dir = dir.join("docs");
+    if docs_dir.is_dir() {
+        let sealed = DocStore::sealed(docs_dir.clone(), v.clone());
+        for ent in fs::read_dir(&docs_dir).map_err(io)? {
+            let p = ent.map_err(io)?.path();
+            let (Some(stem), Some("automerge")) = (
+                p.file_stem().and_then(|s| s.to_str()),
+                p.extension().and_then(|s| s.to_str()),
+            ) else {
+                // Tệp tạm rõ của lần ghi dở (`*.automerge.tmp`) - bản đầy đủ vẫn còn hoặc đã chuyển.
+                if p.extension().and_then(|s| s.to_str()) == Some("tmp")
+                    && p.to_string_lossy().ends_with(".automerge.tmp")
+                {
+                    remove_if_exists(&p)?;
+                }
+                continue;
+            };
+            let Some(id) = unhex(stem) else { continue };
+            let bytes = Zeroizing::new(fs::read(&p).map_err(io)?);
+            AutoCommit::load(&bytes).map_err(|_| Error::Corrupt("tài liệu Automerge"))?;
+            sealed.save(&id, &bytes)?;
+            remove_if_exists(&p)?;
+        }
+        sync_dir(&docs_dir);
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -471,6 +915,400 @@ mod tests {
         assert!(s.remove(&dev.fingerprint).unwrap());
         assert!(!s.remove(&dev.fingerprint).unwrap());
         assert!(FileDeviceStore::open(&d).unwrap().list().is_empty());
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    // ---- Kho mã hoá (ADR-0007) ----
+
+    fn vault_in(d: &Path) -> (Arc<Vault>, vault::StorageKey) {
+        let k = vault::StorageKey::generate().unwrap();
+        (Vault::open_or_create(d, &k).unwrap().0, k)
+    }
+
+    fn dev(c: char) -> PairedDevice {
+        PairedDevice {
+            fingerprint: c.to_string().repeat(64),
+            alias: format!("Máy {c}"),
+            paired_at: 1,
+            last_sync_at: 1,
+        }
+    }
+
+    /// Lật một bit ở vị trí `at` (tính từ cuối nếu âm).
+    fn flip(p: &Path, at: i64) {
+        let mut b = fs::read(p).unwrap();
+        let i = if at < 0 { b.len() as i64 + at } else { at } as usize;
+        b[i] ^= 0x01;
+        fs::write(p, b).unwrap();
+    }
+
+    /// Các bản ghi (độ dài u32 + phần thân) của nhật ký mã hoá, sau phần đầu.
+    fn records(p: &Path) -> (Vec<u8>, Vec<Vec<u8>>) {
+        let b = fs::read(p).unwrap();
+        let (head, mut rest) = b.split_at(vault::LOG_HEAD_LEN);
+        let mut out = Vec::new();
+        while !rest.is_empty() {
+            let n = 4 + 24 + u32::from_le_bytes(rest[..4].try_into().unwrap()) as usize;
+            out.push(rest[..n].to_vec());
+            rest = &rest[n..];
+        }
+        (head.to_vec(), out)
+    }
+
+    #[test]
+    fn nhat_ky_ma_hoa_mo_lai_va_khong_lo_noi_dung() {
+        let d = tmp("ma-mo-lai");
+        let (v, _) = vault_in(&d);
+        let id = {
+            let r = Replica::new("A", FileRowStore::open_sealed(&d, v.clone()).unwrap());
+            r.write("chi", "1", json!({"ghi_chu": "bí mật lương"}), 1000)
+                .unwrap();
+            r.write("chi", "2", json!(2), 1001).unwrap();
+            r.store()
+                .set_cursor(
+                    "B",
+                    Cursor {
+                        log: "x".into(),
+                        seq: 7,
+                    },
+                )
+                .unwrap();
+            r.store().log_id()
+        };
+        for name in [ROWS_SEALED, META_SEALED] {
+            let b = fs::read(d.join(name)).unwrap();
+            assert!(
+                !b.windows(6).any(|w| w == b"\"chi\"," || w == b"x\",\"se"),
+                "{name} lộ bản rõ"
+            );
+        }
+        assert!(
+            !String::from_utf8_lossy(&fs::read(d.join(ROWS_SEALED)).unwrap()).contains("lương")
+        );
+        assert!(!d.join(ROWS).exists() && !d.join(META).exists());
+        let s = FileRowStore::open_sealed(&d, v.clone()).unwrap();
+        assert_eq!(s.log_id(), id);
+        assert_eq!(s.cursor("B").unwrap().seq, 7);
+        assert_eq!(s.changes_after(0, 10).len(), 2);
+        // Hàm không khoá bị chặn trên kho mã hoá.
+        assert_eq!(
+            FileRowStore::open(&d).unwrap_err(),
+            Error::StorageKeyRequired
+        );
+        assert_eq!(
+            FileDeviceStore::open(&d).unwrap_err(),
+            Error::StorageKeyRequired
+        );
+        // Khoá khác ⇒ tệp đầu kho từ chối trước khi chạm nhật ký.
+        let other = vault::StorageKey::generate().unwrap();
+        assert_eq!(
+            Vault::open_or_create(&d, &other).unwrap_err(),
+            Error::StorageKey
+        );
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn nhat_ky_ma_hoa_bat_sua_xoa_doi_cho_cat_duoi_do_dang() {
+        let d = tmp("ma-sua");
+        let (v, _) = vault_in(&d);
+        {
+            let r = Replica::new("A", FileRowStore::open_sealed(&d, v.clone()).unwrap());
+            for i in 0..4u64 {
+                r.write("t", &i.to_string(), json!(i), 10 + i).unwrap();
+            }
+        }
+        let p = d.join(ROWS_SEALED);
+        let orig = fs::read(&p).unwrap();
+        let (head, recs) = records(&p);
+        let build = |order: &[usize]| {
+            let mut b = head.clone();
+            for &i in order {
+                b.extend_from_slice(&recs[i]);
+            }
+            b
+        };
+        let open = |bytes: &[u8]| {
+            fs::write(&p, bytes).unwrap();
+            FileRowStore::open_sealed(&d, v.clone()).map(|s| s.changes_after(0, 10).len())
+        };
+        assert_eq!(open(&build(&[0, 1, 2, 3])), Ok(4));
+        assert_eq!(
+            open(&build(&[0, 2, 3])),
+            Err(Error::Corrupt(ROWS_SEALED)),
+            "xoá giữa"
+        );
+        assert_eq!(
+            open(&build(&[0, 2, 1, 3])),
+            Err(Error::Corrupt(ROWS_SEALED)),
+            "đổi chỗ"
+        );
+        assert_eq!(
+            open(&build(&[0, 1, 1, 3])),
+            Err(Error::Corrupt(ROWS_SEALED)),
+            "lặp lại"
+        );
+        let mut b = orig.clone();
+        b[vault::LOG_HEAD_LEN + 40] ^= 1;
+        assert_eq!(open(&b), Err(Error::Corrupt(ROWS_SEALED)), "sửa một bit");
+        let mut b = orig.clone();
+        b[2] ^= 1;
+        assert_eq!(open(&b), Err(Error::Corrupt(ROWS_SEALED)), "sửa đầu tệp");
+        // Bản ghi cuối thiếu byte (mất điện) ⇒ cắt, ghi tiếp được, mở lại đủ.
+        assert_eq!(open(&orig[..orig.len() - 5]), Ok(3));
+        {
+            let r = Replica::new("A", FileRowStore::open_sealed(&d, v.clone()).unwrap());
+            r.write("t", "moi", json!(9), 100).unwrap();
+        }
+        assert_eq!(
+            FileRowStore::open_sealed(&d, v.clone())
+                .unwrap()
+                .changes_after(0, 10)
+                .len(),
+            4
+        );
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn viet_gon_xoa_bia_mo_khong_cap_lai_seq_ca_hai_kho() {
+        for sealed in [false, true] {
+            let d = tmp("seq");
+            let v = sealed.then(|| vault_in(&d).0);
+            let open = || match &v {
+                Some(v) => FileRowStore::open_sealed(&d, v.clone()).unwrap(),
+                None => FileRowStore::open(&d).unwrap(),
+            };
+            {
+                let r = Replica::new("A", open());
+                r.write("t", "a", json!(1), 10).unwrap();
+                r.delete("t", "b", 11).unwrap(); // seq 2 - bia mộ mang seq lớn nhất
+                let now = crate::sync::table::TOMBSTONE_TTL_MS + 5_000;
+                assert_eq!(r.purge_tombstones(now).unwrap(), 1);
+            }
+            let r = Replica::new("A", open());
+            r.write("t", "c", json!(3), 0).unwrap();
+            assert_eq!(
+                r.store().changes_after(1, 10)[0].0,
+                3,
+                "seq 2 đã cấp cho bia mộ - không cấp lại (kho mã hoá: {sealed})"
+            );
+            drop(r);
+            {
+                let s = open();
+                for _ in 0..1100 {
+                    s.put(s.get("t", "a").unwrap()).unwrap();
+                }
+            }
+            let s = open();
+            assert_eq!(s.changes_after(0, 10).len(), 2, "viết gọn giữ bản sống");
+            fs::remove_dir_all(d).unwrap();
+        }
+    }
+
+    #[test]
+    fn danh_sach_thiet_bi_ma_hoa_bat_chen_van_tay_va_trao_tep() {
+        let d = tmp("ma-tb");
+        let (v, _) = vault_in(&d);
+        {
+            let s = FileDeviceStore::open_sealed(&d, v.clone()).unwrap();
+            s.upsert(dev('A')).unwrap();
+        }
+        // Mở lại đủ, tệp không lộ vân tay.
+        let s = FileDeviceStore::open_sealed(&d, v.clone()).unwrap();
+        assert_eq!(s.list(), vec![dev('A')]);
+        drop(s);
+        let p = d.join(DEVICES_SEALED);
+        assert!(!String::from_utf8_lossy(&fs::read(&p).unwrap()).contains(&"A".repeat(64)));
+        let orig = fs::read(&p).unwrap();
+
+        // Kẻ tấn công không có khoá: thay bằng JSON rõ có vân tay của nó, hay sửa một bit.
+        fs::write(&p, serde_json::to_vec(&vec![dev('A'), dev('E')]).unwrap()).unwrap();
+        assert_eq!(
+            FileDeviceStore::open_sealed(&d, v.clone()).unwrap_err(),
+            Error::Corrupt(DEVICES_SEALED)
+        );
+        fs::write(&p, &orig).unwrap();
+        flip(&p, -3);
+        assert_eq!(
+            FileDeviceStore::open_sealed(&d, v.clone()).unwrap_err(),
+            Error::Corrupt(DEVICES_SEALED)
+        );
+        // Tráo tệp mã hoá hợp lệ khác (cùng khoá) vào chỗ devices ⇒ AAD có tên ⇒ phát hiện.
+        let r = FileRowStore::open_sealed(&d, v.clone()).unwrap();
+        drop(r);
+        fs::copy(d.join(META_SEALED), &p).unwrap();
+        assert_eq!(
+            FileDeviceStore::open_sealed(&d, v.clone()).unwrap_err(),
+            Error::Corrupt(DEVICES_SEALED)
+        );
+        // Đặt devices.json rõ bên cạnh: kho mã hoá không đọc tệp rõ.
+        fs::write(&p, &orig).unwrap();
+        fs::write(
+            d.join(DEVICES),
+            serde_json::to_vec(&vec![dev('E')]).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            FileDeviceStore::open_sealed(&d, v.clone()).unwrap().list(),
+            vec![dev('A')]
+        );
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn tai_lieu_ma_hoa_bat_sua_va_trao() {
+        let d = tmp("ma-doc");
+        let (v, _) = vault_in(&d);
+        let docs = d.join("docs");
+        fs::create_dir_all(&docs).unwrap();
+        let st = DocStore::sealed(docs.clone(), v.clone());
+        let mut a = AutoCommit::new();
+        let mut b = AutoCommit::new();
+        {
+            use automerge::transaction::Transactable;
+            a.put(automerge::ROOT, "x", "bí mật").unwrap();
+            b.put(automerge::ROOT, "x", "khác").unwrap();
+        }
+        st.save("so-tay", &a.save()).unwrap();
+        st.save("nhat-ky", &b.save()).unwrap();
+        let loaded = st.load_all().unwrap();
+        assert_eq!(
+            loaded.keys().cloned().collect::<Vec<_>>(),
+            vec!["nhat-ky", "so-tay"]
+        );
+        let names: Vec<_> = fs::read_dir(&docs)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        for p in &names {
+            let n = p.file_name().unwrap().to_string_lossy().into_owned();
+            assert!(
+                !n.contains(&hex(b"so-tay")) && n.ends_with(".tlk"),
+                "tên lộ mã: {n}"
+            );
+            assert!(!String::from_utf8_lossy(&fs::read(p).unwrap()).contains("bí mật"));
+        }
+        // Tráo: chép tệp của tài liệu này đè lên tên tài liệu kia.
+        let (pa, pb) = (&names[0], &names[1]);
+        let keep = fs::read(pb).unwrap();
+        fs::copy(pa, pb).unwrap();
+        assert_eq!(st.load_all().unwrap_err(), Error::Corrupt("docs/*.tlk"));
+        fs::write(pb, &keep).unwrap();
+        flip(pb, -1);
+        assert_eq!(st.load_all().unwrap_err(), Error::Corrupt("docs/*.tlk"));
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    /// Dựng kho rõ đủ bốn phần (trừ tệp khối - test ở `node`).
+    fn plain_dir(d: &Path) {
+        let r = Replica::new("A", FileRowStore::open(d).unwrap());
+        r.write("chi", "1", json!({"ghi_chu": "lương tháng"}), 1000)
+            .unwrap();
+        r.write("chi", "2", json!(2), 1001).unwrap();
+        r.delete("chi", "2", 1002).unwrap();
+        r.store()
+            .set_cursor(
+                "B",
+                Cursor {
+                    log: "y".into(),
+                    seq: 3,
+                },
+            )
+            .unwrap();
+        FileDeviceStore::open(d).unwrap().upsert(dev('A')).unwrap();
+        let docs = d.join("docs");
+        fs::create_dir_all(&docs).unwrap();
+        let mut am = AutoCommit::new();
+        {
+            use automerge::transaction::Transactable;
+            am.put(automerge::ROOT, "x", "ghi chú").unwrap();
+        }
+        DocStore::plain(docs).save("so-tay", &am.save()).unwrap();
+    }
+
+    fn check_sealed(d: &Path, v: &Arc<Vault>, log: &str) {
+        let s = FileRowStore::open_sealed(d, v.clone()).unwrap();
+        assert_eq!(s.log_id(), log);
+        assert_eq!(s.cursor("B").unwrap().seq, 3);
+        let ch = s.changes_after(0, 10);
+        assert_eq!(ch.iter().map(|(q, _)| *q).collect::<Vec<_>>(), vec![1, 3]);
+        assert_eq!(ch[0].1.value, Some(json!({"ghi_chu": "lương tháng"})));
+        assert_eq!(
+            FileDeviceStore::open_sealed(d, v.clone()).unwrap().list(),
+            vec![dev('A')]
+        );
+        let docs = DocStore::sealed(d.join("docs"), v.clone())
+            .load_all()
+            .unwrap();
+        assert_eq!(docs.keys().cloned().collect::<Vec<_>>(), vec!["so-tay"]);
+        for p in [ROWS, META, DEVICES] {
+            assert!(!d.join(p).exists(), "{p} rõ còn sót");
+        }
+        for e in fs::read_dir(d.join("docs")).unwrap() {
+            let n = e.unwrap().file_name().to_string_lossy().into_owned();
+            assert!(n.ends_with(".tlk"), "docs/{n} rõ còn sót");
+        }
+    }
+
+    #[test]
+    fn chuyen_kho_ro_sang_ma_hoa_chiu_tat_giua_chung() {
+        let d = tmp("chuyen");
+        plain_dir(&d);
+        let log = FileRowStore::open(&d).unwrap().log_id();
+        let (v, _) = vault_in(&d);
+        migrate_plain(&d, &v, true).unwrap();
+        check_sealed(&d, &v, &log);
+        // Chạy lại khi đã xong: không đổi gì.
+        migrate_plain(&d, &v, true).unwrap();
+        check_sealed(&d, &v, &log);
+        fs::remove_dir_all(d).unwrap();
+
+        // Tắt giữa chừng ở từng bước: bản mã đã ghi nhưng bản rõ chưa xoá (mọi tổ hợp), rồi chạy lại.
+        for step in 0..4 {
+            let d = tmp("chuyen-do");
+            plain_dir(&d);
+            let log = FileRowStore::open(&d).unwrap().log_id();
+            let (v, _) = vault_in(&d);
+            let keep: Vec<(PathBuf, Vec<u8>)> = [ROWS, META, DEVICES]
+                .iter()
+                .map(|n| d.join(n))
+                .chain(
+                    fs::read_dir(d.join("docs"))
+                        .unwrap()
+                        .map(|e| e.unwrap().path()),
+                )
+                .map(|p| {
+                    let b = fs::read(&p).unwrap();
+                    (p, b)
+                })
+                .collect();
+            migrate_plain(&d, &v, true).unwrap();
+            // Trả lại một phần bản rõ như thể chưa kịp xoá.
+            for (i, (p, b)) in keep.iter().enumerate() {
+                if i % 4 == step || step == 3 {
+                    fs::write(p, b).unwrap();
+                }
+            }
+            if step == 1 {
+                // Tệp tạm rõ của lần ghi nguyên tử dở dang.
+                fs::write(d.join("devices.json.tmp"), b"[]").unwrap();
+            }
+            migrate_plain(&d, &v, true).unwrap();
+            check_sealed(&d, &v, &log);
+            assert!(!d.join("devices.json.tmp").exists(), "tệp tạm rõ còn sót");
+            fs::remove_dir_all(d).unwrap();
+        }
+    }
+
+    #[test]
+    fn chuyen_kho_khong_dung_rows_khi_app_tu_cap_kho() {
+        let d = tmp("chuyen-app");
+        plain_dir(&d);
+        let (v, _) = vault_in(&d);
+        migrate_plain(&d, &v, false).unwrap();
+        assert!(d.join(ROWS).exists() && !d.join(ROWS_SEALED).exists());
+        assert!(!d.join(DEVICES).exists());
         fs::remove_dir_all(d).unwrap();
     }
 }

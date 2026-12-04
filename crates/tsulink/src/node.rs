@@ -7,9 +7,12 @@
 //!   `devices.json` ([`FileDeviceStore`]), `docs/<hex mã>.automerge`, `blobs/<BLAKE3>` (kho tệp định danh theo nội
 //!   dung - tệp nhận về cũng vào đây). Khoá riêng của thiết bị KHÔNG nằm ở đây: app giữ trong kho bí mật của hệ điều
 //!   hành và truyền vào [`Node::open`].
-//! - **Kho bản ghi của app**: [`FileRowStore`] lưu JSON RÕ. App có dữ liệu D2+ (hoặc đã có LWW riêng) cắm kho mã hoá
-//!   của mình qua [`Node::open_with_store`] - khi đó không có `rows.jsonl`; `devices.json`, `docs/`, `blobs/` vẫn ở
-//!   `data_dir` và vẫn là dữ liệu rõ, nên app D2+ không đưa dữ liệu nhạy cảm vào tài liệu Automerge/tệp.
+//! - **Kho mã hoá** (ADR-0007): [`Node::open_encrypted`] / [`Node::open_with_store_encrypted`] nhận [`StorageKey`] (app
+//!   lấy từ kho khoá hệ điều hành) ⇒ `vault.json` + `rows.tlk`, `rows-meta.tlk`, `devices.tlk`, `docs/*.tlk`,
+//!   `blobs/*.tlk`, mọi tệp AEAD; sửa tệp bị phát hiện. Thư mục rõ cũ được chuyển sang khi mở bằng khoá, không mất mát.
+//!   Kho mã hoá rồi thì [`Node::open`] trả [`Error::StorageKeyRequired`].
+//! - **Kho bản ghi của app**: [`FileRowStore`] (rõ hoặc mã hoá như trên). App đã có LWW riêng cắm kho của mình qua
+//!   [`Node::open_with_store`] / [`Node::open_with_store_encrypted`] - khi đó không có nhật ký bản ghi trong `data_dir`.
 //! - **Runtime**: một tokio đa luồng (2 luồng) dùng chung cho mọi `Node` ([`runtime`]); hàm `async` ở đây chạy được
 //!   từ bất kỳ executor nào vì phần việc mạng được [`spawn`] lên runtime đó.
 //! - **Huỷ**: các thao tác chờ lâu nhận [`CancelToken`]; huỷ ⇒ [`Error::Cancelled`], dữ liệu cục bộ không hỏng
@@ -19,15 +22,15 @@ use crate::devices::{DeviceStore, PairedDevice, PinsFromStore};
 use crate::discovery::{Announcement, DiscoveredPeer, Discovery};
 use crate::identity::DeviceIdentity;
 use crate::session::{AttemptLimiter, PairingHost, SasSession};
-use crate::store::{FileDeviceStore, FileRowStore, write_atomic};
+use crate::store::{DocStore, Docs, FileDeviceStore, FileRowStore, sync_dir};
 use crate::sync::automerge::AutoCommit;
-use crate::sync::file::{Manifest, is_valid_hash};
+use crate::sync::file::{self, BlobFormat, Manifest, is_valid_hash};
 use crate::sync::hlc::Hlc;
 use crate::sync::table::{Replica, RowStore};
-use crate::sync::{Role, SyncConfig, SyncData, SyncReport};
+use crate::sync::{FileProvider, Role, SyncConfig, SyncData, SyncReport};
 use crate::transport::{Listener, connect};
+use crate::vault::{self, BlobKey, StorageKey, Vault};
 use crate::{Error, addr, pairing::PairingOffer};
-use std::collections::BTreeMap;
 use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
@@ -173,7 +176,32 @@ pub struct Change {
     pub hlc: Hlc,
 }
 
-type Docs = BTreeMap<String, AutoCommit>;
+/// Kho tệp khối `blobs/`: rõ `<BLAKE3>`, kho mã hoá `<BLAKE3 có khoá>.tlk`.
+#[derive(Debug, Clone)]
+struct BlobDir {
+    dir: PathBuf,
+    fmt: BlobFormat,
+}
+
+impl BlobDir {
+    fn path(&self, hash: &str) -> PathBuf {
+        match &self.fmt {
+            BlobFormat::Plain => self.dir.join(hash),
+            BlobFormat::Sealed(k) => self.dir.join(k.file_name(hash)),
+        }
+    }
+}
+
+impl FileProvider for BlobDir {
+    fn path_of(&self, hash: &str) -> Option<PathBuf> {
+        let p = self.path(hash);
+        (is_valid_hash(hash) && p.is_file()).then_some(p)
+    }
+
+    fn format(&self) -> BlobFormat {
+        self.fmt.clone()
+    }
+}
 
 /// Một thiết bị trong một app (xem tài liệu module).
 #[derive(Debug)]
@@ -182,14 +210,12 @@ pub struct Node {
     identity: DeviceIdentity,
     replica: Replica<Arc<dyn RowStore>>,
     devices: Arc<FileDeviceStore>,
+    doc_store: DocStore,
+    blobs: BlobDir,
     /// `None` = bản trong bộ nhớ không còn đáng tin (phiên bị huỷ, hoảng hoặc ghi đĩa hỏng giữa chừng) ⇒ nạp lại từ đĩa.
     /// Thao tác sửa lấy bản này RA, chỉ trả lại khi bộ nhớ và đĩa đã khớp.
     docs: Mutex<Option<Docs>>,
     limiter: Mutex<AttemptLimiter>,
-}
-
-fn hex(b: &[u8]) -> String {
-    b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
 fn check_name(s: &str, what: &'static str) -> Result<(), Error> {
@@ -204,20 +230,24 @@ impl Node {
     /// Mở thiết bị với danh tính `cert_der` + `key_pkcs8_der` (tạo bằng [`DeviceIdentity::generate`] lần đầu, app
     /// lưu khoá trong kho bí mật của hệ điều hành).
     ///
-    /// Bản ghi lưu ở [`FileRowStore`] (`data_dir/rows.jsonl`, JSON rõ). App có dữ liệu D2+ dùng
-    /// [`Node::open_with_store`].
+    /// Kho RÕ: bản ghi ở [`FileRowStore`] (`data_dir/rows.jsonl`), `devices.json`, `docs/`, `blobs/` đều là dữ liệu rõ.
+    /// App có dữ liệu cần bảo vệ dùng [`Node::open_encrypted`]. `data_dir` đã là kho mã hoá ⇒
+    /// [`Error::StorageKeyRequired`].
     pub fn open(
         cfg: NodeConfig,
         cert_der: &[u8],
         key_pkcs8_der: &[u8],
     ) -> Result<Arc<Self>, Error> {
         Self::check_config(&cfg)?;
+        vault::refuse_if_vault(&cfg.data_dir)?;
+        let identity = DeviceIdentity::from_der(cert_der, key_pkcs8_der)?;
         let store = Arc::new(FileRowStore::open(&cfg.data_dir)?);
-        Self::open_with_store(cfg, store, cert_der, key_pkcs8_der)
+        Self::assemble(cfg, store, None, identity)
     }
 
     /// Như [`Node::open`] nhưng bản ghi nằm trong kho `store` do app cấp (vd. SQLite mã hoá) thay vì
-    /// [`FileRowStore`]; `data_dir` vẫn giữ `devices.json`, `docs/`, `blobs/`.
+    /// [`FileRowStore`]; `data_dir` vẫn giữ `devices.json`, `docs/`, `blobs/` (rõ - xem
+    /// [`Node::open_with_store_encrypted`]).
     ///
     /// App giữ một bản `Arc` của kho để đọc/ghi dữ liệu của mình. App ghi thẳng vào kho (không qua [`Node::write`]) thì
     /// tự cấp [`Hlc`] theo hợp đồng ở [`RowStore`]; [`Node::write`] luôn tạo mốc lớn hơn phiên bản đang có của bản ghi đó.
@@ -229,21 +259,95 @@ impl Node {
         key_pkcs8_der: &[u8],
     ) -> Result<Arc<Self>, Error> {
         Self::check_config(&cfg)?;
+        vault::refuse_if_vault(&cfg.data_dir)?;
         let identity = DeviceIdentity::from_der(cert_der, key_pkcs8_der)?;
-        let devices = Arc::new(FileDeviceStore::open(&cfg.data_dir)?);
+        Self::assemble(cfg, store, None, identity)
+    }
+
+    /// Mở thiết bị trên kho MÃ HOÁ (ADR-0007): mọi tệp trong `data_dir` là AEAD XChaCha20-Poly1305 với khoá con suy từ
+    /// `storage_key`; sửa tệp (gồm chèn vân tay vào danh sách thiết bị) ⇒ [`Error::Corrupt`].
+    ///
+    /// `storage_key` sinh một lần bằng [`StorageKey::generate`], app cất trong kho khoá hệ điều hành cùng khoá thiết bị.
+    /// Sai khoá ⇒ [`Error::StorageKey`]. `data_dir` đang là kho rõ của [`Node::open`] ⇒ chuyển sang kho mã hoá ngay lúc
+    /// mở (không mất dữ liệu, tắt giữa chừng thì lần mở sau làm tiếp); từ đó [`Node::open`] bị chặn.
+    pub fn open_encrypted(
+        cfg: NodeConfig,
+        storage_key: &StorageKey,
+        cert_der: &[u8],
+        key_pkcs8_der: &[u8],
+    ) -> Result<Arc<Self>, Error> {
+        Self::check_config(&cfg)?;
+        let identity = DeviceIdentity::from_der(cert_der, key_pkcs8_der)?;
+        let v = Self::open_vault(&cfg, storage_key, true)?;
+        let store = Arc::new(FileRowStore::open_sealed(&cfg.data_dir, v.clone())?);
+        Self::assemble(cfg, store, Some(v), identity)
+    }
+
+    /// Như [`Node::open_with_store`] (bản ghi ở kho của app), còn `devices`, `docs/`, `blobs/` trong `data_dir` mã hoá
+    /// như [`Node::open_encrypted`]. `rows.jsonl` cũ (nếu có) không bị đụng tới.
+    pub fn open_with_store_encrypted(
+        cfg: NodeConfig,
+        store: Arc<dyn RowStore>,
+        storage_key: &StorageKey,
+        cert_der: &[u8],
+        key_pkcs8_der: &[u8],
+    ) -> Result<Arc<Self>, Error> {
+        Self::check_config(&cfg)?;
+        let identity = DeviceIdentity::from_der(cert_der, key_pkcs8_der)?;
+        let v = Self::open_vault(&cfg, storage_key, false)?;
+        Self::assemble(cfg, store, Some(v), identity)
+    }
+
+    /// Mở/tạo `vault.json` rồi chuyển phần còn rõ sang kho mã hoá (ADR-0007 mục 7).
+    fn open_vault(cfg: &NodeConfig, key: &StorageKey, rows: bool) -> Result<Arc<Vault>, Error> {
+        let (v, _) = Vault::open_or_create(&cfg.data_dir, key)?;
+        crate::store::migrate_plain(&cfg.data_dir, &v, rows)?;
+        migrate_blobs(&cfg.data_dir.join("blobs"), &v.blob_key())?;
+        Ok(v)
+    }
+
+    fn assemble(
+        cfg: NodeConfig,
+        store: Arc<dyn RowStore>,
+        vault: Option<Arc<Vault>>,
+        identity: DeviceIdentity,
+    ) -> Result<Arc<Self>, Error> {
         let docs_dir = cfg.data_dir.join("docs");
+        let blobs_dir = cfg.data_dir.join("blobs");
         std::fs::create_dir_all(&docs_dir).map_err(|e| Error::Io(e.kind()))?;
-        std::fs::create_dir_all(cfg.data_dir.join("blobs")).map_err(|e| Error::Io(e.kind()))?;
-        let docs = load_docs(&docs_dir)?;
+        std::fs::create_dir_all(&blobs_dir).map_err(|e| Error::Io(e.kind()))?;
+        let (devices, doc_store, fmt) = match &vault {
+            Some(v) => (
+                FileDeviceStore::open_sealed(&cfg.data_dir, v.clone())?,
+                DocStore::sealed(docs_dir, v.clone()),
+                BlobFormat::Sealed(v.blob_key()),
+            ),
+            None => (
+                FileDeviceStore::open(&cfg.data_dir)?,
+                DocStore::plain(docs_dir),
+                BlobFormat::Plain,
+            ),
+        };
+        let docs = doc_store.load_all()?;
         let replica = Replica::new(identity.fingerprint(), store);
         Ok(Arc::new(Self {
             cfg,
             identity,
             replica,
-            devices,
+            devices: Arc::new(devices),
+            doc_store,
+            blobs: BlobDir {
+                dir: blobs_dir,
+                fmt,
+            },
             docs: Mutex::new(Some(docs)),
             limiter: Mutex::new(AttemptLimiter::default()),
         }))
+    }
+
+    /// Kho này có mã hoá không (mở bằng [`Node::open_encrypted`] / [`Node::open_with_store_encrypted`]).
+    pub fn is_encrypted(&self) -> bool {
+        matches!(self.blobs.fmt, BlobFormat::Sealed(_))
     }
 
     fn check_config(cfg: &NodeConfig) -> Result<(), Error> {
@@ -340,27 +444,19 @@ impl Node {
         doc.merge(&mut incoming)
             .map_err(|_| Error::InvalidInput("bản lưu Automerge"))?;
         let saved = doc.save();
-        write_atomic(&self.doc_path(id), &saved)?;
+        self.doc_store.save(id, &saved)?;
         *slot = Some(docs);
         Ok(())
     }
 
     /// Lấy tài liệu ra khỏi ô, nạp lại từ đĩa nếu ô trống.
     fn take_docs(&self, slot: &mut Option<Docs>) -> Result<Docs, Error> {
-        slot.take()
-            .map_or_else(|| load_docs(&self.cfg.data_dir.join("docs")), Ok)
-    }
-
-    fn doc_path(&self, id: &str) -> PathBuf {
-        self.cfg
-            .data_dir
-            .join("docs")
-            .join(format!("{}.automerge", hex(id.as_bytes())))
+        slot.take().map_or_else(|| self.doc_store.load_all(), Ok)
     }
 
     async fn save_docs(&self, docs: &mut Docs) -> Result<(), Error> {
         for (id, d) in docs.iter_mut() {
-            write_atomic(&self.doc_path(id), &d.save())?;
+            self.doc_store.save(id, &d.save())?;
         }
         Ok(())
     }
@@ -368,44 +464,101 @@ impl Node {
     // ---- Tệp ----
 
     fn blob(&self, hash: &str) -> PathBuf {
-        self.cfg.data_dir.join("blobs").join(hash)
+        self.blobs.path(hash)
     }
 
-    /// Chép tệp `src` vào kho tệp; trả BLAKE3 (app lưu mã này trong bản ghi).
+    /// Chép tệp `src` vào kho tệp (kho mã hoá: mã hoá theo đoạn); trả BLAKE3 (app lưu mã này trong bản ghi).
     pub async fn file_import(&self, src: &Path) -> Result<String, Error> {
         let m = Manifest::of_file(src).await?;
         let dest = self.blob(&m.hash);
         if tokio::fs::try_exists(&dest).await.unwrap_or(false) {
             return Ok(m.hash);
         }
-        let tmp = dest.with_extension("import");
-        tokio::fs::copy(src, &tmp)
+        let mut tmp = dest.clone().into_os_string();
+        tmp.push(".import");
+        let tmp = PathBuf::from(tmp);
+        let done = match &self.blobs.fmt {
+            BlobFormat::Plain => Self::copy_plain(src, &tmp, &m).await,
+            BlobFormat::Sealed(k) => {
+                let (src, t, k, m2) = (src.to_owned(), tmp.clone(), k.clone(), m.clone());
+                tokio::task::spawn_blocking(move || file::seal_file(&src, &t, &k, &m2))
+                    .await
+                    .map_err(|_| Error::Internal)
+                    .and_then(|r| r)
+            }
+        };
+        if let Err(e) = done {
+            let _ = tokio::fs::remove_file(&tmp).await;
+            return Err(e);
+        }
+        tokio::fs::rename(&tmp, &dest)
             .await
             .map_err(|e| Error::Io(e.kind()))?;
-        let check = Manifest::of_file(&tmp).await?;
+        sync_dir(&self.blobs.dir);
+        Ok(m.hash)
+    }
+
+    async fn copy_plain(src: &Path, tmp: &Path, m: &Manifest) -> Result<(), Error> {
+        tokio::fs::copy(src, tmp)
+            .await
+            .map_err(|e| Error::Io(e.kind()))?;
+        let check = Manifest::of_file(tmp).await?;
         if check.hash != m.hash {
-            let _ = tokio::fs::remove_file(&tmp).await;
             return Err(Error::Corrupt("tệp đổi trong lúc chép"));
         }
-        tokio::fs::File::open(&tmp)
+        tokio::fs::File::open(tmp)
             .await
             .map_err(|e| Error::Io(e.kind()))?
             .sync_all()
             .await
-            .map_err(|e| Error::Io(e.kind()))?;
-        tokio::fs::rename(&tmp, &dest)
-            .await
-            .map_err(|e| Error::Io(e.kind()))?;
-        Ok(m.hash)
+            .map_err(|e| Error::Io(e.kind()))
     }
 
-    /// Đường dẫn tệp có BLAKE3 `hash` nếu đã có đủ trong kho.
+    /// Đường dẫn tệp RÕ có BLAKE3 `hash` nếu đã có đủ trong kho. Kho mã hoá luôn `None` (không có tệp rõ để trỏ tới) -
+    /// dùng [`Node::file_has`] + [`Node::file_export`].
     pub fn file_path(&self, hash: &str) -> Option<PathBuf> {
-        if !is_valid_hash(hash) {
+        if self.is_encrypted() {
             return None;
         }
-        let p = self.blob(hash);
-        p.is_file().then_some(p)
+        self.blobs.path_of(hash)
+    }
+
+    /// Kho đã có đủ tệp BLAKE3 `hash` chưa (cả kho rõ lẫn mã hoá).
+    pub fn file_has(&self, hash: &str) -> bool {
+        self.blobs.path_of(hash).is_some()
+    }
+
+    /// Chép tệp BLAKE3 `hash` ra `dest` (kho mã hoá: giải mã), qua tệp tạm cạnh `dest`, kiểm BLAKE3 rồi đổi tên nguyên
+    /// tử (thay `dest` cũ). Chưa có tệp ⇒ `Error::Io(NotFound)`; tệp trong kho bị sửa ⇒ [`Error::Corrupt`].
+    pub async fn file_export(&self, hash: &str, dest: &Path) -> Result<(), Error> {
+        if !is_valid_hash(hash) {
+            return Err(Error::InvalidInput("BLAKE3"));
+        }
+        let src = self
+            .blobs
+            .path_of(hash)
+            .ok_or(Error::Io(std::io::ErrorKind::NotFound))?;
+        let name = dest
+            .file_name()
+            .ok_or(Error::InvalidInput("đường dẫn đích"))?
+            .to_os_string();
+        let mut tmp_name = name;
+        tmp_name.push(".tsulink-export");
+        let tmp = dest.with_file_name(tmp_name);
+        let (fmt, h, t) = (self.blobs.fmt.clone(), hash.to_owned(), tmp.clone());
+        let done = tokio::task::spawn_blocking(move || export_blocking(&src, &t, &fmt, &h))
+            .await
+            .map_err(|_| Error::Internal)
+            .and_then(|r| r);
+        if let Err(e) = done {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e);
+        }
+        std::fs::rename(&tmp, dest).map_err(|e| Error::Io(e.kind()))?;
+        if let Some(d) = dest.parent() {
+            sync_dir(d);
+        }
+        Ok(())
     }
 
     // ---- Thiết bị ----
@@ -541,16 +694,12 @@ impl Node {
             if !is_valid_hash(&h) {
                 return Err(Error::InvalidInput("BLAKE3"));
             }
-            if self.file_path(&h).is_none() {
+            if !self.file_has(&h) {
                 let p = self.blob(&h);
                 wanted_paths.push((h, p));
             }
         }
-        let blobs = self.cfg.data_dir.join("blobs");
-        let provider = move |h: &str| {
-            let p = blobs.join(h);
-            (is_valid_hash(h) && p.is_file()).then_some(p)
-        };
+        let provider = self.blobs.clone();
         let cfg = SyncConfig {
             app: self.cfg.app.clone(),
             schema_version: self.cfg.schema_version,
@@ -599,34 +748,81 @@ impl Node {
     }
 }
 
-/// Đọc mọi tài liệu Automerge trong `dir`.
-fn load_docs(dir: &Path) -> Result<Docs, Error> {
-    let mut docs = Docs::new();
-    for ent in std::fs::read_dir(dir).map_err(|e| Error::Io(e.kind()))? {
-        let p = ent.map_err(|e| Error::Io(e.kind()))?.path();
-        let (Some(stem), Some("automerge")) = (
-            p.file_stem().and_then(|s| s.to_str()),
-            p.extension().and_then(|s| s.to_str()),
-        ) else {
-            continue;
-        };
-        let Some(id) = unhex(stem) else { continue };
-        let bytes = std::fs::read(&p).map_err(|e| Error::Io(e.kind()))?;
-        let doc = AutoCommit::load(&bytes).map_err(|_| Error::Corrupt("tài liệu Automerge"))?;
-        docs.insert(id, doc);
+/// Ghi tệp trong kho ra `tmp` (rõ: chép + kiểm BLAKE3; mã hoá: giải mã từng đoạn), `fsync`.
+fn export_blocking(src: &Path, tmp: &Path, fmt: &BlobFormat, hash: &str) -> Result<(), Error> {
+    use std::io::{Read, Write};
+    let io = |e: std::io::Error| Error::Io(e.kind());
+    let mut w = std::io::BufWriter::new(std::fs::File::create(tmp).map_err(io)?);
+    match fmt {
+        BlobFormat::Plain => {
+            let mut rd = std::fs::File::open(src).map_err(io)?;
+            let mut h = blake3::Hasher::new();
+            let mut buf = vec![0u8; file::CHUNK_SIZE];
+            loop {
+                let n = rd.read(&mut buf).map_err(io)?;
+                if n == 0 {
+                    break;
+                }
+                h.update(&buf[..n]);
+                w.write_all(&buf[..n]).map_err(io)?;
+            }
+            if h.finalize().to_hex().as_str() != hash {
+                return Err(Error::Corrupt("tệp trong kho"));
+            }
+        }
+        BlobFormat::Sealed(k) => {
+            file::sealed_manifest(src, k, hash, Some(&mut w))?;
+        }
     }
-    Ok(docs)
+    w.into_inner()
+        .map_err(|e| io(e.into_error()))?
+        .sync_all()
+        .map_err(io)
 }
 
-fn unhex(s: &str) -> Option<String> {
-    if !s.len().is_multiple_of(2) {
-        return None;
-    }
-    let bytes: Option<Vec<u8>> = (0..s.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(s.get(i..i + 2)?, 16).ok())
+/// Chuyển tệp khối rõ `blobs/<BLAKE3>` sang kho mã hoá (ADR-0007 mục 7): ghi bản mã qua tệp tạm, đổi tên, RỒI xoá bản
+/// rõ. Tệp rõ không khớp tên (hỏng) và tệp tạm/nhận dở rõ bị xoá - lấy lại được từ máy kia.
+fn migrate_blobs(dir: &Path, k: &BlobKey) -> Result<(), Error> {
+    let io = |e: std::io::Error| Error::Io(e.kind());
+    let gone = |r: std::io::Result<()>| match r {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io(e)),
+        _ => Ok(()),
+    };
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return Ok(());
+    };
+    let names: Vec<String> = rd
+        .filter_map(|e| e.ok()?.file_name().into_string().ok())
         .collect();
-    String::from_utf8(bytes?).ok()
+    // Lượt 1: dọn tệp tạm (tạm của lần chuyển dở trùng tên với tạm lượt 2 sắp ghi).
+    for name in &names {
+        let sealed_tmp = name.ends_with(".migrate") || name.ends_with(".tlk.import");
+        let plain_tmp = !name.contains(".tlk")
+            && (name.ends_with(file::PART_SUFFIX) || name.ends_with(".import"));
+        if sealed_tmp || plain_tmp {
+            gone(std::fs::remove_file(dir.join(name)))?;
+        }
+    }
+    // Lượt 2: tệp rõ `<BLAKE3>` ⇒ bản mã.
+    for name in names.iter().filter(|n| is_valid_hash(n)) {
+        let p = dir.join(name);
+        if !p.is_file() {
+            continue;
+        }
+        let m = file::plain_manifest(&p)?;
+        if m.hash == *name {
+            let dest = dir.join(k.file_name(name));
+            let mut tmp = dest.clone().into_os_string();
+            tmp.push(".migrate");
+            let tmp = PathBuf::from(tmp);
+            file::seal_file(&p, &tmp, k, &m)?;
+            std::fs::rename(&tmp, &dest).map_err(io)?;
+            sync_dir(dir);
+        }
+        gone(std::fs::remove_file(&p))?;
+    }
+    sync_dir(dir);
+    Ok(())
 }
 
 /// Địa chỉ mạng nội bộ của máy này (để đưa vào QR). Bỏ loopback và địa chỉ công cộng (L1).

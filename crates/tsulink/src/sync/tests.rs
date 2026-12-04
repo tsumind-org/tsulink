@@ -578,3 +578,118 @@ async fn tron_phien_tren_mtls_tsulink_1() {
         Some("tu B")
     );
 }
+
+/// Kho tệp mã hoá cho test: tệp `<tên có khoá>.tlk` trong `dir`.
+struct SealedDir {
+    dir: std::path::PathBuf,
+    key: crate::vault::BlobKey,
+}
+
+impl FileProvider for SealedDir {
+    fn path_of(&self, hash: &str) -> Option<std::path::PathBuf> {
+        let p = self.dir.join(self.key.file_name(hash));
+        p.is_file().then_some(p)
+    }
+
+    fn format(&self) -> BlobFormat {
+        BlobFormat::Sealed(self.key.clone())
+    }
+}
+
+#[tokio::test]
+async fn tep_vao_kho_ma_hoa_dut_giua_chung_noi_lai_tep_do_la_ban_ma() {
+    let dir = TmpDir::new();
+    let (v, _) =
+        crate::vault::Vault::open_or_create(&dir.0, &crate::vault::StorageKey::generate().unwrap())
+            .unwrap();
+    let key = v.blob_key();
+    let fmt = BlobFormat::Sealed(key.clone());
+    let body = random_bytes(3 * file::CHUNK_SIZE + 999);
+    let hash = file::hash_hex(&body);
+    // Máy gửi: kho mã hoá (nhập từ tệp rõ).
+    let send_dir = dir.0.join("gui");
+    std::fs::create_dir_all(&send_dir).unwrap();
+    let src = dir.0.join("nguon.bin");
+    std::fs::write(&src, &body).unwrap();
+    let m = file::Manifest::of_file(&src).await.unwrap();
+    file::seal_file(&src, &send_dir.join(key.file_name(&hash)), &key, &m).unwrap();
+    let provider = SealedDir {
+        dir: send_dir,
+        key: key.clone(),
+    };
+    // Máy nhận: cũng kho mã hoá.
+    let dest = dir.0.join(key.file_name(&hash));
+    let part = dir.0.join(format!("{}.tsulink-part", key.file_name(&hash)));
+
+    let (mut x, y) = pipe();
+    let mut y = CutAfter {
+        inner: y,
+        left: file::CHUNK_SIZE * 3 / 2,
+    };
+    let mut quiet = |_: &str, _, _| {};
+    let (r, _) = tokio::join!(
+        fetch_file_as(&mut x, &hash, &dest, &fmt, &mut quiet),
+        async {
+            let r = serve_files(&mut y, &provider).await;
+            drop(y);
+            r
+        }
+    );
+    assert!(r.is_err());
+    assert_eq!(
+        std::fs::metadata(&part).unwrap().len(),
+        crate::vault::segment_offset(1),
+        "đúng một đoạn đã nhận"
+    );
+    let raw = std::fs::read(&part).unwrap();
+    assert!(
+        !raw.windows(64).any(|w| w == &body[..64]),
+        "tệp dở không chứa bản rõ"
+    );
+
+    let (mut x, mut y) = pipe();
+    let mut seen = Vec::new();
+    let (r, s) = tokio::join!(
+        async {
+            let r =
+                fetch_file_as(&mut x, &hash, &dest, &fmt, &mut |_, got, _| seen.push(got)).await;
+            finish_files(&mut x).await.unwrap();
+            r
+        },
+        serve_files(&mut y, &provider)
+    );
+    s.unwrap();
+    assert_eq!(r.unwrap(), Some(dest.clone()));
+    assert_eq!(
+        seen.first(),
+        Some(&(file::CHUNK_SIZE as u64)),
+        "không nhận lại khối 0"
+    );
+    assert!(!part.exists());
+    let got = file::Manifest::of_stored(&dest, &fmt, &hash).await.unwrap();
+    assert_eq!(got.hash, hash);
+
+    // Phục vụ tệp mã hoá bị sửa ⇒ coi như không có (không gửi dữ liệu sai).
+    let sent = provider.path_of(&hash).unwrap();
+    let mut b = std::fs::read(&sent).unwrap();
+    b[100] ^= 1;
+    std::fs::write(&sent, b).unwrap();
+    let (mut x, mut y) = pipe();
+    let (r, s) = tokio::join!(
+        async {
+            let r = fetch_file_as(
+                &mut x,
+                &hash,
+                &dir.0.join("khac.tlk"),
+                &fmt,
+                &mut |_, _, _| {},
+            )
+            .await;
+            finish_files(&mut x).await.unwrap();
+            r
+        },
+        serve_files(&mut y, &provider)
+    );
+    s.unwrap();
+    assert_eq!(r.unwrap(), None);
+}

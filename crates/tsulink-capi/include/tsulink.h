@@ -48,6 +48,9 @@ extern "C" {
 #define TSULINK_E_INVALID_INPUT 21
 #define TSULINK_E_CLOSED 22
 #define TSULINK_E_INTERNAL 23
+/* 24: khoá kho sai hoặc vault.json bị sửa; 25: kho đã mã hoá - mở bằng tsulink_node_open_encrypted (ADR-0007). */
+#define TSULINK_E_STORAGE_KEY 24
+#define TSULINK_E_STORAGE_KEY_REQUIRED 25
 
 /* Mã phụ của TSULINK_E_BACKUP - tsulink_last_error_detail() (chỉ THÊM, không đổi). */
 #define TSULINK_TSUBAK_NOT_TSUBAK 1
@@ -88,6 +91,11 @@ void tsulink_cancel_free(TsulinkCancel *c);
 /* ---- thiết bị: config_json = {"data_dir","app","alias","schema_version"} ---- */
 int32_t tsulink_node_open(const char *config_json, const uint8_t *cert, size_t cert_len, const uint8_t *key,
                           size_t key_len, TsulinkNode **out);
+/* Kho mã hoá (ADR-0007): khoá 32 byte do app cất trong kho khoá hệ điều hành. */
+int32_t tsulink_storage_key_generate(uint8_t *out_32);
+int32_t tsulink_node_open_encrypted(const char *config_json, const uint8_t *storage_key, size_t storage_key_len,
+                                    const uint8_t *cert, size_t cert_len, const uint8_t *key, size_t key_len,
+                                    TsulinkNode **out);
 void tsulink_node_free(TsulinkNode *n);
 int32_t tsulink_node_fingerprint(const TsulinkNode *n, char **out);
 int32_t tsulink_node_write(const TsulinkNode *n, const char *table, const char *key, const char *value_json);
@@ -99,7 +107,9 @@ int32_t tsulink_node_doc_ids(const TsulinkNode *n, char **out_json);
 int32_t tsulink_node_doc_save(const TsulinkNode *n, const char *id, uint8_t **out_or_null, size_t *out_len);
 int32_t tsulink_node_doc_merge(const TsulinkNode *n, const char *id, const uint8_t *data, size_t len);
 int32_t tsulink_node_file_import(const TsulinkNode *n, const char *path, char **out_hash);
-int32_t tsulink_node_file_path(const TsulinkNode *n, const char *hash, char **out_path_or_null);
+int32_t tsulink_node_file_path(const TsulinkNode *n, const char *hash, char **out_path_or_null); /* kho mã hoá: NULL */
+int32_t tsulink_node_file_has(const TsulinkNode *n, const char *hash, int32_t *out_has);
+int32_t tsulink_node_file_export(const TsulinkNode *n, const char *hash, const char *dest_path);
 int32_t tsulink_node_devices(const TsulinkNode *n, char **out_json);
 int32_t tsulink_node_remove_device(const TsulinkNode *n, const char *fingerprint, int32_t *removed);
 int32_t tsulink_node_prune_stale_devices(const TsulinkNode *n, uint64_t *out_count);

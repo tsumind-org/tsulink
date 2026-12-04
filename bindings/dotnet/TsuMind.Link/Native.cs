@@ -20,6 +20,9 @@ internal static unsafe partial class Native
 
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     internal static partial int tsulink_node_open(string config, byte* cert, nuint certLen, byte* key, nuint keyLen, out nint node);
+    [LibraryImport(Lib)] internal static partial int tsulink_storage_key_generate(byte* out32);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int tsulink_node_open_encrypted(string config, byte* storageKey, nuint storageKeyLen, byte* cert, nuint certLen, byte* key, nuint keyLen, out nint node);
     [LibraryImport(Lib)] internal static partial void tsulink_node_free(nint n);
     [LibraryImport(Lib)] internal static partial int tsulink_node_fingerprint(nint n, out nint s);
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
@@ -39,6 +42,10 @@ internal static unsafe partial class Native
     internal static partial int tsulink_node_file_import(nint n, string path, out nint hash);
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     internal static partial int tsulink_node_file_path(nint n, string hash, out nint path);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int tsulink_node_file_has(nint n, string hash, out int has);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int tsulink_node_file_export(nint n, string hash, string destPath);
     [LibraryImport(Lib)] internal static partial int tsulink_node_devices(nint n, out nint json);
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     internal static partial int tsulink_node_remove_device(nint n, string fingerprint, out int removed);

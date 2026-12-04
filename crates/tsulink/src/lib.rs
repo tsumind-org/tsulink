@@ -12,6 +12,7 @@
 //! - [`discovery`]: khám phá multicast dùng chung kênh Lotus v2, thêm trường `tsulink`;
 //! - [`tsubak`]: sao lưu/mang dữ liệu đi bằng tệp `.tsubak` (zip mở, mã hoá tuỳ chọn, vector chéo);
 //! - [`store`]: kho bản ghi/thiết bị bền vững trên đĩa;
+//! - [`vault`]: kho mã hoá có xác thực trên đĩa - khoá kho do app lấy từ kho khoá hệ điều hành (ADR-0007);
 //! - [`node`]: mặt tiền cho ràng buộc Flutter/C ABI - một thiết bị trong một app, runtime riêng, huỷ được (ADR-0005);
 //! - [`sync`]: khung đồng bộ - bắt tay `schema_version`, bảng LWW theo HLC + bia mộ, Automerge, tệp khối 1 MiB BLAKE3
 //!   nối lại (ADR-0004).
@@ -36,6 +37,7 @@ pub mod store;
 pub mod sync;
 pub mod tls;
 pub mod transport;
+pub mod vault;
 /// Khuôn sao lưu `.tsubak` - crate riêng không mạng (phiếu KN10), dùng lại nguyên đường dẫn `tsulink::tsubak`.
 pub use tsubak;
 
@@ -116,6 +118,12 @@ pub enum Error {
     /// Lỗi nội bộ: một tác vụ của thư viện hoảng (`panic`) và đã được chặn lại - báo lỗi cho phiên tsulink.
     #[error("lỗi nội bộ của tsulink")]
     Internal,
+    /// Khoá kho mã hoá sai, hoặc tệp đầu kho `vault.json` bị sửa (ADR-0007).
+    #[error("khoá kho sai hoặc tệp đầu kho bị sửa")]
+    StorageKey,
+    /// Thư mục là kho mã hoá mà mở bằng hàm không khoá - dùng `Node::open_encrypted` (ADR-0007).
+    #[error("kho đã mã hoá, cần khoá kho")]
+    StorageKeyRequired,
 }
 
 impl Error {
@@ -146,6 +154,8 @@ impl Error {
             Error::InvalidInput(_) => 21,
             Error::Closed => 22,
             Error::Internal => 23,
+            Error::StorageKey => 24,
+            Error::StorageKeyRequired => 25,
         }
     }
 

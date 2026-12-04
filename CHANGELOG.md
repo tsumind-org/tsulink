@@ -9,12 +9,19 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 - Máy lạ trong mạng mở kết nối rồi im lặng không còn chặn được thiết bị thật: bắt tay chạy song song, có trần theo địa chỉ
   (8) và tổng (64), cho cả cổng đồng bộ, ghép đôi QR và so mã số. Trước đây mỗi kết nối treo chặn cổng 10-30 giây.
 - Thiết bị bị gỡ ngay sau khi bắt tay xong không còn được nhận vào phiên đồng bộ.
+- Kho mã hoá trên đĩa (ADR-0007): `Node::open_encrypted` / `open_with_store_encrypted` nhận khoá kho 32 byte (app lấy từ kho
+  khoá hệ điều hành). Bản ghi, danh sách thiết bị, tài liệu Automerge, tệp đều mã hoá có xác thực (XChaCha20-Poly1305); sửa,
+  tráo, chèn vân tay lạ, xoá hay đổi chỗ bản ghi giữa nhật ký đều bị phát hiện. Thư mục rõ cũ chuyển sang khi mở bằng khoá,
+  không mất dữ liệu, tắt giữa chừng thì lần sau làm tiếp. C ABI `tsulink_node_open_encrypted`, `tsulink_storage_key_generate`;
+  .NET `TsulinkNode.OpenEncrypted`, `StorageKey.Generate`; Dart `LinkNode.openEncrypted`, `generateStorageKey`.
 
 ### Sửa
 
 - Lỗi nội bộ (`panic`) trong bản phát hành không còn làm sập app: C/.NET nhận `-1` hoặc mã 23, Dart nhận ngoại lệ. Trước đây bản
   phát hành dựng với `panic = "abort"` nên lớp chặn không chạy.
 - Phiên đồng bộ bị huỷ hoặc hỏng giữa chừng: tài liệu Automerge nạp lại từ đĩa, không dùng tiếp bản dở trong bộ nhớ.
+- Kho bản ghi trên đĩa không cấp lại số thứ tự (`seq`) đã dùng sau khi viết gọn/xoá bia mộ bỏ mất dòng mang số lớn nhất -
+  trước đây máy kia có thể bỏ sót bản ghi mới. Ghi nhật ký hỏng giữa chừng (đầy đĩa) không còn để bản ghi dở nằm giữa nhật ký.
 - Flutter: sự kiện tiến độ (đồng bộ tệp, `.tsubak`) tới Dart đúng thứ tự. Trước đây hai sự kiện gần nhau có thể bị đảo, thanh tiến độ giật lùi.
 
 ### Thêm
@@ -24,6 +31,9 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ### Đổi
 
+- Tệp: thêm `file_has` + `file_export` ở mọi ràng buộc (dùng cho cả kho rõ); ở kho mã hoá `file_path` luôn trả rỗng.
+  `SyncReport` thêm `received` (BLAKE3 tệp đã nhận); .NET `SyncReport` thêm tham số `Received`.
+- Mã lỗi mới 24 `StorageKey` (khoá kho sai/`vault.json` bị sửa), 25 `StorageKeyRequired` (kho đã mã hoá mà mở không khoá).
 - Mã lỗi mới `Error::Internal` = 23 (`TSULINK_E_INTERNAL`, .NET `Internal`). App Rust `match` đủ nhánh `tsulink::Error` phải thêm nhánh này.
 - Fuzz (CI + `fuzz/run.sh`) dựng với debug assertions và kiểm tràn số (`cargo fuzz ... -O -a`).
 

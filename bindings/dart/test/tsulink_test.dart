@@ -97,4 +97,47 @@ void main() {
     }
     expect(seen, 1200000);
   });
+
+  test('kho mã hoá: tệp nhập/xuất, chặn mở không khoá và sai khoá (ADR-0007)', () async {
+    final dir = '${root.path}/kho-ma';
+    final id = await generateIdentity();
+    final key = await generateStorageKey();
+    expect(key.length, 32);
+    final src = File('${root.path}/bi-mat.bin')..writeAsStringSync('NOI-DUNG-BI-MAT');
+    final a = await LinkNode.openEncrypted(
+      dataDir: dir,
+      app: 'qulythuchi',
+      alias: 'Máy A',
+      schemaVersion: 1,
+      identity: id,
+      storageKey: key,
+    );
+    expect(a.isEncrypted, isTrue);
+    final hash = await a.fileImport(path: src.path);
+    expect(await a.fileHas(hash: hash), isTrue);
+    expect(await a.filePath(hash: hash), isNull);
+    final out = '${root.path}/ra.bin';
+    await a.fileExport(hash: hash, destPath: out);
+    expect(File(out).readAsStringSync(), 'NOI-DUNG-BI-MAT');
+    a.dispose();
+    await expectLater(
+      LinkNode.open(dataDir: dir, app: 'qulythuchi', alias: 'Máy A', schemaVersion: 1, identity: id),
+      throwsA(isA<LinkError>().having((e) => e.code, 'code', LinkErrorCode.storageKeyRequired)),
+    );
+    await expectLater(
+      LinkNode.openEncrypted(
+        dataDir: dir,
+        app: 'qulythuchi',
+        alias: 'Máy A',
+        schemaVersion: 1,
+        identity: id,
+        storageKey: await generateStorageKey(),
+      ),
+      throwsA(isA<LinkError>().having((e) => e.code, 'code', LinkErrorCode.storageKey)),
+    );
+    for (final f in Directory(dir).listSync(recursive: true).whereType<File>()) {
+      expect(f.readAsBytesSync().length, greaterThan(0));
+      expect(String.fromCharCodes(f.readAsBytesSync()).contains('NOI-DUNG-BI-MAT'), isFalse, reason: f.path);
+    }
+  });
 }

@@ -3,6 +3,7 @@
 //! test tự bỏ qua và in lý do.
 
 use super::*;
+use crate::store::{hex, unhex};
 use serde_json::json;
 
 fn tmp(name: &str) -> PathBuf {
@@ -416,4 +417,336 @@ async fn tai_lieu_nap_lai_tu_dia_sau_phien_bi_ngat() {
     assert!(got.get(ROOT, "x").unwrap().is_some());
     assert!(got.get(ROOT, "y").unwrap().is_some());
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+// ---- Kho mã hoá (ADR-0007, Phase N1b) ----
+
+fn identity_in(dir: &Path) -> (Vec<u8>, Vec<u8>) {
+    match (std::fs::read(dir.join("c")), std::fs::read(dir.join("k"))) {
+        (Ok(c), Ok(k)) => (c, k),
+        _ => {
+            let id = DeviceIdentity::generate().unwrap();
+            std::fs::write(dir.join("c"), id.cert_der()).unwrap();
+            std::fs::write(dir.join("k"), id.key_pkcs8_der()).unwrap();
+            (id.cert_der().to_vec(), id.key_pkcs8_der().to_vec())
+        }
+    }
+}
+
+fn cfg(dir: &Path, alias: &str) -> NodeConfig {
+    NodeConfig {
+        data_dir: dir.join("data"),
+        app: "qulythuchi".into(),
+        alias: alias.into(),
+        schema_version: 3,
+    }
+}
+
+fn enode(dir: &Path, alias: &str, key: &StorageKey) -> Result<Arc<Node>, Error> {
+    let (c, k) = identity_in(dir);
+    Node::open_encrypted(cfg(dir, alias), key, &c, &k)
+}
+
+/// Mọi tệp trong `dir` (đệ quy).
+fn all_files(dir: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for e in std::fs::read_dir(dir).unwrap() {
+        let p = e.unwrap().path();
+        if p.is_dir() {
+            out.extend(all_files(&p));
+        } else {
+            out.push(p);
+        }
+    }
+    out
+}
+
+/// Không tệp nào trong `data_dir` chứa `needle` (bản rõ).
+fn assert_no_plain(data: &Path, needle: &[u8]) {
+    for p in all_files(data) {
+        let b = std::fs::read(&p).unwrap();
+        assert!(
+            !b.windows(needle.len()).any(|w| w == needle),
+            "{} lộ bản rõ",
+            p.display()
+        );
+    }
+}
+
+fn blob_files(data: &Path) -> Vec<PathBuf> {
+    all_files(&data.join("blobs"))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn kho_ma_hoa_tep_khoi_nhap_xuat_va_bat_sua() {
+    let d = tmp("ma-tep");
+    let key = StorageKey::generate().unwrap();
+    let n = enode(&d, "Máy A", &key).unwrap();
+    assert!(n.is_encrypted());
+    n.write("chi", "1", json!({"ghi_chu": "DAU-HIEU-BAN-GHI"}))
+        .unwrap();
+    let mut am = AutoCommit::new();
+    {
+        use automerge::transaction::Transactable;
+        am.put(automerge::ROOT, "x", "DAU-HIEU-TAI-LIEU").unwrap();
+    }
+    n.doc_merge("so-tay", &am.save()).await.unwrap();
+    // Tệp > 2 khối để có nhiều đoạn; nội dung lặp dấu hiệu để dò bản rõ.
+    let body: Vec<u8> = b"DAU-HIEU-TEP-"
+        .iter()
+        .copied()
+        .cycle()
+        .take(2 * file::CHUNK_SIZE + 777)
+        .collect();
+    let src = d.join("anh.bin");
+    std::fs::write(&src, &body).unwrap();
+    let h = n.file_import(&src).await.unwrap();
+    let empty = d.join("rong.bin");
+    std::fs::write(&empty, b"").unwrap();
+    let he = n.file_import(&empty).await.unwrap();
+    assert!(n.file_has(&h) && n.file_has(&he));
+    assert_eq!(n.file_path(&h), None, "kho mã hoá không trỏ tệp rõ");
+    let out = d.join("ra.bin");
+    n.file_export(&h, &out).await.unwrap();
+    assert_eq!(std::fs::read(&out).unwrap(), body);
+    n.file_export(&he, &out).await.unwrap();
+    assert_eq!(std::fs::read(&out).unwrap(), b"");
+    let data = d.join("data");
+    for needle in [
+        &b"DAU-HIEU"[..],
+        h.as_bytes(),
+        b"so-tay",
+        &hex(b"so-tay").into_bytes(),
+    ] {
+        assert_no_plain(&data, needle);
+    }
+    drop(n);
+
+    // Mở lại bằng khoá: đủ; không khoá / khoá khác: bị chặn.
+    let n = enode(&d, "Máy A", &key).unwrap();
+    assert_eq!(
+        n.read("chi", "1"),
+        Some(json!({"ghi_chu": "DAU-HIEU-BAN-GHI"}))
+    );
+    assert_eq!(n.doc_ids().await, vec!["so-tay".to_owned()]);
+    drop(n);
+    let (c, k) = identity_in(&d);
+    assert_eq!(
+        Node::open(cfg(&d, "A"), &c, &k).unwrap_err(),
+        Error::StorageKeyRequired
+    );
+    let store: Arc<dyn RowStore> = Arc::new(crate::sync::table::InMemoryRowStore::new().unwrap());
+    assert_eq!(
+        Node::open_with_store(cfg(&d, "A"), store, &c, &k).unwrap_err(),
+        Error::StorageKeyRequired
+    );
+    assert_eq!(
+        enode(&d, "A", &StorageKey::generate().unwrap()).unwrap_err(),
+        Error::StorageKey
+    );
+
+    // Sửa / tráo / cắt cụt tệp khối ⇒ xuất báo hỏng, không ra dữ liệu sai.
+    let n = enode(&d, "Máy A", &key).unwrap();
+    let pb = data
+        .join("blobs")
+        .join(n.blobs.path(&h).file_name().unwrap());
+    let pe = n.blobs.path(&he);
+    let orig = std::fs::read(&pb).unwrap();
+    let mut bad = orig.clone();
+    bad[vault::BLOB_HEAD_LEN + file::CHUNK_SIZE + 100] ^= 1;
+    std::fs::write(&pb, &bad).unwrap();
+    assert_eq!(
+        n.file_export(&h, &out).await.unwrap_err(),
+        Error::Corrupt("tệp khối mã hoá")
+    );
+    let cut = vault::segment_offset(2) as usize;
+    std::fs::write(&pb, &orig[..cut]).unwrap();
+    assert_eq!(
+        n.file_export(&h, &out).await.unwrap_err(),
+        Error::Corrupt("tệp khối mã hoá")
+    );
+    std::fs::write(&pb, &orig).unwrap();
+    std::fs::copy(&pb, &pe).unwrap();
+    assert_eq!(
+        n.file_export(&he, &out).await.unwrap_err(),
+        Error::Corrupt("tệp khối mã hoá")
+    );
+    assert!(
+        !d.join("ra.bin.tsulink-export").exists(),
+        "tệp tạm được dọn"
+    );
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn chuyen_node_ro_sang_ma_hoa_giu_du_lieu_va_tep() {
+    let d = tmp("chuyen-node");
+    let body: Vec<u8> = b"BAN-RO-TEP-"
+        .iter()
+        .copied()
+        .cycle()
+        .take(1_200_000)
+        .collect();
+    let (h, fp) = {
+        let n = node(&d, "Máy A", 3);
+        n.write("chi", "1", json!({"ghi_chu": "BAN-RO-BAN-GHI"}))
+            .unwrap();
+        let mut am = AutoCommit::new();
+        {
+            use automerge::transaction::Transactable;
+            am.put(automerge::ROOT, "x", "BAN-RO-TAI-LIEU").unwrap();
+        }
+        n.doc_merge("so-tay", &am.save()).await.unwrap();
+        let src = d.join("anh.bin");
+        std::fs::write(&src, &body).unwrap();
+        let h = n.file_import(&src).await.unwrap();
+        n.devices
+            .upsert(PairedDevice {
+                fingerprint: "B".repeat(64),
+                alias: "Máy B".into(),
+                paired_at: 1,
+                last_sync_at: 1,
+            })
+            .unwrap();
+        (h, n.fingerprint().to_owned())
+    };
+    let data = d.join("data");
+    // Tàn dư rõ của lần trước: tệp nhận dở + tệp tạm nhập.
+    std::fs::write(
+        data.join("blobs")
+            .join(format!("{}.tsulink-part", "a".repeat(64))),
+        b"BAN-RO-DO",
+    )
+    .unwrap();
+    std::fs::write(data.join("blobs").join(format!("{h}.import")), b"BAN-RO-DO").unwrap();
+
+    let key = StorageKey::generate().unwrap();
+    let n = enode(&d, "Máy A", &key).unwrap();
+    assert_eq!(n.fingerprint(), fp);
+    assert_eq!(
+        n.read("chi", "1"),
+        Some(json!({"ghi_chu": "BAN-RO-BAN-GHI"}))
+    );
+    assert_eq!(n.doc_ids().await, vec!["so-tay".to_owned()]);
+    assert_eq!(n.devices().len(), 1);
+    assert!(n.file_has(&h));
+    let out = d.join("ra.bin");
+    n.file_export(&h, &out).await.unwrap();
+    assert_eq!(std::fs::read(&out).unwrap(), body);
+    assert_no_plain(&data, b"BAN-RO");
+    assert_no_plain(&data, &"B".repeat(64).into_bytes());
+    let blobs = blob_files(&data);
+    assert_eq!(blobs.len(), 1);
+    assert!(blobs[0].to_string_lossy().ends_with(".tlk"));
+    drop(n);
+
+    // Tắt giữa lúc chuyển tệp khối: bản mã tạm dở + bản rõ còn nguyên ⇒ lần mở sau làm lại, không mất tệp.
+    let sealed = blobs[0].clone();
+    let mut tmp_name = sealed.clone().into_os_string();
+    tmp_name.push(".migrate");
+    std::fs::write(&tmp_name, &std::fs::read(&sealed).unwrap()[..100]).unwrap();
+    std::fs::remove_file(&sealed).unwrap();
+    std::fs::write(data.join("blobs").join(&h), &body).unwrap();
+    let n = enode(&d, "Máy A", &key).unwrap();
+    n.file_export(&h, &out).await.unwrap();
+    assert_eq!(std::fs::read(&out).unwrap(), body);
+    assert_eq!(blob_files(&data), vec![sealed]);
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn kho_cua_app_ma_hoa_phan_con_lai() {
+    let d = tmp("app-ma");
+    let key = StorageKey::generate().unwrap();
+    let (c, k) = identity_in(&d);
+    let store: Arc<dyn RowStore> = Arc::new(crate::sync::table::InMemoryRowStore::new().unwrap());
+    let n = Node::open_with_store_encrypted(cfg(&d, "A"), store, &key, &c, &k).unwrap();
+    assert!(n.is_encrypted());
+    n.devices
+        .upsert(PairedDevice {
+            fingerprint: "C".repeat(64),
+            alias: "Máy C".into(),
+            paired_at: 1,
+            last_sync_at: 1,
+        })
+        .unwrap();
+    let data = d.join("data");
+    assert!(data.join("devices.tlk").exists() && !data.join("devices.json").exists());
+    assert!(!data.join("rows.tlk").exists() && !data.join("rows.jsonl").exists());
+    assert_no_plain(&data, &"C".repeat(64).into_bytes());
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+/// A (mã hoá) ↔ B (rõ hoặc mã hoá): bản ghi, tài liệu, tệp hai chiều qua mạng nội bộ; dữ liệu trên đĩa A không rõ.
+async fn dong_bo_ma_hoa_voi(b_sealed: bool) {
+    let Some(ip) = lan_ip() else { return };
+    let (da, db) = (tmp("ma-a"), tmp("ma-b"));
+    let ka = StorageKey::generate().unwrap();
+    let a = enode(&da, "Máy A", &ka).unwrap();
+    let b = if b_sealed {
+        enode(&db, "Máy B", &StorageKey::generate().unwrap()).unwrap()
+    } else {
+        node(&db, "Máy B", 3)
+    };
+    pair_qr(&a, &b, ip).await;
+    let body_a: Vec<u8> = b"TEP-CUA-A-"
+        .iter()
+        .copied()
+        .cycle()
+        .take(1_100_000)
+        .collect();
+    let body_b: Vec<u8> = b"TEP-CUA-B-"
+        .iter()
+        .copied()
+        .cycle()
+        .take(2_500_000)
+        .collect();
+    std::fs::write(da.join("a.bin"), &body_a).unwrap();
+    std::fs::write(db.join("b.bin"), &body_b).unwrap();
+    let ha = a.file_import(&da.join("a.bin")).await.unwrap();
+    let hb = b.file_import(&db.join("b.bin")).await.unwrap();
+    a.write("chi", "a", json!("GHI-CUA-A")).unwrap();
+    b.write("chi", "b", json!("GHI-CUA-B")).unwrap();
+
+    let l = b.listen(0).await.unwrap();
+    let port = l.port().await.unwrap();
+    let srv = tokio::spawn(async move { l.serve_one(vec![ha.clone()], None, None).await });
+    let rep = a
+        .sync_with(
+            b.fingerprint().to_owned(),
+            SocketAddr::new(ip, port),
+            vec![hb.clone()],
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+    let served = srv.await.unwrap().unwrap();
+    assert_eq!(rep.received, vec![hb.clone()]);
+    assert_eq!(served.report.received.len(), 1);
+    assert_eq!(a.read("chi", "b"), Some(json!("GHI-CUA-B")));
+    assert_eq!(b.read("chi", "a"), Some(json!("GHI-CUA-A")));
+    let out = da.join("ra.bin");
+    a.file_export(&hb, &out).await.unwrap();
+    assert_eq!(std::fs::read(&out).unwrap(), body_b);
+    b.file_export(&served.report.received[0], &out)
+        .await
+        .unwrap();
+    assert_eq!(std::fs::read(&out).unwrap(), body_a);
+    assert_no_plain(&da.join("data"), b"TEP-CUA");
+    assert_no_plain(&da.join("data"), b"GHI-CUA");
+    assert_no_plain(&da.join("data"), &b.fingerprint().as_bytes()[..32]);
+    for d in [da, db] {
+        std::fs::remove_dir_all(d).unwrap();
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn dong_bo_ma_hoa_voi_ro() {
+    dong_bo_ma_hoa_voi(false).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn dong_bo_ma_hoa_voi_ma_hoa() {
+    dong_bo_ma_hoa_voi(true).await;
 }

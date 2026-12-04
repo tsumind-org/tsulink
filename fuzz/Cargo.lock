@@ -1069,6 +1069,7 @@ dependencies = [
  "automerge",
  "base64",
  "blake3",
+ "dryoc",
  "getrandom 0.4.3",
  "if-addrs",
  "percent-encoding",

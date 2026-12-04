@@ -17,6 +17,7 @@ use tsulink::node::{
     self, CancelToken, DiscoveryHandle, Node, NodeConfig, PairingHostHandle, ProgressFn, SasHandle,
     SyncListener,
 };
+use tsulink::vault::StorageKey;
 
 /// Khởi tạo cầu nối (flutter_rust_bridge gọi một lần khi Dart nạp thư viện).
 #[flutter_rust_bridge::frb(init)]
@@ -62,6 +63,12 @@ pub struct LinkIdentity {
     pub cert_der: Vec<u8>,
     /// Khoá riêng PKCS#8 DER.
     pub key_pkcs8_der: Vec<u8>,
+}
+
+/// Sinh khoá kho mã hoá 32 byte (ADR-0007). App cất trong kho khoá hệ điều hành (flutter_secure_storage →
+/// AndroidKeyStore/DPAPI) cùng khoá thiết bị, đưa lại mỗi lần [`LinkNode::open_encrypted`].
+pub fn generate_storage_key() -> R<Vec<u8>> {
+    Ok(StorageKey::generate()?.as_bytes().to_vec())
 }
 
 /// Tạo danh tính mới (ECDSA P-256).
@@ -125,10 +132,12 @@ pub struct LinkSyncReport {
     pub rows: u32,
     /// Số tài liệu có thay đổi nhận về.
     pub docs: u32,
-    /// Đường dẫn tệp đã nhận đủ.
+    /// Đường dẫn tệp đã nhận đủ (kho mã hoá: bản mã - dùng `received` + `LinkNode.fileExport`).
     pub files: Vec<String>,
     /// BLAKE3 tệp máy kia không có.
     pub missing: Vec<String>,
+    /// BLAKE3 các tệp đã nhận đủ (cùng thứ tự `files`).
+    pub received: Vec<String>,
 }
 
 impl From<tsulink::sync::SyncReport> for LinkSyncReport {
@@ -142,6 +151,7 @@ impl From<tsulink::sync::SyncReport> for LinkSyncReport {
                 .map(|p| p.to_string_lossy().into_owned())
                 .collect(),
             missing: r.missing,
+            received: r.received,
         }
     }
 }
@@ -237,6 +247,37 @@ impl LinkNode {
         )?))
     }
 
+    /// Mở thiết bị trên kho MÃ HOÁ (ADR-0007): mọi tệp trong `data_dir` mã hoá có xác thực bằng `storage_key` (32 byte,
+    /// [`generate_storage_key`]). Thư mục rõ cũ được chuyển sang kho mã hoá. Sai khoá ⇒ mã 24; kho mã hoá mà mở bằng
+    /// [`LinkNode::open`] ⇒ mã 25.
+    pub fn open_encrypted(
+        data_dir: String,
+        app: String,
+        alias: String,
+        schema_version: u32,
+        identity: LinkIdentity,
+        storage_key: Vec<u8>,
+    ) -> R<LinkNode> {
+        let key = StorageKey::from_bytes(&storage_key)?;
+        Ok(Self(Node::open_encrypted(
+            NodeConfig {
+                data_dir: PathBuf::from(data_dir),
+                app,
+                alias,
+                schema_version,
+            },
+            &key,
+            &identity.cert_der,
+            &identity.key_pkcs8_der,
+        )?))
+    }
+
+    /// Kho có mã hoá không.
+    #[flutter_rust_bridge::frb(sync, getter)]
+    pub fn is_encrypted(&self) -> bool {
+        self.0.is_encrypted()
+    }
+
     /// Vân tay máy này.
     #[flutter_rust_bridge::frb(sync, getter)]
     pub fn fingerprint(&self) -> String {
@@ -305,11 +346,26 @@ impl LinkNode {
         Ok(node::spawn(async move { n.file_import(&PathBuf::from(path)).await }).await?)
     }
 
-    /// Đường dẫn tệp trong kho, `null` nếu chưa có.
+    /// Đường dẫn tệp RÕ trong kho, `null` nếu chưa có. Kho mã hoá luôn `null` - dùng [`LinkNode::file_has`] +
+    /// [`LinkNode::file_export`].
     pub fn file_path(&self, hash: String) -> Option<String> {
         self.0
             .file_path(&hash)
             .map(|p| p.to_string_lossy().into_owned())
+    }
+
+    /// Kho đã có đủ tệp BLAKE3 `hash` chưa (kho rõ lẫn mã hoá).
+    pub fn file_has(&self, hash: String) -> bool {
+        self.0.file_has(&hash)
+    }
+
+    /// Chép tệp ra `dest_path` (kho mã hoá: giải mã), kiểm BLAKE3, đổi tên nguyên tử.
+    pub async fn file_export(&self, hash: String, dest_path: String) -> R<()> {
+        let n = self.0.clone();
+        Ok(
+            node::spawn(async move { n.file_export(&hash, &PathBuf::from(dest_path)).await })
+                .await?,
+        )
     }
 
     /// Thiết bị đã ghép đôi.

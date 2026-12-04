@@ -12,6 +12,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 /// Phiên bản lõi Rust.
 String tsulinkVersion() => RustLib.instance.api.crateApiTsulinkVersion();
 
+/// Sinh khoá kho mã hoá 32 byte (ADR-0007). App cất trong kho khoá hệ điều hành (flutter_secure_storage →
+/// AndroidKeyStore/DPAPI) cùng khoá thiết bị, đưa lại mỗi lần [`LinkNode::open_encrypted`].
+Future<Uint8List> generateStorageKey() => RustLib.instance.api.crateApiGenerateStorageKey();
+
 /// Tạo danh tính mới (ECDSA P-256).
 Future<LinkIdentity> generateIdentity() => RustLib.instance.api.crateApiGenerateIdentity();
 
@@ -71,14 +75,24 @@ abstract class LinkNode implements RustOpaqueInterface {
   /// Bản lưu Automerge của tài liệu, `null` nếu chưa có.
   Future<Uint8List?> docSave({required String id});
 
+  /// Chép tệp ra `dest_path` (kho mã hoá: giải mã), kiểm BLAKE3, đổi tên nguyên tử.
+  Future<void> fileExport({required String hash, required String destPath});
+
+  /// Kho đã có đủ tệp BLAKE3 `hash` chưa (kho rõ lẫn mã hoá).
+  Future<bool> fileHas({required String hash});
+
   /// Chép tệp vào kho tệp; trả BLAKE3.
   Future<String> fileImport({required String path});
 
-  /// Đường dẫn tệp trong kho, `null` nếu chưa có.
+  /// Đường dẫn tệp RÕ trong kho, `null` nếu chưa có. Kho mã hoá luôn `null` - dùng [`LinkNode::file_has`] +
+  /// [`LinkNode::file_export`].
   Future<String?> filePath({required String hash});
 
   /// Vân tay máy này.
   String get fingerprint;
+
+  /// Kho có mã hoá không.
+  bool get isEncrypted;
 
   /// Quét QR của máy kia và ghép đôi.
   Future<LinkDevice> joinQr({required String uri, required LinkCancel cancel});
@@ -102,6 +116,25 @@ abstract class LinkNode implements RustOpaqueInterface {
     alias: alias,
     schemaVersion: schemaVersion,
     identity: identity,
+  );
+
+  /// Mở thiết bị trên kho MÃ HOÁ (ADR-0007): mọi tệp trong `data_dir` mã hoá có xác thực bằng `storage_key` (32 byte,
+  /// [`generate_storage_key`]). Thư mục rõ cũ được chuyển sang kho mã hoá. Sai khoá ⇒ mã 24; kho mã hoá mà mở bằng
+  /// [`LinkNode::open`] ⇒ mã 25.
+  static Future<LinkNode> openEncrypted({
+    required String dataDir,
+    required String app,
+    required String alias,
+    required int schemaVersion,
+    required LinkIdentity identity,
+    required List<int> storageKey,
+  }) => RustLib.instance.api.crateApiLinkNodeOpenEncrypted(
+    dataDir: dataDir,
+    app: app,
+    alias: alias,
+    schemaVersion: schemaVersion,
+    identity: identity,
+    storageKey: storageKey,
   );
 
   /// Mở cổng ghép đôi tạm (`port` 0 = hệ điều hành chọn).
@@ -328,16 +361,25 @@ class LinkSyncReport {
   /// Số tài liệu có thay đổi nhận về.
   final int docs;
 
-  /// Đường dẫn tệp đã nhận đủ.
+  /// Đường dẫn tệp đã nhận đủ (kho mã hoá: bản mã - dùng `received` + `LinkNode.fileExport`).
   final List<String> files;
 
   /// BLAKE3 tệp máy kia không có.
   final List<String> missing;
 
-  const LinkSyncReport({required this.rows, required this.docs, required this.files, required this.missing});
+  /// BLAKE3 các tệp đã nhận đủ (cùng thứ tự `files`).
+  final List<String> received;
+
+  const LinkSyncReport({
+    required this.rows,
+    required this.docs,
+    required this.files,
+    required this.missing,
+    required this.received,
+  });
 
   @override
-  int get hashCode => rows.hashCode ^ docs.hashCode ^ files.hashCode ^ missing.hashCode;
+  int get hashCode => rows.hashCode ^ docs.hashCode ^ files.hashCode ^ missing.hashCode ^ received.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -347,5 +389,6 @@ class LinkSyncReport {
           rows == other.rows &&
           docs == other.docs &&
           files == other.files &&
-          missing == other.missing;
+          missing == other.missing &&
+          received == other.received;
 }

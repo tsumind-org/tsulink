@@ -36,7 +36,7 @@ này sai thì ghi vào mục 7 và bỏ qua. Phase P6 (thử thật hai máy) v�
       kiểm cả cầu Dart, thêm test chạy trên bản `--release`.
 - [x] **Một máy lạ làm nghẽn cổng nghe**: bắt tay TLS chạy tuần tự trong `accept`, tối đa 10 giây mỗi kết nối (ADR-0001, mục Hệ quả).
       Cho bắt tay song song, có trần số kết nối tổng và theo từng IP. Test: 50 kết nối treo không cản thiết bị đã ghép đôi.
-- [ ] **Dữ liệu lưu rõ trên đĩa**: `rows.jsonl`, `devices.json`, `docs/`, `blobs/` (`THREAT_MODEL.md` 3.5). Thêm kho mã hoá có xác thực dùng
+- [x] **Dữ liệu lưu rõ trên đĩa**: `rows.jsonl`, `devices.json`, `docs/`, `blobs/` (`THREAT_MODEL.md` 3.5). Thêm kho mã hoá có xác thực dùng
       sẵn cho cả bốn, khoá do app lấy từ kho khoá của hệ điều hành, có đường chuyển dữ liệu cũ không mất mát. Sửa tệp trên đĩa phải bị phát
       hiện, gồm cả việc chèn vân tay lạ vào `devices.json`.
 - [ ] **Thiết bị đã ghép đôi có toàn quyền ghi** (`THREAT_MODEL.md` 3.3): thêm quyền theo thiết bị (chỉ đọc, đọc/ghi, giới hạn theo bảng),
@@ -113,7 +113,8 @@ này sai thì ghi vào mục 7 và bỏ qua. Phase P6 (thử thật hai máy) v�
 
 ## 7. Kết quả (phiên nhận điền)
 
-- **Đã làm**: N0; N1 hai mục đầu (Phase N1a). N1 tách N1a/N1b/N1c vì kho mã hoá và quyền theo thiết bị mỗi việc cần ADR riêng.
+- **Đã làm**: N0; N1 hai mục đầu (Phase N1a); N1 mục 3 kho mã hoá (Phase N1b, ADR-0007, PR #44) - chọn bật bằng
+  `Node::open_encrypted`, app cũ không đổi hành vi; thấy thêm và sửa: kho bản ghi cấp lại `seq` đã dùng sau viết gọn. N1 tách N1a/N1b/N1c vì kho mã hoá và quyền theo thiết bị mỗi việc cần ADR riêng.
   Nhận định ở phiếu đúng; thấy thêm: cổng ghép đôi nghẽn cả SAU bắt tay (30 giây/kết nối), panic tác vụ nền bị báo là "đã huỷ".
 - **Ngày**:
 - **Ghi chú cho phiên gửi**:
