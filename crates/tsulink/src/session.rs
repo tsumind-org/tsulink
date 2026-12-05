@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
+use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::time::{Instant, timeout};
 use tokio_rustls::{TlsAcceptor, TlsConnector, TlsStream};
@@ -157,8 +158,8 @@ fn alpn_ok(stream: &TlsStream<TcpStream>) -> bool {
     p == Some(ALPN_PAIR)
 }
 
-async fn read_msg<T: serde::de::DeserializeOwned>(
-    s: &mut TlsStream<TcpStream>,
+async fn read_msg<S: AsyncRead + Unpin, T: serde::de::DeserializeOwned>(
+    s: &mut S,
     t: Duration,
 ) -> Result<T, Error> {
     timeout(t, frame::read(s))
@@ -256,37 +257,14 @@ impl PairingHost {
                 .ok_or(Error::Expired)?;
             let now = clock();
             limiter.check(now)?;
-            let good = now < offer.expires_at
-                && hello
-                    .t
-                    .as_deref()
-                    .and_then(|t| URL_SAFE_NO_PAD.decode(t).ok())
-                    .is_some_and(|t| ct_eq(&t, &offer.token));
-            if !good || fp == self.fingerprint {
-                limiter.failure(now);
-                let _ = frame::write(
-                    &mut s,
-                    &Reply {
-                        ok: false,
-                        alias: String::new(),
-                    },
-                )
-                .await;
-                limiter.check(now)?;
-                continue;
+            let host = QrHost {
+                offer: &offer,
+                own: &self.fingerprint,
+                my_alias,
+            };
+            if let Some(dev) = host.decide(&mut s, fp, hello, store, limiter, now).await? {
+                return Ok(dev);
             }
-            limiter.success();
-            let dev = paired_now(store, fp, clean_alias(&hello.alias), now);
-            store.upsert(dev.clone())?;
-            frame::write(
-                &mut s,
-                &Reply {
-                    ok: true,
-                    alias: clean_alias(my_alias),
-                },
-            )
-            .await?;
-            return Ok(dev);
         }
     }
 
@@ -308,25 +286,21 @@ impl PairingHost {
                     if fp == own {
                         return None;
                     }
-                    let nonce = rand16().ok()?;
-                    let commit = commit_of(&nonce);
-                    frame::write(&mut s, &Commit { commit }).await.ok()?;
-                    let hello: Hello = read_msg(&mut s, MSG_TIMEOUT).await.ok()?;
-                    let peer_nonce = decode16(hello.nonce.as_deref()?).ok()?;
-                    Some((s, fp, hello.alias, nonce, peer_nonce))
+                    let (alias, nonce, peer_nonce) = sas_host_commit(&mut s).await?;
+                    Some((s, fp, alias, nonce, peer_nonce))
                 }
             })
             .await?
             .ok_or(Error::Expired)?;
-        frame::write(
+        let code = sas_host_reveal(
             &mut s,
-            &Reveal {
-                nonce: URL_SAFE_NO_PAD.encode(nonce),
-                alias: clean_alias(my_alias),
-            },
+            &self.fingerprint,
+            &fp,
+            &nonce,
+            &peer_nonce,
+            my_alias,
         )
         .await?;
-        let code = crate::sas::code(&self.fingerprint, &nonce, &fp, &peer_nonce)?;
         Ok(SasSession {
             stream: s,
             peer_fingerprint: fp,
@@ -334,6 +308,237 @@ impl PairingHost {
             code,
         })
     }
+}
+
+/// Phía máy hiện QR sau khi đã đọc `Hello` của một kết nối (B4).
+struct QrHost<'a> {
+    offer: &'a PairingOffer,
+    own: &'a str,
+    my_alias: &'a str,
+}
+
+impl QrHost<'_> {
+    /// Kiểm mã `t` rồi trả lời. `Ok(None)` = từ chối kết nối này (đã đếm lần sai), chờ kết nối khác.
+    async fn decide<S: AsyncWrite + Unpin>(
+        &self,
+        s: &mut S,
+        fp: String,
+        hello: Hello,
+        store: &dyn DeviceStore,
+        limiter: &mut AttemptLimiter,
+        now: u64,
+    ) -> Result<Option<PairedDevice>, Error> {
+        let good = now < self.offer.expires_at
+            && hello
+                .t
+                .as_deref()
+                .and_then(|t| URL_SAFE_NO_PAD.decode(t).ok())
+                .is_some_and(|t| ct_eq(&t, &self.offer.token));
+        if !good || fp == self.own {
+            limiter.failure(now);
+            let _ = frame::write(
+                s,
+                &Reply {
+                    ok: false,
+                    alias: String::new(),
+                },
+            )
+            .await;
+            limiter.check(now)?;
+            return Ok(None);
+        }
+        limiter.success();
+        let dev = paired_now(store, fp, clean_alias(&hello.alias), now);
+        store.upsert(dev.clone())?;
+        frame::write(
+            s,
+            &Reply {
+                ok: true,
+                alias: clean_alias(self.my_alias),
+            },
+        )
+        .await?;
+        Ok(Some(dev))
+    }
+}
+
+/// Phía máy được gọi so mã số, sau bắt tay TLS: gửi cam kết, đọc `Hello` (B4). Trả (tên, nonce mình, nonce bên kia).
+async fn sas_host_commit<S: AsyncRead + AsyncWrite + Unpin>(
+    s: &mut S,
+) -> Option<(String, [u8; 16], [u8; 16])> {
+    let nonce = rand16().ok()?;
+    let commit = commit_of(&nonce);
+    frame::write(s, &Commit { commit }).await.ok()?;
+    let hello: Hello = read_msg(s, MSG_TIMEOUT).await.ok()?;
+    let peer_nonce = decode16(hello.nonce.as_deref()?).ok()?;
+    Some((hello.alias, nonce, peer_nonce))
+}
+
+/// Mở nonce và tính mã số.
+async fn sas_host_reveal<S: AsyncWrite + Unpin>(
+    s: &mut S,
+    own: &str,
+    fp: &str,
+    nonce: &[u8; 16],
+    peer_nonce: &[u8; 16],
+    my_alias: &str,
+) -> Result<String, Error> {
+    frame::write(
+        s,
+        &Reveal {
+            nonce: URL_SAFE_NO_PAD.encode(nonce),
+            alias: clean_alias(my_alias),
+        },
+    )
+    .await?;
+    crate::sas::code(own, nonce, fp, peer_nonce)
+}
+
+/// Phía máy quét QR, sau bắt tay TLS ghim vân tay (B4).
+async fn join_offer_on<S: AsyncRead + AsyncWrite + Unpin>(
+    s: &mut S,
+    offer: &PairingOffer,
+    my_alias: &str,
+    store: &dyn DeviceStore,
+    now: u64,
+) -> Result<PairedDevice, Error> {
+    frame::write(
+        s,
+        &Hello {
+            alias: clean_alias(my_alias),
+            t: Some(URL_SAFE_NO_PAD.encode(offer.token)),
+            nonce: None,
+        },
+    )
+    .await?;
+    let reply: Reply = read_msg(s, MSG_TIMEOUT).await?;
+    if !reply.ok {
+        return Err(Error::PairingRejected);
+    }
+    let dev = paired_now(
+        store,
+        offer.fingerprint.clone(),
+        clean_alias(&reply.alias),
+        now,
+    );
+    store.upsert(dev.clone())?;
+    Ok(dev)
+}
+
+/// Phía máy gọi so mã số, sau bắt tay TLS (B4): đọc cam kết, gửi nonce, kiểm nonce bên kia mở. Trả (mã, tên bên kia).
+async fn join_sas_on<S: AsyncRead + AsyncWrite + Unpin>(
+    s: &mut S,
+    own: &str,
+    fp: &str,
+    my_alias: &str,
+) -> Result<(String, String), Error> {
+    let commit: Commit = read_msg(s, MSG_TIMEOUT).await?;
+    let nonce = rand16()?;
+    frame::write(
+        s,
+        &Hello {
+            alias: clean_alias(my_alias),
+            t: None,
+            nonce: Some(URL_SAFE_NO_PAD.encode(nonce)),
+        },
+    )
+    .await?;
+    let reveal: Reveal = read_msg(s, MSG_TIMEOUT).await?;
+    let peer_nonce = decode16(&reveal.nonce)?;
+    if !ct_eq(commit_of(&peer_nonce).as_bytes(), commit.commit.as_bytes()) {
+        return Err(Error::Protocol("cam kết nonce sai"));
+    }
+    let code = crate::sas::code(own, &nonce, fp, &peer_nonce)?;
+    Ok((code, clean_alias(&reveal.alias)))
+}
+
+/// Gửi xác nhận của người dùng, đọc của bên kia (B4); chỉ lưu khi cả hai cùng xác nhận.
+async fn finish_on<S: AsyncRead + AsyncWrite + Unpin>(
+    s: &mut S,
+    user_confirmed: bool,
+    peer: (String, String),
+    store: &dyn DeviceStore,
+    limiter: &mut AttemptLimiter,
+    now: u64,
+) -> Result<PairedDevice, Error> {
+    limiter.check(now)?;
+    frame::write(
+        s,
+        &Confirm {
+            confirm: user_confirmed,
+        },
+    )
+    .await?;
+    let reply: Result<Confirm, Error> = read_msg(s, CONFIRM_TIMEOUT).await;
+    let both = user_confirmed && reply.as_ref().is_ok_and(|c| c.confirm);
+    if !both {
+        limiter.failure(now);
+        return Err(Error::PairingRejected);
+    }
+    limiter.success();
+    let dev = paired_now(store, peer.0, peer.1, now);
+    store.upsert(dev.clone())?;
+    Ok(dev)
+}
+
+/// Lối vào cho fuzz (chỉ khi bật feature `fuzzing`, không thuộc API): chạy một vai ghép đôi trên luồng `s` của máy kia
+/// tuỳ ý. `role` chọn vai: 0 máy hiện QR, 1 máy quét QR, 2 máy được gọi so mã số, 3 máy gọi so mã số; vai 2/3 làm tiếp
+/// bước xác nhận nếu tới được.
+#[cfg(feature = "fuzzing")]
+#[doc(hidden)]
+pub async fn fuzz_pairing<S: AsyncRead + AsyncWrite + Unpin>(s: &mut S, role: u8, now: u64) {
+    const OWN: &str = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+    const PEER: &str = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
+    let store = crate::devices::InMemoryDeviceStore::default();
+    let mut limiter = AttemptLimiter::default();
+    // Mã `t` cố định, dễ đoán cho fuzz (base64 `AAAAAAAAAAAAAAAAAAAAAA`) để tới được nhánh nhận.
+    let offer = PairingOffer {
+        app: "fuzz".into(),
+        fingerprint: PEER.into(),
+        addrs: vec![],
+        token: [0; 16],
+        expires_at: now + 120,
+    };
+    match role % 4 {
+        0 => {
+            let host = QrHost {
+                offer: &offer,
+                own: OWN,
+                my_alias: "A",
+            };
+            while let Ok(hello) = read_msg::<_, Hello>(s, MSG_TIMEOUT).await {
+                let r = host
+                    .decide(s, PEER.into(), hello, &store, &mut limiter, now)
+                    .await;
+                if !matches!(r, Ok(None)) {
+                    break;
+                }
+            }
+        }
+        1 => {
+            let _ = join_offer_on(s, &offer, "A", &store, now).await;
+        }
+        2 => {
+            if let Some((alias, nonce, peer_nonce)) = sas_host_commit(s).await
+                && sas_host_reveal(s, OWN, PEER, &nonce, &peer_nonce, "A")
+                    .await
+                    .is_ok()
+            {
+                let peer = (PEER.to_owned(), clean_alias(&alias));
+                let _ = finish_on(s, true, peer, &store, &mut limiter, now).await;
+            }
+        }
+        _ => {
+            if let Ok((_, alias)) = join_sas_on(s, OWN, PEER, "A").await {
+                let peer = (PEER.to_owned(), alias);
+                let _ = finish_on(s, true, peer, &store, &mut limiter, now).await;
+            }
+        }
+    }
+    assert!(
+        store.list().len() <= 1,
+        "ghép đôi lưu nhiều hơn một thiết bị"
+    );
 }
 
 /// Bắt tay TLS ghép đôi phía nghe; `None` = hỏng, quá hạn hoặc sai ALPN.
@@ -405,27 +610,7 @@ pub(crate) async fn join_offer(
                 continue;
             }
         };
-        frame::write(
-            &mut s,
-            &Hello {
-                alias: clean_alias(my_alias),
-                t: Some(URL_SAFE_NO_PAD.encode(offer.token)),
-                nonce: None,
-            },
-        )
-        .await?;
-        let reply: Reply = read_msg(&mut s, MSG_TIMEOUT).await?;
-        if !reply.ok {
-            return Err(Error::PairingRejected);
-        }
-        let dev = paired_now(
-            store,
-            offer.fingerprint.clone(),
-            clean_alias(&reply.alias),
-            now,
-        );
-        store.upsert(dev.clone())?;
-        return Ok(dev);
+        return join_offer_on(&mut s, offer, my_alias, store, now).await;
     }
     Err(last)
 }
@@ -450,27 +635,11 @@ pub(crate) async fn join_sas_inner(
     if fp == identity.fingerprint() {
         return Err(Error::Protocol("tự ghép đôi"));
     }
-    let commit: Commit = read_msg(&mut s, MSG_TIMEOUT).await?;
-    let nonce = rand16()?;
-    frame::write(
-        &mut s,
-        &Hello {
-            alias: clean_alias(my_alias),
-            t: None,
-            nonce: Some(URL_SAFE_NO_PAD.encode(nonce)),
-        },
-    )
-    .await?;
-    let reveal: Reveal = read_msg(&mut s, MSG_TIMEOUT).await?;
-    let peer_nonce = decode16(&reveal.nonce)?;
-    if !ct_eq(commit_of(&peer_nonce).as_bytes(), commit.commit.as_bytes()) {
-        return Err(Error::Protocol("cam kết nonce sai"));
-    }
-    let code = crate::sas::code(identity.fingerprint(), &nonce, &fp, &peer_nonce)?;
+    let (code, peer_alias) = join_sas_on(&mut s, identity.fingerprint(), &fp, my_alias).await?;
     Ok(SasSession {
         stream: s,
         peer_fingerprint: fp,
-        peer_alias: clean_alias(&reveal.alias),
+        peer_alias,
         code,
     })
 }
@@ -516,24 +685,8 @@ impl SasSession {
         limiter: &mut AttemptLimiter,
         now: u64,
     ) -> Result<PairedDevice, Error> {
-        limiter.check(now)?;
-        frame::write(
-            &mut self.stream,
-            &Confirm {
-                confirm: user_confirmed,
-            },
-        )
-        .await?;
-        let peer: Result<Confirm, Error> = read_msg(&mut self.stream, CONFIRM_TIMEOUT).await;
-        let both = user_confirmed && peer.as_ref().is_ok_and(|c| c.confirm);
-        if !both {
-            limiter.failure(now);
-            return Err(Error::PairingRejected);
-        }
-        limiter.success();
-        let dev = paired_now(store, self.peer_fingerprint, self.peer_alias, now);
-        store.upsert(dev.clone())?;
-        Ok(dev)
+        let peer = (self.peer_fingerprint, self.peer_alias);
+        finish_on(&mut self.stream, user_confirmed, peer, store, limiter, now).await
     }
 }
 

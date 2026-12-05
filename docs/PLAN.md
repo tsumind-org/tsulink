@@ -178,7 +178,8 @@ Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, .NET smoke + Dart
 - [x] Mạng xấu: phiên đứt ở mọi điểm (luồng cắt sau N byte), kho lỗi khi ghi (đầy đĩa), tắt app khi đang ghi (tệp dở), đồng hồ lệch -
       không trường hợp nào mất dữ liệu cục bộ, lượt sau đồng bộ đủ (05/12/2026: `src/prop_tests.rs`, `sync/bad_net_tests.rs`;
       sửa kèm `Replica::merge` kẹt `ClockSkew` với phiên bản đã có sau khi chỉnh giờ)
-- [ ] Fuzz B4 (tin ghép đôi), B8 (kho rõ + kho mã hoá trên đĩa), B9 (biên C ABI); fuzz dài theo lịch (workflow hằng tuần)
+- [x] Fuzz B4 (tin ghép đôi), B8 (kho rõ + kho mã hoá trên đĩa), B9 (biên C ABI); fuzz dài theo lịch (workflow hằng tuần)
+      (05/12/2026: `pairing_session`, `disk_store`, `capi_boundary`, `fuzz-dai.yml`; sửa kèm tràn số `Clock::tick` từ kho hỏng)
 - [ ] `cargo deny` (giấy phép, nguồn, trùng, cảnh báo) + job CI
 - [ ] Độ phủ test có ngưỡng (`cargo-llvm-cov`, ghim phiên bản) + job CI
 - [ ] `cargo-semver-checks` so thẻ phát hành gần nhất + job CI

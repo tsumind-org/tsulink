@@ -8,6 +8,10 @@ repository.workspace = true
 rust-version.workspace = true
 publish = false
 
+[features]
+# Lối vào riêng cho đích fuzz (`fuzz/`), không phải API công khai.
+fuzzing = []
+
 [dependencies]
 automerge = "0.12.0"
 base64 = "0.23"

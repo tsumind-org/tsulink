@@ -254,7 +254,8 @@ impl<S: RowStore> Replica<S> {
             if let Some(h) = &cur {
                 clock.advance(h);
             }
-            clock.tick(now_ms)
+            // Mốc trong kho ở cực đại (kho bị sửa) ⇒ báo lỗi, không ghi một mốc không thắng được.
+            clock.try_tick(now_ms)?
         };
         self.store.put(Row {
             table: table.to_owned(),

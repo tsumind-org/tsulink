@@ -19,6 +19,8 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 - Máy vừa chỉnh đồng hồ lùi lại (trước đó chạy nhanh quá 1 giờ) không còn bị kẹt `ClockSkew` khi máy kia gửi trả chính các
   phiên bản nó đã ghi lúc giờ còn sai: phiên bản không mới hơn bản đang có được bỏ qua trước khi kiểm lệch giờ.
+- Mốc HLC cực đại trong kho bị sửa (`ms = u64::MAX`, `c = u32::MAX`) làm `Clock::tick` tràn số: bản debug panic, bản
+  phát hành quay về `ms = 0` nên bản sửa mới luôn thua. Nay `Replica::write`/`delete` báo `ClockSkew`; thêm `Clock::try_tick`.
 
 ### Kiểm thử
 
@@ -26,6 +28,8 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
   bị ngắt vẫn hội tụ; kho trên đĩa (rõ + mã hoá) khớp mô hình khi mở lại bất kỳ lúc nào và khi tệp nhật ký bị cắt ở byte bất kỳ.
 - Test mạng xấu: phiên đứt ở ~110 điểm (cả hai chiều), gói tin vụn và chậm, đầy đĩa giữa phiên, đồng hồ lệch - không mất dữ
   liệu cục bộ, không treo, lượt sau đồng bộ đủ.
+- Fuzz thêm ba đích: `pairing_session` (tin ghép đôi, B4), `disk_store` (tệp kho trên đĩa, B8), `capi_boundary` (biên C ABI,
+  B9); fuzz dài 30 phút mỗi đích hằng tuần (`fuzz-dai.yml`).
 
 ## [0.12.0] - 04/12/2026
 
