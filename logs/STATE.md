@@ -14,8 +14,8 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase N2 (hậu lượng tử `X25519MLKEM768` + thay khoá thiết bị - lập phương án bằng Opus, ADR có số đo).
-> Phiếu đã gửi 05/12/2026: `HD-0020` (tsutmylink, chưa có phiên đang chạy - chỉ đặt tệp), `HD-0021` (sound-db, đã nhắn). Phase P6 chờ 👤 thử thật hai máy.
+> **Bước tiếp (phiên sau)**: Phase N3 (`proptest`, mạng xấu, fuzz B4/B8/B9, `cargo deny`, độ phủ, semver, Miri). Phase N2b (thay khoá
+> thiết bị, ADR-0010) chờ bộ quy ước nhận phiếu `HD-0022`. Phase P6 chờ 👤 thử thật hai máy (ghi thêm số đo bắt tay lai trên Android thật).
 
 ## Chờ chủ dự án
 
@@ -25,6 +25,10 @@
   lần chạy CI mới nhất trên `main` (artifact 14 ngày), dán nhật ký hai máy vào phiếu TL1.
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 05/12/2026 - Phase N2 (DP-0007): TLS `ring` → `aws-lc-rs`, nhóm khoá ghim `[X25519MLKEM768, X25519]` (ADR-0009, số đo Windows thật +
+  Android dựng chéo 3 ABI); test thương lượng lai thật + nối bản cũ hai chiều + nạp danh tính ring cũ. ADR-0010 thay khoá thiết bị (đề
+  xuất) + phiếu `HD-0022` ở tsumind-standards (đã nhắn). Bẫy: rustls 0.23.48 đưa P-384 lên đầu mặc định ring ⇒ ghim tường minh.
 
 - 05/12/2026 - Phát hành 0.12.0 (cuối Phase N1c, DP-0007): N1a + N1b + N1c. Fuzz dài `./fuzz/run.sh 1800` 6 đích sạch (~346 triệu
   lượt); phiên bản ở 4 crate + .NET + Dart + smoke; CHANGELOG, README. PR #46 (`808c630`), thẻ + Release `v0.12.0`.

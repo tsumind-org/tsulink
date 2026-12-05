@@ -153,9 +153,26 @@ giải mã từng khối). Đo (`bo_nho_dinh_tep_1gib`, release): ghi/bung 1 GiB
 - [x] Phát hành `0.12.0` sau khi N1a-N1c xong: fuzz dài `./fuzz/run.sh 1800` trước, đổi phiên bản ở smoke .NET + test Dart
       (05/12/2026: 6 đích × 1800 giây sạch, ~346 triệu lượt; `cargo test`, smoke .NET, `flutter test` đạt)
 
-## Phase N2-N6 (phiếu DP-0007 mục 2 - chi tiết ở phiếu, chép vào đây khi mở từng Phase)
+## Phase N2 - mật mã cho tương lai (phiếu DP-0007 N2)
 
-- [ ] N2 hậu lượng tử `X25519MLKEM768` (ADR có số đo) + thay khoá thiết bị
+- [x] ADR-0009: đánh giá `aws-lc-rs` trên Windows x64 (chạy thật) + Android 3 ABI (dựng chéo NDK 28): dựng được, kích thước,
+      thời gian bắt tay - đạt ⇒ đổi nhà cung cấp, `ring` ra khỏi cây phụ thuộc (05/12/2026)
+- [x] Bật nhóm lai, ghim `[X25519MLKEM768, X25519]`; test hai bản mới THẬT SỰ thương lượng nhóm lai (cả ghép đôi), nối được với
+      bản cũ hai chiều không HRR; danh tính ring đã lưu nạp được (vector `testdata/danh-tinh-ring-0.12.txt`)
+- [x] ADR-0010 (đề xuất): thay khoá thiết bị bằng lời thay khoá có chữ ký khoá cũ trong phần mở rộng X.509; mất khoá ⇒ ghép lại
+- [x] ML-DSA: theo dõi, chưa bật (ADR-0009 mục 5 ghi điều kiện xét lại)
+- [x] Phiếu `HD-0022` tới tsumind-standards: `LOCAL_SYNC.md` mục 2 thêm nhóm khoá lai + "Thay khoá thiết bị" (đã gửi 05/12/2026)
+
+Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, .NET smoke + Dart test xanh; CI xanh (Android APK, Windows).
+
+## Phase N2b - thay khoá thiết bị (ADR-0010) - chờ bộ quy ước nhận phiếu HD-0022
+
+- [ ] `Node::rotate_identity`, phần mở rộng `TsuLinkRotation`, kiểm chuỗi ở hai verifier, chuyển trạng thái nguyên tử
+- [ ] Vector `conformance/rotation-vector-1`, fuzz bộ đọc phần mở rộng, ràng buộc C ABI/.NET/Dart, mã lỗi chỉ thêm
+- [ ] ADR-0010 → Chấp nhận
+
+## Phase N3-N6 (phiếu DP-0007 mục 2 - chi tiết ở phiếu, chép vào đây khi mở từng Phase)
+
 - [ ] N3 `proptest`, mạng xấu, fuzz B4/B8/B9, `cargo deny`, độ phủ, semver, Miri
 - [ ] N4 bộ đo rồi tối ưu theo số đo
 - [ ] N5 tính năng app cần (hỏi `sound-db`, `tsutmylink` trước)

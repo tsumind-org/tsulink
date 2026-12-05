@@ -4,6 +4,8 @@
 //! - Máy chủ chỉ nhận chứng thư máy khách có vân tay nằm trong [`PeerPins`] (thiết bị đã ghép đôi - luật L2).
 //! - Máy khách chỉ nhận đúng vân tay đã ghim cho địa chỉ nó gọi (chống MITM).
 //! - Chữ ký bắt tay vẫn được kiểm bằng khoá trong chứng thư (ECDSA P-256 hoặc Ed25519).
+//! - Trao đổi khoá lai hậu lượng tử `X25519MLKEM768` (ADR-0009), lùi về `X25519` khi bên kia là bản cũ (không HRR:
+//!   máy khách gửi sẵn cả hai key share).
 
 use crate::{Error, identity::DeviceIdentity, identity::fingerprint_of};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
@@ -80,12 +82,21 @@ impl PeerPins for PinSet {
     }
 }
 
+/// Nhóm trao đổi khoá, theo thứ tự ưu tiên (ADR-0009). Ghim tường minh: mặc định của nhà cung cấp đổi giữa các bản vá
+/// (rustls 0.23.48 đưa P-384 lên đầu với ring) - nâng phụ thuộc không được lặng lẽ đổi nhóm khoá.
+pub(crate) fn kx_groups() -> Vec<&'static dyn rustls::crypto::SupportedKxGroup> {
+    use rustls::crypto::aws_lc_rs::kx_group;
+    vec![kx_group::X25519MLKEM768, kx_group::X25519]
+}
+
 fn provider() -> Arc<CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+    let mut p = rustls::crypto::aws_lc_rs::default_provider();
+    p.kx_groups = kx_groups();
+    Arc::new(p)
 }
 
 fn algorithms() -> WebPkiSupportedAlgorithms {
-    rustls::crypto::ring::default_provider().signature_verification_algorithms
+    rustls::crypto::aws_lc_rs::default_provider().signature_verification_algorithms
 }
 
 fn tls_err(e: rustls::Error) -> Error {
@@ -280,11 +291,20 @@ fn build_server(
     pins: Option<Arc<dyn PeerPins>>,
     alpn: &[u8],
 ) -> Result<Arc<ServerConfig>, Error> {
+    build_server_with(provider(), identity, pins, alpn)
+}
+
+fn build_server_with(
+    provider: Arc<CryptoProvider>,
+    identity: &DeviceIdentity,
+    pins: Option<Arc<dyn PeerPins>>,
+    alpn: &[u8],
+) -> Result<Arc<ServerConfig>, Error> {
     let verifier = Arc::new(PinnedClientVerifier {
         pins,
         algs: algorithms(),
     });
-    let mut cfg = ServerConfig::builder_with_provider(provider())
+    let mut cfg = ServerConfig::builder_with_provider(provider)
         .with_protocol_versions(&[&rustls::version::TLS13])
         .map_err(tls_err)?
         .with_client_cert_verifier(verifier)
@@ -325,11 +345,20 @@ fn build_client(
     expected: Option<String>,
     alpn: &[u8],
 ) -> Result<Arc<ClientConfig>, Error> {
+    build_client_with(provider(), identity, expected, alpn)
+}
+
+fn build_client_with(
+    provider: Arc<CryptoProvider>,
+    identity: &DeviceIdentity,
+    expected: Option<String>,
+    alpn: &[u8],
+) -> Result<Arc<ClientConfig>, Error> {
     let verifier = Arc::new(PinnedServerVerifier {
         expected,
         algs: algorithms(),
     });
-    let mut cfg = ClientConfig::builder_with_provider(provider())
+    let mut cfg = ClientConfig::builder_with_provider(provider)
         .with_protocol_versions(&[&rustls::version::TLS13])
         .map_err(tls_err)?
         .dangerous()
@@ -368,6 +397,86 @@ mod tests {
         assert_eq!(
             client_config(&id, "khong-phai-van-tay").unwrap_err(),
             Error::BadFingerprint
+        );
+    }
+
+    /// Bắt tay trong bộ nhớ; trả nhóm khoá hai bên thấy (phải trùng).
+    fn bat_tay(c: Arc<ClientConfig>, s: Arc<ServerConfig>) -> rustls::NamedGroup {
+        use rustls::{ClientConnection, ServerConnection};
+        let ip = ServerName::IpAddress(std::net::Ipv4Addr::new(192, 168, 1, 2).into());
+        let mut cc = ClientConnection::new(c, ip).unwrap();
+        let mut sc = ServerConnection::new(s).unwrap();
+        let mut buf = Vec::new();
+        while cc.is_handshaking() || sc.is_handshaking() {
+            buf.clear();
+            while cc.wants_write() {
+                cc.write_tls(&mut buf).unwrap();
+            }
+            if !buf.is_empty() {
+                sc.read_tls(&mut &buf[..]).unwrap();
+                sc.process_new_packets().unwrap();
+            }
+            buf.clear();
+            while sc.wants_write() {
+                sc.write_tls(&mut buf).unwrap();
+            }
+            if !buf.is_empty() {
+                cc.read_tls(&mut &buf[..]).unwrap();
+                cc.process_new_packets().unwrap();
+            }
+        }
+        let g = cc.negotiated_key_exchange_group().unwrap().name();
+        assert_eq!(
+            Some(g),
+            sc.negotiated_key_exchange_group().map(|k| k.name())
+        );
+        g
+    }
+
+    /// Nhà cung cấp kiểu bản cũ (<= 0.12, ring): chỉ nhóm cổ điển, X25519 đầu.
+    fn ncc_ban_cu() -> Arc<CryptoProvider> {
+        use rustls::crypto::aws_lc_rs::kx_group;
+        let mut p = rustls::crypto::aws_lc_rs::default_provider();
+        p.kx_groups = vec![kx_group::X25519, kx_group::SECP256R1, kx_group::SECP384R1];
+        Arc::new(p)
+    }
+
+    #[test]
+    fn hai_ban_moi_thuong_luong_nhom_lai_hau_luong_tu() {
+        let a = DeviceIdentity::generate().unwrap();
+        let b = DeviceIdentity::generate().unwrap();
+        let s = server_config(&a, Arc::new(PinSet::new([b.fingerprint()]))).unwrap();
+        let c = client_config(&b, a.fingerprint()).unwrap();
+        assert_eq!(bat_tay(c, s), rustls::NamedGroup::X25519MLKEM768);
+        let sp = pairing_server_config(&a).unwrap();
+        let cp = pairing_client_config(&b, None).unwrap();
+        assert_eq!(bat_tay(cp, sp), rustls::NamedGroup::X25519MLKEM768);
+    }
+
+    #[test]
+    fn noi_duoc_voi_ban_cu_chi_co_nhom_co_dien() {
+        let a = DeviceIdentity::generate().unwrap();
+        let b = DeviceIdentity::generate().unwrap();
+        // Máy chủ mới, máy khách cũ.
+        let s = server_config(&a, Arc::new(PinSet::new([b.fingerprint()]))).unwrap();
+        let c = build_client_with(ncc_ban_cu(), &b, Some(a.fingerprint().into()), ALPN).unwrap();
+        assert_eq!(bat_tay(c, s), rustls::NamedGroup::X25519);
+        // Máy chủ cũ, máy khách mới: máy khách gửi sẵn key share X25519 nên không cần HRR.
+        let pins: Arc<dyn PeerPins> = Arc::new(PinSet::new([a.fingerprint()]));
+        let s = build_server_with(ncc_ban_cu(), &b, Some(pins), ALPN).unwrap();
+        let c = client_config(&a, b.fingerprint()).unwrap();
+        assert_eq!(bat_tay(c, s), rustls::NamedGroup::X25519);
+    }
+
+    #[test]
+    fn nhom_khoa_ghim_tuong_minh() {
+        let names: Vec<_> = kx_groups().iter().map(|g| g.name()).collect();
+        assert_eq!(
+            names,
+            [
+                rustls::NamedGroup::X25519MLKEM768,
+                rustls::NamedGroup::X25519
+            ]
         );
     }
 }

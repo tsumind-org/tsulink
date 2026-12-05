@@ -4,6 +4,17 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ## [Chưa phát hành]
 
+### Bảo mật
+
+- Trao đổi khoá lai hậu lượng tử `X25519MLKEM768` cho TLS 1.3 (ADR-0009): phiên ghi lại hôm nay không giải mã được về sau bằng
+  máy tính lượng tử. Hai máy cùng bản mới tự dùng nhóm lai; máy bản cũ vẫn nối được (tự lùi về `X25519`). Nhóm khoá ghim tường
+  minh - nâng phụ thuộc không lặng lẽ đổi nhóm. Danh tính thiết bị đã lưu dùng tiếp, không phải ghép đôi lại.
+
+### Thay đổi
+
+- Nhà cung cấp mật mã TLS đổi từ `ring` sang `aws-lc-rs` (`ring` ra khỏi cây phụ thuộc). Thư viện gốc nặng thêm 0,8-2,2 MiB
+  tuỳ đích (Android `arm64-v8a` +1,4 MiB, Windows x64 +1,0 MiB); dựng từ mã nguồn lâu hơn ~1-2 phút.
+
 ## [0.12.0] - 04/12/2026
 
 ### Bảo mật
