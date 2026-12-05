@@ -1486,3 +1486,6 @@ pub unsafe extern "C" fn tsulink_tsubak_read(
         }
     })
 }
+
+#[cfg(test)]
+mod miri_tests;

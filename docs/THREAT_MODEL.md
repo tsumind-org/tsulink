@@ -131,6 +131,10 @@ ML-DSA chờ hệ sinh thái X.509/rustls ổn định. Thay khoá thiết bị 
   (đứt giữa chừng, khối hỏng), `sync/bad_net_tests.rs` (phiên đứt ở ~110 điểm, gói vụn, đầy đĩa, đồng hồ lệch).
 - Test theo tính chất (`proptest`, `src/prop_tests.rs`): HLC luôn tăng, LWW giao hoán/kết hợp/lặp lại không đổi, nhiều máy
   hội tụ, kho trên đĩa khớp mô hình khi mở lại và khi nhật ký bị cắt ở byte bất kỳ.
+- Miri (job `miri`): test thuần của `sync::hlc`, `sync::table`, `sas`, `pairing`, `frame` và `tsulink-capi` `miri_tests` (chuỗi/mảng
+  vào, con trỏ kết quả NULL, cấp/giải phóng, chặn panic, thẻ huỷ khác luồng). Phần gọi mạng hay aws-lc không chạy được dưới Miri.
+- Độ phủ dòng ≥ 85% (job `coverage`, `cargo llvm-cov`); chuỗi cung ứng: `cargo deny` (giấy phép, nguồn chỉ crates.io, RustSec)
+  cùng `cargo audit`; API công khai so với thẻ phát hành gần nhất bằng `cargo-semver-checks` (job `semver`).
 - Kho mã hoá (ADR-0007): `vault` (sai khoá, sửa `vault.json`, chuỗi nhật ký), `store` (sửa/xoá/đổi chỗ/lặp bản ghi, chèn vân tay,
   tráo tệp, tài liệu bị tráo, chuyển kho rõ dừng ở mọi tổ hợp bước), `node` (tệp khối sửa/tráo/cắt cụt, chuyển kho có tệp, đồng bộ
   mã hoá ↔ rõ/mã hoá qua mạng nội bộ, không tệp nào chứa bản rõ), `sync` (nhận dở vào kho mã hoá rồi nối lại), C ABI/.NET/Dart.

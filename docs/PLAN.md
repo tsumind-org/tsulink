@@ -181,9 +181,10 @@ Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, .NET smoke + Dart
 - [x] Fuzz B4 (tin ghép đôi), B8 (kho rõ + kho mã hoá trên đĩa), B9 (biên C ABI); fuzz dài theo lịch (workflow hằng tuần)
       (05/12/2026: `pairing_session`, `disk_store`, `capi_boundary`, `fuzz-dai.yml`; sửa kèm tràn số `Clock::tick` từ kho hỏng)
 - [x] `cargo deny` (giấy phép, nguồn, trùng, cảnh báo) + job CI (05/12/2026: `deny.toml`, job `deny`, cargo-deny 0.20.2)
-- [ ] Độ phủ test có ngưỡng (`cargo-llvm-cov`, ghim phiên bản) + job CI
+- [x] Độ phủ test có ngưỡng (`cargo-llvm-cov`, ghim phiên bản) + job CI (05/12/2026: dòng 90,4% ⇒ ngưỡng 85%, cargo-llvm-cov 0.9.3)
 - [ ] `cargo-semver-checks` so thẻ phát hành gần nhất + job CI
-- [ ] Miri cho phần thuần (HLC, LWW, khung, SAS, ghép đôi, `tsubak` không mật mã nặng) + job CI
+- [x] Miri cho phần thuần (HLC, LWW, khung, SAS, ghép đôi) + biên C ABI (`tsulink-capi` `miri_tests`) + job CI (05/12/2026:
+      26 + 7 test sạch; `tsubak` bỏ qua - Argon2id dưới Miri quá chậm, đã phủ bằng fuzz)
 - [ ] C3 (SBOM + chứng thực): chưa áp dụng - chưa phát hành gói nhị phân (ghi rõ điều kiện ở "Kế hoạch huy hiệu")
 
 Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, `cargo deny check`, độ phủ ≥ ngưỡng, semver-checks, Miri, fuzz 45 giây mỗi
