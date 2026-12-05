@@ -168,8 +168,8 @@ Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, .NET smoke + Dart
 
 ## Phase N2b - thay khoá thiết bị (ADR-0010) - phiếu HD-0022 đóng 05/12/2026 (bộ quy ước v13.39.0, `LOCAL_SYNC.md` v1.1.0)
 
-> ⛔ CHỈ GỘP khi phiếu `HD-0031` (tsumind-standards, `LOCAL_SYNC.md` v1.2.0) đóng: v1.1.0 có lỗi chuỗi lồng nhau gấp đôi mỗi lần
-> thay (vượt 8 KiB ở lần 5) ⇒ ADR-0010 "Sửa đổi 1" (chứng thư thay khoá thứ hai). Nhánh `feat/n2b-thay-khoa`.
+> Phiếu `HD-0031` ĐÓNG 05/12/2026: bộ quy ước v13.40.0 (`LOCAL_SYNC.md` v1.2.0) nhận nguyên đề xuất (ADR-0010 "Sửa đổi 1") + siết 6
+> điểm (mục 6 phiếu). Gộp được sau khi sync `.standards` v13.40.0 cùng PR. Nhánh `feat/n2b-thay-khoa`.
 
 - [x] Sync `.standards` v13.39.1; khớp ADR-0010 với 4 điểm chuẩn siết thêm (mục 7 phiếu HD-0022) + OID `2.25.104718960851444369875132782593149105057`
       (05/12/2026; phát hiện lỗi thiết kế ⇒ phiếu `HD-0031`, ADR-0010 sửa đổi 1)
@@ -182,8 +182,15 @@ Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, .NET smoke + Dart
       .NET `TsuMind.Link` (`DeviceIdentity.Rotate`, `Node.KeyRotations`), Dart `bindings/dart/rust/src/api` + `scripts/gen-dart-bridge.sh`;
       mã lỗi: không cần mã mới (sai ⇒ `Identity`/`PairingRejected`)
 - [ ] Mức 10 chuẩn còn lại: test tắt giữa lúc chuyển ở kho mã hoá (kho rõ đã phủ qua `update` một lần ghi), `CHANGELOG`, README
-- [ ] Đối chiếu `LOCAL_SYNC.md` v1.2.0 khi HD-0031 đóng (sync `.standards`), rồi PR → CI → gộp
-- [ ] ADR-0010 → bỏ "chờ HD-0031"
+- [ ] Sync `.standards` v13.40.0 + khớp 6 điểm siết của HD-0031: (1) SPKI liên tục giữa bước - đã đạt (chữ ký bước i băm SPKI
+      chứng thư bước i+1), thêm test; (2) đầu cuối mang `TsuLinkRotation` ⇒ từ chối - đã đạt; (3) đầu cuối ĐÃ ghim ⇒ không phân tích
+      chứng thư thứ hai - đã đạt (kiểm `is_paired` trước), thêm test chứng thư thứ hai hỏng vẫn nối được; (4) **THIẾU**: chứng thư
+      thay khoá > 10 KiB ⇒ từ chối trước phân tích (cùng trần 2 chứng thư, phần mở rộng 8 KiB đã có); (5) **THIẾU**: kiểm chữ ký tự
+      ký của chứng thư thay khoá (tách TBS + chữ ký trong `parse_cert`, kiểm bằng ECDSA P-256 aws-lc) và vân tay của nó không bao giờ
+      được ghim/làm gốc; (6) chuỗi mới = 3 bước cuối + bước mới - đã đạt (`MAX_CHAIN` 4). Cập nhật cả `check_rotation_vector.py`.
+- [ ] Vector theo v1.2.0: giữ tên `rotation-vector-1` (chưa phát hành) - sinh lại sau khi thêm (4)(5), thêm ca sai "tự ký sai"
+- [ ] PR → CI → gộp
+- [ ] ADR-0010: bỏ "chờ HD-0031", ghi 6 điểm siết v1.2.0
 
 Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, `check_rotation_vector.py`, .NET smoke + Dart test xanh, fuzz
 `rotation_ext` 45 giây sạch; CI xanh.
