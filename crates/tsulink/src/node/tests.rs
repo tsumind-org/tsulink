@@ -970,3 +970,44 @@ async fn thay_khoa_giu_ten_quyen_con_tro_ca_hai_vai() {
         std::fs::remove_dir_all(d).unwrap();
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nhap_tep_ro_mot_luot_khong_sot_tep_tam_va_don_tan_du() {
+    let d = tmp("nhap-ro");
+    let n = node(&d, "Máy A", 1);
+    let body: Vec<u8> = (0..2 * file::CHUNK_SIZE + 3).map(|i| i as u8).collect();
+    let src = d.join("anh.bin");
+    std::fs::write(&src, &body).unwrap();
+    let h = n.file_import(&src).await.unwrap();
+    assert_eq!(h, file::hash_hex(&body));
+    assert_eq!(n.file_import(&src).await.unwrap(), h, "nhập lại không đổi");
+    let blobs = d.join("data").join("blobs");
+    let names = |p: &Path| -> Vec<String> {
+        let mut v: Vec<String> = std::fs::read_dir(p)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        v.sort();
+        v
+    };
+    assert_eq!(
+        names(&blobs),
+        vec![h.clone()],
+        "chỉ còn tệp khối, không tệp tạm"
+    );
+    assert_eq!(std::fs::read(n.file_path(&h).unwrap()).unwrap(), body);
+    assert!(matches!(
+        n.file_import(&d.join("khong-co.bin")).await,
+        Err(Error::Io(std::io::ErrorKind::NotFound))
+    ));
+    assert_eq!(
+        names(&blobs),
+        vec![h.clone()],
+        "nhập lỗi cũng không sót tệp tạm"
+    );
+    drop(n);
+    // Tắt giữa lúc nhập ⇒ tệp tạm sót lại bị dọn khi mở lại.
+    std::fs::write(blobs.join(format!("{}.import", "0".repeat(32))), b"do").unwrap();
+    let _n = node(&d, "Máy A", 1);
+    assert_eq!(names(&blobs), vec![h]);
+}

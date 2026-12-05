@@ -184,13 +184,13 @@ pub async fn pull_rows_with<S: AsyncRead + AsyncWrite + Unpin, R: RowStore>(
         let Msg::Rows { log, rows, more } = recv(s).await? else {
             return Err(Error::Protocol("chờ rows"));
         };
-        let mut last = None;
-        for (seq, row) in rows {
-            if access.can_write_table(&row.table) && replica.merge(row, now_ms)? {
-                applied += 1;
-            }
-            last = Some(seq);
-        }
+        let last = rows.last().map(|(seq, _)| *seq);
+        // Cả lô ghi một lần (`RowStore::put_many`): một `fsync` cho mỗi lô thay vì mỗi bản ghi (đo N4).
+        let batch = rows
+            .into_iter()
+            .filter_map(|(_, row)| access.can_write_table(&row.table).then_some(row))
+            .collect();
+        applied += replica.merge_many(batch, now_ms)?;
         if let Some(seq) = last {
             replica.store().set_cursor(peer, Cursor { log, seq })?;
         }

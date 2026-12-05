@@ -150,14 +150,17 @@ fn world() -> World {
         .unwrap();
     }
 
-    let mut chung = AutoCommit::new();
+    // Actor cố định: số byte của phiên phải giống hệt giữa các `world()` (test cắt ở byte cuối so với phiên đo mẫu);
+    // actor ngẫu nhiên làm khối nén của Automerge lệch vài byte ⇒ test chập chờn (lộ ra ở N4).
+    let actor = |n: u8| automerge::ActorId::from([n; 16]);
+    let mut chung = AutoCommit::new().with_actor(actor(1));
     chung.put(ROOT, "goc", "chung").unwrap();
-    let mut chung_b = chung.fork();
+    let mut chung_b = chung.fork().with_actor(actor(2));
     chung.put(ROOT, "tu_a", "A").unwrap();
     chung_b.put(ROOT, "tu_b", "B").unwrap();
-    let mut doc_a = AutoCommit::new();
+    let mut doc_a = AutoCommit::new().with_actor(actor(3));
     doc_a.put(ROOT, "ghi_chu", "rieng A").unwrap();
-    let mut doc_b = AutoCommit::new();
+    let mut doc_b = AutoCommit::new().with_actor(actor(4));
     doc_b.put(ROOT, "ghi_chu", "rieng B").unwrap();
 
     World {

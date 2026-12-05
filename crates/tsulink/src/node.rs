@@ -324,11 +324,14 @@ impl Node {
                 DocStore::sealed(docs_dir, v.clone()),
                 BlobFormat::Sealed(v.blob_key()),
             ),
-            None => (
-                FileDeviceStore::open(&cfg.data_dir)?,
-                DocStore::plain(docs_dir),
-                BlobFormat::Plain,
-            ),
+            None => {
+                remove_stale_imports(&blobs_dir);
+                (
+                    FileDeviceStore::open(&cfg.data_dir)?,
+                    DocStore::plain(docs_dir),
+                    BlobFormat::Plain,
+                )
+            }
         };
         let docs = doc_store.load_all()?;
         let replica = Replica::new(identity.fingerprint(), store);
@@ -472,6 +475,47 @@ impl Node {
 
     /// Chép tệp `src` vào kho tệp (kho mã hoá: mã hoá theo đoạn); trả BLAKE3 (app lưu mã này trong bản ghi).
     pub async fn file_import(&self, src: &Path) -> Result<String, Error> {
+        match &self.blobs.fmt {
+            BlobFormat::Plain => self.import_plain(src).await,
+            BlobFormat::Sealed(k) => self.import_sealed(src, k.clone()).await,
+        }
+    }
+
+    /// Kho rõ: MỘT lượt đọc - chép sang tệp tạm tên ngẫu nhiên và băm cùng lúc, rồi đổi tên thành `<BLAKE3>` (đã có ⇒ bỏ
+    /// tệp tạm). Tệp tạm sót lại do tắt giữa chừng bị dọn lúc mở kho.
+    async fn import_plain(&self, src: &Path) -> Result<String, Error> {
+        let mut rnd = [0u8; 16];
+        getrandom::fill(&mut rnd).map_err(|_| Error::Rng)?;
+        let tmp = self
+            .blobs
+            .dir
+            .join(format!("{}.import", crate::store::hex(&rnd)));
+        let (s, t) = (src.to_owned(), tmp.clone());
+        let done = tokio::task::spawn_blocking(move || file::copy_with_manifest(&s, &t))
+            .await
+            .map_err(|_| Error::Internal)
+            .and_then(|r| r);
+        let m = match done {
+            Ok(m) => m,
+            Err(e) => {
+                let _ = tokio::fs::remove_file(&tmp).await;
+                return Err(e);
+            }
+        };
+        let dest = self.blob(&m.hash);
+        if tokio::fs::try_exists(&dest).await.unwrap_or(false) {
+            let _ = tokio::fs::remove_file(&tmp).await;
+            return Ok(m.hash);
+        }
+        tokio::fs::rename(&tmp, &dest)
+            .await
+            .map_err(|e| Error::Io(e.kind()))?;
+        sync_dir(&self.blobs.dir);
+        Ok(m.hash)
+    }
+
+    /// Kho mã hoá: BLAKE3 nằm trong AAD của mọi đoạn nên phải băm trước, rồi mã hoá ở lượt đọc thứ hai (kiểm lại từng khối).
+    async fn import_sealed(&self, src: &Path, k: BlobKey) -> Result<String, Error> {
         let m = Manifest::of_file(src).await?;
         let dest = self.blob(&m.hash);
         if tokio::fs::try_exists(&dest).await.unwrap_or(false) {
@@ -480,16 +524,11 @@ impl Node {
         let mut tmp = dest.clone().into_os_string();
         tmp.push(".import");
         let tmp = PathBuf::from(tmp);
-        let done = match &self.blobs.fmt {
-            BlobFormat::Plain => Self::copy_plain(src, &tmp, &m).await,
-            BlobFormat::Sealed(k) => {
-                let (src, t, k, m2) = (src.to_owned(), tmp.clone(), k.clone(), m.clone());
-                tokio::task::spawn_blocking(move || file::seal_file(&src, &t, &k, &m2))
-                    .await
-                    .map_err(|_| Error::Internal)
-                    .and_then(|r| r)
-            }
-        };
+        let (s, t, m2) = (src.to_owned(), tmp.clone(), m.clone());
+        let done = tokio::task::spawn_blocking(move || file::seal_file(&s, &t, &k, &m2))
+            .await
+            .map_err(|_| Error::Internal)
+            .and_then(|r| r);
         if let Err(e) = done {
             let _ = tokio::fs::remove_file(&tmp).await;
             return Err(e);
@@ -499,22 +538,6 @@ impl Node {
             .map_err(|e| Error::Io(e.kind()))?;
         sync_dir(&self.blobs.dir);
         Ok(m.hash)
-    }
-
-    async fn copy_plain(src: &Path, tmp: &Path, m: &Manifest) -> Result<(), Error> {
-        tokio::fs::copy(src, tmp)
-            .await
-            .map_err(|e| Error::Io(e.kind()))?;
-        let check = Manifest::of_file(tmp).await?;
-        if check.hash != m.hash {
-            return Err(Error::Corrupt("tệp đổi trong lúc chép"));
-        }
-        tokio::fs::File::open(tmp)
-            .await
-            .map_err(|e| Error::Io(e.kind()))?
-            .sync_all()
-            .await
-            .map_err(|e| Error::Io(e.kind()))
     }
 
     /// Đường dẫn tệp RÕ có BLAKE3 `hash` nếu đã có đủ trong kho. Kho mã hoá luôn `None` (không có tệp rõ để trỏ tới) -
@@ -857,6 +880,20 @@ fn export_blocking(src: &Path, tmp: &Path, fmt: &BlobFormat, hash: &str) -> Resu
         .map_err(|e| io(e.into_error()))?
         .sync_all()
         .map_err(io)
+}
+
+/// Kho rõ: xoá tệp tạm nhập (`<ngẫu nhiên>.import`) sót lại do tắt giữa lúc [`Node::file_import`]. Lỗi bỏ qua (chỉ tốn chỗ).
+fn remove_stale_imports(dir: &Path) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in rd.flatten() {
+        let name = e.file_name();
+        let name = name.to_string_lossy();
+        if name.ends_with(".import") && !name.contains(".tlk") {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
 }
 
 /// Chuyển tệp khối rõ `blobs/<BLAKE3>` sang kho mã hoá (ADR-0007 mục 7): ghi bản mã qua tệp tạm, đổi tên, RỒI xoá bản

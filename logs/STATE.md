@@ -6,6 +6,10 @@
 ## Hàng đợi task (làm từ trên xuống)
 
 - [ ] DP-0007 nâng cấp toàn diện: N1b → N1c → N2 → N3 → N4 → N5 → N6 (`docs/PLAN.md`), một ngữ cảnh một Phase
+- [ ] Sync bộ quy ước v13.40.0 → v13.45.0 (PR riêng, sau khi gộp N4): mang ADR-0022 mục 2.5 (XD-0008, ủy quyền tự duyệt + gộp mọi
+  làn, đóng Dependabot, xử lý cảnh báo) vào `.standards/`; máy đã áp mẫu quyền (đối chiếu `ap-mau-quyen.py` 05/12: không thiếu luật)
+- [ ] Phiếu XD-0014 (tsuscan, ưu tiên vừa, hạn trước P12 của TsuScan): `tsubak` thêm `Source::Reader` + `Sink` công khai
+  (`logs/handover/20261205_XD-0014_tsubak-nguon-dich-luong.md`) - sau N4, không chặn tsuscan (tạm trần RAM v0.12.0)
 - [ ] TL1 phase P6 (bước 6: test mục 10 LOCAL_SYNC + thử thật Android ↔ Windows); `tsumind-ui-flutter` màn "Đồng bộ thiết bị" dùng `bindings/dart` v0.6.0 (`logs/handover/20261125-TL1_khoi-tao-tsulink.md`) - kế hoạch phase ở mục "Phase" của phiếu
 
 ## Đang thực hiện
@@ -14,8 +18,8 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase N4 (bộ đo rồi tối ưu theo số đo - chép chi tiết từ phiếu DP-0007 vào PLAN khi mở). Phase P6
-> chờ 👤 thử thật hai máy.
+> **Bước tiếp (phiên sau)**: Phase N4 trên nhánh `perf/n4-do-hieu-nang` - mốc 1-3 + phiếu HD-0038 xong; PR + CI + gộp N4
+> (QUIC chuyển sang P6, cần hai máy). Sau đó: sync bộ quy ước v13.45.0, rồi XD-0014. Phase P6 chờ 👤 thử thật hai máy.
 
 ## Chờ chủ dự án
 
@@ -25,6 +29,18 @@
   lần chạy CI mới nhất trên `main` (artifact 14 ngày), dán nhật ký hai máy vào phiếu TL1.
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 05/12/2026 - Phase N4 mốc 3 (dở, nhánh `perf/n4-do-hieu-nang`): chỉ mục `FileRowStore` gọn (nội dung `RawValue`, khoá `Arc` dùng
+  chung, vân tay HLC dùng chung), khuôn đĩa không đổi từng byte; 100 000 bản ghi heap 114 → 27 MiB, RAM 293 → 83 MiB. Sửa kèm:
+  nội dung lồng > 123 tầng bị từ chối (trước ghi được rồi mở lại kho báo hỏng); `serde_json` bật `float_roundtrip`. 5 test mới.
+
+- 05/12/2026 - Phase N4 mốc 2 (dở, nhánh `perf/n4-do-hieu-nang`): đường tệp - `Manifest::of_file` dùng `std::fs`, `file_import`
+  kho rõ một lượt đọc (tệp tạm tên ngẫu nhiên, dọn tàn dư lúc mở kho), `Receiver` băm dần không đọc lại; tmpfs kho rõ nhập
+  95 → 266 MiB/s, đồng bộ 44 → 103 MiB/s; ổ đĩa WSL không đổi (giới hạn ghi). 3 test mới.
+
+- 05/12/2026 - Phase N4 mốc 1 (dở, nhánh `perf/n4-do-hieu-nang`): bộ đo `do_hieu_nang` + `bench/`; `TCP_NODELAY` cổng nghe
+  (bắt tay 266 → 43 ms); ghi lô `put_many`/`merge_many` (bản ghi 20 → 3 727/s), sửa lỗi hỏng `BrokenPipe` khi đồng bộ 20 000
+  bản ghi trên ổ `fsync` chậm; ghim actor Automerge trong `bad_net_tests` (test chập chờn lệch vài byte).
 
 - 05/12/2026 - Phase N2b XONG (PR #50 gộp, làn B): sync bộ quy ước v13.40.0 (`LOCAL_SYNC.md` v1.2.0, HD-0031 đóng); khớp 6 điểm siết
   (trần 10 KiB chứng thư thay khoá, kiểm tự ký, bước chỉ nhúng chứng thư trơn, đã ghim bỏ qua chứng thư thứ hai hỏng); vector
