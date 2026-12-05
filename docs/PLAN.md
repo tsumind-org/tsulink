@@ -218,7 +218,7 @@ Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, `check_rotation_v
 Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, `cargo deny check`, độ phủ ≥ ngưỡng, semver-checks, Miri, fuzz 45 giây mỗi
 đích mới sạch; CI xanh.
 
-## Phase N4 - tốc độ, có số đo (phiếu DP-0007 N4)
+## Phase N4 - tốc độ, có số đo (phiếu DP-0007 N4) - XONG 05/12/2026 (PR #52)
 
 - [x] Bộ đo `crates/tsulink/examples/do_hieu_nang.rs` (bắt tay, bản ghi, tệp 1 GiB, heap/RAM đỉnh), mốc lưu ở `bench/`
 - [x] Mốc 1: `TCP_NODELAY` ở cổng nghe (bắt tay 266 → 43 ms, tệp tmpfs 26 → 89 MiB/s); ghi lô `RowStore::put_many` +

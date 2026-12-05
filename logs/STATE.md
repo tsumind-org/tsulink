@@ -5,7 +5,7 @@
 
 ## Hàng đợi task (làm từ trên xuống)
 
-- [ ] DP-0007 nâng cấp toàn diện: N1b → N1c → N2 → N3 → N4 → N5 → N6 (`docs/PLAN.md`), một ngữ cảnh một Phase
+- [ ] DP-0007 nâng cấp toàn diện: N1b → N1c → N2 → N3 → N4 (xong) → N5 → N6 (`docs/PLAN.md`), một ngữ cảnh một Phase
 - [ ] Sync bộ quy ước v13.40.0 → v13.45.0 (PR riêng, sau khi gộp N4): mang ADR-0022 mục 2.5 (XD-0008, ủy quyền tự duyệt + gộp mọi
   làn, đóng Dependabot, xử lý cảnh báo) vào `.standards/`; máy đã áp mẫu quyền (đối chiếu `ap-mau-quyen.py` 05/12: không thiếu luật)
 - [ ] Phiếu XD-0014 (tsuscan, ưu tiên vừa, hạn trước P12 của TsuScan): `tsubak` thêm `Source::Reader` + `Sink` công khai
@@ -18,8 +18,8 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase N4 trên nhánh `perf/n4-do-hieu-nang` - mốc 1-3 + phiếu HD-0038 xong; PR + CI + gộp N4
-> (QUIC chuyển sang P6, cần hai máy). Sau đó: sync bộ quy ước v13.45.0, rồi XD-0014. Phase P6 chờ 👤 thử thật hai máy.
+> **Bước tiếp (phiên sau)**: sync bộ quy ước v13.40.0 → v13.45.0 (PR riêng), rồi phiếu XD-0014 (tsubak luồng), rồi N5.
+> Phase P6 chờ 👤 thử thật hai máy (kèm đo Wi-Fi + quyết QUIC chuyển từ N4).
 
 ## Chờ chủ dự án
 
@@ -29,6 +29,10 @@
   lần chạy CI mới nhất trên `main` (artifact 14 ngày), dán nhật ký hai máy vào phiếu TL1.
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 05/12/2026 - Phase N4 XONG (PR #52 gộp squash, làn B, Approve bằng `duyet-pr.py`; CI 17/17 xanh): mốc 1-3 (bắt tay 266 → 43 ms,
+  đồng bộ bản ghi 20 → 3 727/s, tệp tmpfs 2-3 lần, 100 000 bản ghi heap 114 → 27 MiB). Phiếu HD-0038 gửi tsutmylink (đã nhận, gộp
+  vào HD-0020 bên đó). QUIC chuyển sang P6. AKB `LES-20261205-2029-c73d` (trần lồng 127 tầng của serde_json).
 
 - 05/12/2026 - Phase N4 mốc 3 (dở, nhánh `perf/n4-do-hieu-nang`): chỉ mục `FileRowStore` gọn (nội dung `RawValue`, khoá `Arc` dùng
   chung, vân tay HLC dùng chung), khuôn đĩa không đổi từng byte; 100 000 bản ghi heap 114 → 27 MiB, RAM 293 → 83 MiB. Sửa kèm:
