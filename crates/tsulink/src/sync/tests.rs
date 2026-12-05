@@ -830,3 +830,47 @@ async fn quyen_tai_lieu_ngoai_quyen_dong_bo_tren_ban_nhap() {
         assert_eq!(da.get_mut("so-chi").unwrap().get_heads(), a_heads);
     }
 }
+
+#[tokio::test]
+async fn bang_khoi_gia_khop_tung_khoi_sai_bam_toan_tep_bi_tu_choi() {
+    let dir = TmpDir::new();
+    let body = random_bytes(file::CHUNK_SIZE + 9);
+    let src = dir.0.join("nguon.bin");
+    std::fs::write(&src, &body).unwrap();
+    let mut m = file::Manifest::of_file(&src).await.unwrap();
+    m.hash = file::hash_hex(b"tep khac");
+    let dest = dir.0.join("dich.bin");
+    let mut rx = file::Receiver::open(&dest, m).await.unwrap();
+    rx.push(&body[..file::CHUNK_SIZE]).await.unwrap();
+    rx.push(&body[file::CHUNK_SIZE..]).await.unwrap();
+    assert_eq!(
+        rx.finish().await,
+        Err(Error::Corrupt("tệp nhận không khớp BLAKE3"))
+    );
+    assert!(!dest.exists());
+    assert!(!dir.0.join("dich.bin.tsulink-part").exists());
+}
+
+#[tokio::test]
+async fn noi_lai_tep_do_van_bam_toan_tep_dung() {
+    let dir = TmpDir::new();
+    let body = random_bytes(3 * file::CHUNK_SIZE + 5);
+    let src = dir.0.join("nguon.bin");
+    std::fs::write(&src, &body).unwrap();
+    let m = file::Manifest::of_file(&src).await.unwrap();
+    let dest = dir.0.join("dich.bin");
+    // Tệp dở có hai khối đầu đúng: phần đã có phải được băm lúc nối lại.
+    std::fs::write(
+        dir.0.join("dich.bin.tsulink-part"),
+        &body[..2 * file::CHUNK_SIZE],
+    )
+    .unwrap();
+    let mut rx = file::Receiver::open(&dest, m).await.unwrap();
+    assert_eq!(rx.next_chunk(), 2);
+    rx.push(&body[2 * file::CHUNK_SIZE..3 * file::CHUNK_SIZE])
+        .await
+        .unwrap();
+    rx.push(&body[3 * file::CHUNK_SIZE..]).await.unwrap();
+    assert_eq!(rx.finish().await, Ok(dest.clone()));
+    assert_eq!(std::fs::read(&dest).unwrap(), body);
+}

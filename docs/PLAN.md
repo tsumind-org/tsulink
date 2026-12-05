@@ -222,7 +222,8 @@ Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, `cargo deny check
 - [x] Bộ đo `crates/tsulink/examples/do_hieu_nang.rs` (bắt tay, bản ghi, tệp 1 GiB, heap/RAM đỉnh), mốc lưu ở `bench/`
 - [x] Mốc 1: `TCP_NODELAY` ở cổng nghe (bắt tay 266 → 43 ms, tệp tmpfs 26 → 89 MiB/s); ghi lô `RowStore::put_many` +
       `Replica::merge_many` (đồng bộ bản ghi 20 → 3 727/s; sửa lỗi hỏng khi đồng bộ 20 000 bản ghi trên ổ `fsync` chậm)
-- [ ] Mốc 2: đường tệp - `Manifest::of_file` dùng `std::fs`, nhập tệp một lượt đọc, bên nhận băm dần không đọc lại (`bench/KET_QUA.md`)
+- [x] Mốc 2: đường tệp - `Manifest::of_file` dùng `std::fs`, nhập tệp một lượt đọc, bên nhận băm dần không đọc lại (tmpfs kho rõ:
+      nhập 95 → 266 MiB/s, đồng bộ 44 → 103 MiB/s; `bench/KET_QUA.md` mốc 2)
 - [ ] Mốc 3: bộ nhớ chỉ mục bản ghi (100 000 bản ghi: heap 116 MiB) - đo trước, chỉ làm nếu không đổi khuôn đĩa
 - [ ] Phiếu `HD` cho tsutmylink (kho tự cấp nên cài đè `put_many`)
 - [ ] QUIC thay TCP chỉ khi số đo Wi-Fi thật hơn rõ rệt; quyết bằng ADR (cần hai máy - gộp với P6)

@@ -30,6 +30,9 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
   (`Node::open_with_store`) nên cài đè `put_many` để có cùng tốc độ.
 - Cổng nghe bật `TCP_NODELAY` cho kết nối nhận vào (phía gọi đã bật từ trước): hết khựng khoảng 40 ms mỗi lượt hỏi-đáp
   do Nagle cộng ACK trễ.
+- Đường tệp nhanh hơn 2-3 lần khi ổ đĩa không phải nút thắt: lập bảng khối đọc bằng `std::fs`; `Node::file_import` kho rõ
+  chép và băm trong một lượt đọc (trước là ba lượt); bên nhận băm BLAKE3 toàn tệp dần theo khối, xong không đọc lại tệp.
+  Kho mã hoá nhập còn hai lượt đọc (BLAKE3 nằm trong AAD nên phải băm trước).
 
 ### Sửa lỗi
 

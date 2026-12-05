@@ -14,8 +14,8 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase N4 đang làm trên nhánh `perf/n4-do-hieu-nang` - mốc 1 xong (đã commit); tiếp mốc 2 (đường
-> tệp) theo `docs/PLAN.md` Phase N4 + `bench/KET_QUA.md`. Phase P6 chờ 👤 thử thật hai máy.
+> **Bước tiếp (phiên sau)**: Phase N4 đang làm trên nhánh `perf/n4-do-hieu-nang` - mốc 1 + 2 xong (đã commit); tiếp mốc 3
+> (bộ nhớ chỉ mục bản ghi - đo trước) theo `docs/PLAN.md` Phase N4 + `bench/KET_QUA.md`. Phase P6 chờ 👤 thử thật hai máy.
 
 ## Chờ chủ dự án
 
@@ -25,6 +25,10 @@
   lần chạy CI mới nhất trên `main` (artifact 14 ngày), dán nhật ký hai máy vào phiếu TL1.
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 05/12/2026 - Phase N4 mốc 2 (dở, nhánh `perf/n4-do-hieu-nang`): đường tệp - `Manifest::of_file` dùng `std::fs`, `file_import`
+  kho rõ một lượt đọc (tệp tạm tên ngẫu nhiên, dọn tàn dư lúc mở kho), `Receiver` băm dần không đọc lại; tmpfs kho rõ nhập
+  95 → 266 MiB/s, đồng bộ 44 → 103 MiB/s; ổ đĩa WSL không đổi (giới hạn ghi). 3 test mới.
 
 - 05/12/2026 - Phase N4 mốc 1 (dở, nhánh `perf/n4-do-hieu-nang`): bộ đo `do_hieu_nang` + `bench/`; `TCP_NODELAY` cổng nghe
   (bắt tay 266 → 43 ms); ghi lô `put_many`/`merge_many` (bản ghi 20 → 3 727/s), sửa lỗi hỏng `BrokenPipe` khi đồng bộ 20 000
