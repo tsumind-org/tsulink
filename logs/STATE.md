@@ -29,7 +29,7 @@
 
 ## Đã hoàn thành (mới nhất trên cùng)
 
-- 06/12/2026 - Phiếu XD-0014 (tsuscan) phần mã (nhánh `feat/xd-0014-tsubak-input-sink`): `tsubak` trait `Input` +
+- 06/12/2026 - Phiếu XD-0014 (tsuscan) phần mã (PR #55 gộp `69b5530`, làn B, CI 17/17): `tsubak` trait `Input` +
   `write_file_from`, trait `Sink` công khai + `read_file_into`; `begin` sau khi bản kê đã kiểm, mỗi tệp kiểm kích thước +
   SHA-256 trước `end`; zip trong bắt buộc bản kê đứng đầu. Chỉ THÊM API (semver), khuôn/mã lỗi giữ. ADR-0006 sửa đổi 1,
   4 test mới (36 test tsubak đạt, mẫu v0.8.1 vẫn đọc được).
