@@ -37,7 +37,7 @@ nền tảng (`LOCAL_SYNC.md` mục 2).
 | B9 | Lời gọi qua C ABI / Dart (con trỏ, độ dài, chuỗi UTF-8) | App gọi sai | `tsulink-capi` (`unsafe` có `// SAFETY:`), mã sinh frb | - (test .NET/Dart trọn đường) |
 
 Ngôn ngữ: lõi Rust `#![forbid(unsafe_code)]`; `unsafe` chỉ ở `tsulink-capi` và `frb_generated.rs` (mã sinh). Không có
-C/C++ tự viết; phụ thuộc mật mã: rustls + ring (TLS), dryoc thuần Rust (`.tsubak`, vector chéo libsodium; AEAD kho mã hoá), BLAKE3 (KDF/MAC có khoá của kho mã hoá).
+C/C++ tự viết; phụ thuộc mật mã: rustls + aws-lc-rs (TLS, nhóm khoá lai `X25519MLKEM768`, ADR-0009), dryoc thuần Rust (`.tsubak`, vector chéo libsodium; AEAD kho mã hoá), BLAKE3 (KDF/MAC có khoá của kho mã hoá).
 
 ## 3. STRIDE theo thành phần
 
@@ -110,14 +110,15 @@ Mọi định dạng/giao thức mang số phiên bản + tên thuật toán (`L
 | Định dạng / giao thức | Phiên bản | Tên thuật toán |
 | --- | --- | --- |
 | URI QR | `tsulink:1?...` | vân tay SHA-256 (64 hex) |
-| ALPN | `tsulink/1`, `tsulink-pair/1` | TLS 1.3 do rustls thương lượng |
+| ALPN | `tsulink/1`, `tsulink-pair/1` | TLS 1.3; nhóm khoá ghim `X25519MLKEM768`, `X25519` (ADR-0009); chữ ký ECDSA P-256 |
 | Khung đồng bộ | `hello.proto = 1` + `schema_version` | - |
 | Lời rao | `tsulink.v = 1` | - |
 | `.tsubak` | `format = "tsubak"`, `v = 1` | `kdf.alg = "argon2id13"`, `kdf.v = 1`; payload `TS 01` (XChaCha20-Poly1305 secretstream) |
 | Kho mã hoá trên đĩa (ADR-0007) | `vault.json` `format = "tsulink-vault"`, `v = 1`; đầu tệp `TLKV` + `v = 1` | `aead = "xchacha20poly1305-ietf"` (mã `alg = 1` ở đầu tệp), `kdf = "blake3-derive-key"` |
 
-Hậu lượng tử: TLS hiện dùng nhà cung cấp `ring` (X25519/P-256, chưa có ML-KEM). Khi `rustls` + nhà cung cấp hỗ trợ
-`X25519MLKEM768` ổn định cho mọi đích (Android, Windows, Linux) ⇒ bật chế độ lai, không đổi ALPN (TLS tự thương lượng).
+Hậu lượng tử (ADR-0009): TLS dùng nhà cung cấp `aws-lc-rs`, trao đổi khoá lai `X25519MLKEM768` giữa hai bản ≥ 0.13 (chống
+"thu trước, giải mã sau"), lùi về `X25519` với bản cũ. Chữ ký vẫn ECDSA P-256 - xác thực lúc bắt tay, không bị giải mã về sau;
+ML-DSA chờ hệ sinh thái X.509/rustls ổn định. Thay khoá thiết bị không ghép đôi lại: ADR-0010 (đề xuất, chờ chuẩn).
 `.tsubak` dùng mật khẩu đối xứng (Argon2id + XChaCha20) - không phụ thuộc mật mã khoá công khai.
 
 ## 5. Kiểm chứng

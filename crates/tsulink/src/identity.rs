@@ -96,6 +96,27 @@ mod tests {
     use super::*;
     use crate::is_valid_fingerprint;
 
+    fn tu_hex(h: &str) -> Vec<u8> {
+        (0..h.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&h[i..i + 2], 16).unwrap())
+            .collect()
+    }
+
+    /// Danh tính do bản <= 0.12 (ring) sinh và app đã lưu phải nạp được sau khi đổi sang aws-lc-rs (ADR-0009), giữ nguyên vân tay.
+    #[test]
+    fn nap_danh_tinh_cu_do_ring_sinh() {
+        let dong: Vec<&str> = include_str!("../testdata/danh-tinh-ring-0.12.txt")
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+            .collect();
+        let (cert, key) = (tu_hex(dong[0]), tu_hex(dong[1]));
+        let id = DeviceIdentity::from_der(&cert, &key).unwrap();
+        assert_eq!(id.fingerprint(), fingerprint_of(&cert));
+        assert_eq!(id.key_pkcs8_der(), key.as_slice());
+        crate::tls::certified_key(&id).unwrap();
+    }
+
     #[test]
     fn sinh_va_nap_lai() {
         let a = DeviceIdentity::generate().unwrap();
