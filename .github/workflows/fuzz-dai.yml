@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [tsubak_open, tsubak_inner, tsubak_payload, sync_session, discovery_announce, pairing_uri, pairing_session, disk_store, capi_boundary]
+        target: [tsubak_open, tsubak_inner, tsubak_payload, sync_session, discovery_announce, pairing_uri, pairing_session, disk_store, capi_boundary, rotation_ext]
     env:
       FUZZ_TOOLCHAIN: nightly-2026-12-02
       CARGO_FUZZ_VERSION: '0.13.2'
