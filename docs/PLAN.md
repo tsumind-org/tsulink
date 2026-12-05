@@ -192,7 +192,7 @@ Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, .NET smoke + Dart
       (05/12/2026: đủ 6 điểm + test từng điểm; bước chuỗi chỉ nhận chứng thư đầu cuối trơn)
 - [x] Vector theo v1.2.0: giữ tên `rotation-vector-1` (chưa phát hành) - sinh lại sau khi thêm (4)(5), thêm ca sai "tự ký sai" (thêm cả `qua-10kib`,
       `dau-cuoi-mang-phan-mo-rong`; fuzz `rotation_ext` 45 giây ~316 nghìn lượt sạch)
-- [ ] PR → CI → gộp
+- [x] PR → CI → gộp (PR #50, 17 check xanh, gộp squash 05/12/2026)
 - [x] ADR-0010: bỏ "chờ HD-0031", ghi 6 điểm siết v1.2.0
 
 Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, `check_rotation_vector.py`, .NET smoke + Dart test xanh, fuzz

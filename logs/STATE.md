@@ -14,8 +14,8 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase N2b - mọi mục mã xong trên nhánh `feat/n2b-thay-khoa`; còn PR → CI → gộp (xem dòng PR trong
-> "Đã hoàn thành" hoặc `gh pr list`). Sau đó Phase N4. Phase P6 chờ 👤 thử thật hai máy.
+> **Bước tiếp (phiên sau)**: Phase N4 (bộ đo rồi tối ưu theo số đo - chép chi tiết từ phiếu DP-0007 vào PLAN khi mở). Phase P6
+> chờ 👤 thử thật hai máy.
 
 ## Chờ chủ dự án
 
@@ -26,7 +26,7 @@
 
 ## Đã hoàn thành (mới nhất trên cùng)
 
-- 05/12/2026 - Phase N2b (mã xong, chờ PR/CI): sync bộ quy ước v13.40.0 (`LOCAL_SYNC.md` v1.2.0, HD-0031 đóng); khớp 6 điểm siết
+- 05/12/2026 - Phase N2b XONG (PR #50 gộp, làn B): sync bộ quy ước v13.40.0 (`LOCAL_SYNC.md` v1.2.0, HD-0031 đóng); khớp 6 điểm siết
   (trần 10 KiB chứng thư thay khoá, kiểm tự ký, bước chỉ nhúng chứng thư trơn, đã ghim bỏ qua chứng thư thứ hai hỏng); vector
   `rotation-vector-1` sinh lại + 3 ca sai mới, `check_rotation_vector.py` cập nhật; ràng buộc C ABI/.NET/Dart
   (`tsulink_identity_rotate`, `tsulink_node_rotate_identity`, `tsulink_node_key_rotations`); test tắt giữa lúc chuyển ở cả hai
