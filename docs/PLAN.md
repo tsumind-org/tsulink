@@ -168,11 +168,25 @@ Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, .NET smoke + Dart
 
 ## Phase N2b - thay khoá thiết bị (ADR-0010) - phiếu HD-0022 đóng 05/12/2026 (bộ quy ước v13.39.0, `LOCAL_SYNC.md` v1.1.0)
 
-- [ ] Sync `.standards` v13.39.0; khớp ADR-0010 với 4 điểm chuẩn siết thêm (mục 7 phiếu HD-0022) + OID `2.25.104718960851444369875132782593149105057`
+> ⛔ CHỈ GỘP khi phiếu `HD-0031` (tsumind-standards, `LOCAL_SYNC.md` v1.2.0) đóng: v1.1.0 có lỗi chuỗi lồng nhau gấp đôi mỗi lần
+> thay (vượt 8 KiB ở lần 5) ⇒ ADR-0010 "Sửa đổi 1" (chứng thư thay khoá thứ hai). Nhánh `feat/n2b-thay-khoa`.
 
-- [ ] `Node::rotate_identity`, phần mở rộng `TsuLinkRotation`, kiểm chuỗi ở hai verifier, chuyển trạng thái nguyên tử
-- [ ] Vector `conformance/rotation-vector-1`, fuzz bộ đọc phần mở rộng, ràng buộc C ABI/.NET/Dart, mã lỗi chỉ thêm
-- [ ] ADR-0010 → Chấp nhận
+- [x] Sync `.standards` v13.39.1; khớp ADR-0010 với 4 điểm chuẩn siết thêm (mục 7 phiếu HD-0022) + OID `2.25.104718960851444369875132782593149105057`
+      (05/12/2026; phát hiện lỗi thiết kế ⇒ phiếu `HD-0031`, ADR-0010 sửa đổi 1)
+- [x] Lõi Rust: `rotation.rs` (DER chặt, dựng chứng thư thay khoá, `verify`), `DeviceIdentity::rotate`, `Node::rotate_identity`,
+      `Node::key_rotations`, hai verifier + `Listener::accept` + `connect_rotating`, `DeviceStore::{retired,is_retired,replace}`,
+      `devices.json` thêm `retired` (mảng khi rỗng - hạ cấp không hỏng), chuyển nguyên tử dưới khoá `Node` (con trỏ trước, kho sau)
+- [x] Vector `conformance/rotation-vector-1.json` + `check_rotation_vector.py` (Python thuần độc lập, CI), fuzz `rotation_ext`
+      (60 giây ~1,09 triệu lượt sạch, thêm vào `run.sh` + `fuzz-dai.yml`)
+- [ ] Ràng buộc C ABI (`tsulink_identity_rotate`, `tsulink_node_rotate_identity`, `tsulink_node_key_rotations` JSON) + `include/tsulink.h`,
+      .NET `TsuMind.Link` (`DeviceIdentity.Rotate`, `Node.KeyRotations`), Dart `bindings/dart/rust/src/api` + `scripts/gen-dart-bridge.sh`;
+      mã lỗi: không cần mã mới (sai ⇒ `Identity`/`PairingRejected`)
+- [ ] Mức 10 chuẩn còn lại: test tắt giữa lúc chuyển ở kho mã hoá (kho rõ đã phủ qua `update` một lần ghi), `CHANGELOG`, README
+- [ ] Đối chiếu `LOCAL_SYNC.md` v1.2.0 khi HD-0031 đóng (sync `.standards`), rồi PR → CI → gộp
+- [ ] ADR-0010 → bỏ "chờ HD-0031"
+
+Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, `check_rotation_vector.py`, .NET smoke + Dart test xanh, fuzz
+`rotation_ext` 45 giây sạch; CI xanh.
 
 ## Phase N3 - kiểm chứng và chuỗi cung ứng (phiếu DP-0007 N3)
 

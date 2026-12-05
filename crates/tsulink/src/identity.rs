@@ -13,7 +13,10 @@ use zeroize::Zeroizing;
 /// Danh tính TLS của thiết bị này.
 #[derive(Clone)]
 pub struct DeviceIdentity {
+    /// Khối app lưu: chứng thư đầu cuối DER, rồi (sau thay khoá) chứng thư thay khoá DER.
     cert_der: Vec<u8>,
+    /// Độ dài chứng thư đầu cuối trong `cert_der`.
+    ee_len: usize,
     key_der: Zeroizing<Vec<u8>>,
     fingerprint: String,
 }
@@ -31,37 +34,51 @@ impl DeviceIdentity {
     /// Sinh cặp khoá ECDSA P-256 mới và chứng thư tự ký (CN `TsuLink`).
     pub fn generate() -> Result<Self, Error> {
         let key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).map_err(|_| Error::Rng)?;
-        let mut params =
-            CertificateParams::new(Vec::<String>::new()).map_err(|_| Error::Identity)?;
-        let mut dn = DistinguishedName::new();
-        dn.push(DnType::CommonName, "TsuLink");
-        params.distinguished_name = dn;
-        let cert = params.self_signed(&key).map_err(|_| Error::Identity)?;
-        Ok(Self::assemble(
-            cert.der().to_vec(),
-            Zeroizing::new(key.serialize_der()),
-        ))
+        let cert = self_signed(&key)?;
+        Self::from_der(&cert, &key.serialize_der())
     }
 
-    /// Nạp lại danh tính đã lưu: chứng thư DER + khoá riêng PKCS#8 DER. Khoá phải là ECDSA P-256 và khớp chứng thư.
+    /// Nạp lại danh tính đã lưu: khối [`DeviceIdentity::cert_der`] + khoá riêng PKCS#8 DER. Khoá phải là ECDSA P-256 và khớp
+    /// chứng thư; khối có chứng thư thay khoá thì chứng thư đó phải cùng khoá và đọc được (ADR-0010 sửa đổi 1).
     pub fn from_der(cert_der: &[u8], key_pkcs8_der: &[u8]) -> Result<Self, Error> {
         let key = KeyPair::try_from(key_pkcs8_der).map_err(|_| Error::Identity)?;
         if key.algorithm() != &PKCS_ECDSA_P256_SHA256 {
             return Err(Error::Identity);
         }
-        let id = Self::assemble(cert_der.to_vec(), Zeroizing::new(key_pkcs8_der.to_vec()));
+        let (ee, rot) = crate::rotation::split_stored(cert_der).ok_or(Error::Identity)?;
+        if let Some(rot) = rot {
+            let ee_info = crate::rotation::parse_cert(ee).ok_or(Error::Identity)?;
+            let ok = crate::rotation::parse_cert(rot).is_some_and(|r| {
+                r.spki == ee_info.spki
+                    && r.rotation
+                        .and_then(crate::rotation::parse_rotation)
+                        .is_some()
+            });
+            if !ok {
+                return Err(Error::Identity);
+            }
+        }
+        let id = Self {
+            fingerprint: fingerprint_of(ee),
+            ee_len: ee.len(),
+            cert_der: cert_der.to_vec(),
+            key_der: Zeroizing::new(key_pkcs8_der.to_vec()),
+        };
         // Khoá phải khớp chứng thư - rustls kiểm khi dựng cấu hình.
         crate::tls::certified_key(&id)?;
         Ok(id)
     }
 
-    fn assemble(cert_der: Vec<u8>, key_der: Zeroizing<Vec<u8>>) -> Self {
-        let fingerprint = fingerprint_of(&cert_der);
-        Self {
-            cert_der,
-            key_der,
-            fingerprint,
-        }
+    /// Thay khoá (ADR-0010): sinh khoá mới, chứng thư thay khoá mang chuỗi đang có + một bước ký bằng khoá hiện tại.
+    ///
+    /// `self` không đổi. App lưu kết quả ([`DeviceIdentity::cert_der`] + [`DeviceIdentity::key_pkcs8_der`]) vào kho khoá hệ
+    /// điều hành TRƯỚC khi dùng (ghi hỏng ⇒ vẫn còn khoá cũ), rồi mở lại [`crate::node::Node`] bằng danh tính mới. Thiết bị đã
+    /// ghép đôi nhận khoá mới ở lần nối kế, kể cả khi ngoại tuyến qua tối đa [`crate::rotation::MAX_CHAIN`] lần thay.
+    pub fn rotate(&self) -> Result<Self, Error> {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        crate::rotation::rotate(self, now)
     }
 
     /// Vân tay chứng thư của thiết bị này.
@@ -69,15 +86,39 @@ impl DeviceIdentity {
         &self.fingerprint
     }
 
-    /// Chứng thư DER (công khai).
+    /// Khối chứng thư để app LƯU (công khai): chứng thư DER; sau [`DeviceIdentity::rotate`] nối liền thêm chứng thư thay khoá.
+    /// Lưu và nạp lại nguyên khối bằng [`DeviceIdentity::from_der`].
     pub fn cert_der(&self) -> &[u8] {
         &self.cert_der
+    }
+
+    /// Chứng thư đầu cuối DER (vân tay băm khối này).
+    pub(crate) fn end_entity_der(&self) -> &[u8] {
+        &self.cert_der[..self.ee_len]
+    }
+
+    /// Chứng thư thay khoá DER, nếu danh tính này sinh từ một lần thay khoá.
+    pub(crate) fn rotation_cert_der(&self) -> Option<&[u8]> {
+        (self.ee_len < self.cert_der.len()).then(|| &self.cert_der[self.ee_len..])
     }
 
     /// Khoá riêng PKCS#8 DER - chỉ để app cất vào kho khoá nền tảng. Bộ nhớ được xoá khi huỷ.
     pub fn key_pkcs8_der(&self) -> &[u8] {
         &self.key_der
     }
+}
+
+/// Chứng thư tự ký CN `TsuLink` (trơn) cho `key`.
+pub(crate) fn self_signed(key: &KeyPair) -> Result<Vec<u8>, Error> {
+    let mut params = CertificateParams::new(Vec::<String>::new()).map_err(|_| Error::Identity)?;
+    let mut dn = DistinguishedName::new();
+    dn.push(DnType::CommonName, "TsuLink");
+    params.distinguished_name = dn;
+    Ok(params
+        .self_signed(key)
+        .map_err(|_| Error::Identity)?
+        .der()
+        .to_vec())
 }
 
 /// Vân tay của một chứng thư DER: SHA-256, hex chữ HOA.

@@ -1,7 +1,10 @@
 # ADR-0010 - Thay khoá thiết bị mà không ghép đôi lại
 
-- **Trạng thái**: Đề xuất - 05/12/2026. Mã làm sau khi bộ quy ước nhận phần chuẩn (`LOCAL_SYNC.md` mục 2, phiếu `HD` gửi
-  tsumind-standards cùng ngày): đây là hành vi giao thức mới, AGENTS.md B.5 "đổi giao thức ⇒ sửa chuẩn TRƯỚC".
+- **Trạng thái**: Chấp nhận - 05/12/2026 (Phase N2b), sửa đổi chờ phiếu `HD-0031`. Đề xuất cùng ngày; bộ quy ước nhận phần chuẩn ở
+  `LOCAL_SYNC.md` v1.1.0 (bộ quy ước v13.39.0, phiếu `HD-0022`) và siết thêm 4 điểm - đã khớp ở mục "Quyết định" (điểm 2, 4, 7).
+  Khi viết mã phát hiện chuỗi lồng nhau tăng gấp đôi mỗi lần thay (vượt 8 KiB ở lần thứ 5) ⇒ sửa: chứng thư đầu cuối luôn trơn,
+  lời thay khoá đi trong **chứng thư thứ hai** (mục "Sửa đổi 1"); phiếu `HD-0031` đề xuất `LOCAL_SYNC.md` v1.2.0 - chỉ gộp mã sau
+  khi chuẩn nhận.
 - **Bối cảnh**: phiếu `DP-0007` N2. Danh tính thiết bị (ECDSA P-256 + chứng thư tự ký, ADR-0001) sống suốt đời bản cài; vân
   tay = SHA-256 chứng thư là khoá của mọi thứ ở máy kia: ghim mTLS (`PeerPins`), kho thiết bị (`PairedDevice`, quyền ADR-0008),
   con trỏ đồng bộ (`rows-meta.json` `cursors`), mốc HLC. Muốn đổi khoá (định kỳ, nghi lộ, nâng thuật toán - ML-DSA về sau,
@@ -25,7 +28,7 @@
 | Thiết bị thứ ba bảo lãnh (A mất khoá, B ký cho khoá mới của A) | Một máy bị chiếm bảo lãnh được mọi khoá giả; cần chuỗi tin cậy nhiều chặng - để dành nếu có nhu cầu thật |
 | **Lời thay khoá có chữ ký khoá cũ nằm trong phần mở rộng X.509 của chứng thư mới** (chọn) | Không đổi khung/ALPN/QR; chạy được ở cả vai máy khách lẫn máy chủ; máy kia ngoại tuyến lúc đổi vẫn nhận được ở lần nối kế; máy đổi khoá chuyển hẳn sang khoá mới ngay |
 
-## Quyết định (đề xuất)
+## Quyết định
 
 1. **Lời thay khoá** (`TsuLinkRotation`) là phần mở rộng X.509 **không tới hạn** (non-critical) trong chứng thư tự ký mới, OID
    riêng (cấp khi viết chuẩn), nội dung DER:
@@ -34,10 +37,14 @@
      khai từ đó) + `issued_at` (giây Unix) + chữ ký của khoá cũ trên
      `"tsulink-rotate/1" ‖ SHA-256(chứng thư cũ) ‖ SHA-256(SubjectPublicKeyInfo của khoá kế tiếp) ‖ issued_at` (8 byte big-endian);
    - Ký trên khoá công khai (SPKI) kế tiếp, không ký trên chứng thư mới (chứng thư mới chứa chính phần mở rộng này).
+   - OID `2.25.104718960851444369875132782593149105057` (UUID `4ec82364-0466-4744-b0e3-88ea1c6df3a1`, bộ quy ước cấp).
+   - Phần mở rộng (giá trị OCTET STRING) quá **8 KiB** ⇒ từ chối TRƯỚC khi phân tích.
    Bước cuối trỏ tới khoá của chứng thư đang trình. Máy ngoại tuyến qua tối đa 4 lần đổi vẫn theo kịp; quá 4 ⇒ ghép đôi lại.
 2. **Bên kiểm** (cả `PinnedClientVerifier` và `PinnedServerVerifier`): vân tay trình ra chưa ghim ⇒ tìm phần mở rộng; đi
    `chain` từ bước có vân tay ĐANG ghim cho thiết bị đó, kiểm từng chữ ký bằng `rustls`/aws-lc (không tự viết thuật toán) tới
-   khoá của chứng thư đang trình; mọi bước phải đúng, `issued_at` tăng dần, không ở tương lai quá 1 ngày. Đạt ⇒ chấp nhận
+   khoá của chứng thư đang trình; mọi bước phải đúng, `issued_at` tăng dần, không ở tương lai quá 1 ngày; khoá đích (và mọi khoá
+   trung gian sau gốc) KHÔNG là vân tay đã thay/đã gỡ hay vân tay của thiết bị khác đã ghép đôi; thuật toán khoá đích thuộc danh
+   sách cho phép (nay chỉ ECDSA P-256 - không hạ cấp); mọi khoá trong chuỗi có đúng thuật toán của `alg`. Đạt ⇒ chấp nhận
    bắt tay **và** đánh dấu "chờ chuyển"; không đạt ⇒ từ chối như vân tay lạ (`rejected()`), không phân biệt lý do với bên kia.
    Chữ ký bắt tay TLS vẫn chứng minh máy kia giữ khoá MỚI.
 3. **Chuyển trạng thái nguyên tử** sau khi bắt tay xong, trước khi chạy phiên: trong một lần ghi bền vững của kho thiết bị
@@ -51,11 +58,51 @@
    Từ đó chỉ trình chứng thư mới. Mã QR/so mã số sau đó dùng vân tay mới. Ghép đôi mới vẫn như cũ (chuỗi không cần cho máy lạ).
 6. **Tương thích**: bản ≤ 0.13 bỏ qua phần mở rộng không tới hạn ⇒ thấy vân tay lạ ⇒ từ chối; người dùng ghép đôi lại với máy đó
    (thông báo rõ trong app: "thiết bị X đã đổi khoá, cập nhật app trên máy này"). Cổng phiên bản L5 làm trường hợp này hiếm.
-7. Mọi thay khoá được chấp nhận ghi nhật ký cục bộ (vân tay cũ → mới, thời điểm); app nên hiện cho người dùng ("Điện thoại của
-   An vừa đổi khoá bảo mật") để phát hiện thay khoá lạ.
+7. Mọi thay khoá được chấp nhận ghi nhật ký cục bộ (vân tay cũ → mới, thời điểm) cùng lần ghi chuyển trạng thái; app **MUST**
+   hiện cho người dùng ("Điện thoại của An vừa đổi khoá bảo mật") - cách duy nhất phát hiện kẻ giữ khoá cũ thay khoá trước.
 8. Mã lỗi mới chỉ THÊM (`Error::code()`); ràng buộc C ABI/.NET/Dart theo ADR-0005; vector chéo `conformance/rotation-vector-1`
    (chứng thư + chữ ký cố định) để app ngoài Rust kiểm được; fuzz đích mới cho bộ đọc phần mở rộng (dữ liệu từ máy lạ trước khi
    tin - biên B3).
+
+## Sửa đổi 1 - chứng thư thay khoá thứ hai (05/12/2026, phiếu `HD-0031`)
+
+Bản v1.1.0 đặt `TsuLinkRotation` trong chứng thư đầu cuối. Sau lần thay đầu, máy kia ghim CHÍNH chứng thư có phần mở rộng ⇒ bước
+kế nhúng nguyên chứng thư đó (vân tay băm cả DER) ⇒ chứng thư thứ n chứa mọi chứng thư trước, kích thước gấp đôi mỗi lần (≈ 0,8 →
+1,7 → 3,5 → 7 → 13,7 KB): lần thay thứ 5 vượt trần 8 KiB, cắt bớt bước chỉ đổi thành tăng tuyến tính. Sửa:
+
+- Chứng thư đầu cuối (khoá MỚI) **trơn** - không phần mở rộng ⇒ vân tay giữ nghĩa cũ, kích thước cố định.
+- Thông điệp Certificate TLS 1.3 gửi `[đầu cuối, chứng thư thay khoá]`. Chứng thư thay khoá: X.509 tự ký bằng khoá MỚI, cùng
+  SPKI từng byte với chứng thư đầu cuối, mang `TsuLinkRotation`. Mỗi bước nhúng chứng thư đầu cuối CŨ (trơn) ⇒ chuỗi ≤ ~2 KB mãi.
+- Bên kiểm chỉ xét đúng chứng thư thứ hai; SPKI khác đầu cuối hoặc quá 2 chứng thư ⇒ từ chối.
+- App vẫn lưu hai khối: "chứng thư" = đầu cuối DER nối liền chứng thư thay khoá DER ([`DeviceIdentity::cert_der`]), khoá PKCS#8.
+
+## Chi tiết hiện thực (Phase N2b)
+
+- **ASN.1** của giá trị phần mở rộng (DER):
+  ```text
+  TsuLinkRotation ::= SEQUENCE {
+    v      INTEGER (1),
+    alg    UTF8String,                       -- "ecdsa-p256-sha256"
+    chain  SEQUENCE SIZE (1..4) OF SEQUENCE {
+      cert      OCTET STRING,                -- chứng thư DER cũ
+      issuedAt  INTEGER (0..2^63-1),         -- giây Unix
+      sig       OCTET STRING } }             -- ECDSA DER (r, s) của khoá trong `cert`
+  ```
+  Bộ đọc là bộ đọc DER tối thiểu, chặt (độ dài xác định, mã hoá tối thiểu, không thừa byte, thẻ một byte) trong `rotation.rs`,
+  an toàn bộ nhớ (`forbid(unsafe_code)`), đích fuzz `rotation_ext`. Chứng thư có phần mở rộng này dựng tay (rcgen chỉ nhận cung OID
+  vừa `u64`, cung UUID 128 bit không vừa) (chứng thư đầu cuối trơn vẫn do rcgen dựng); ký TBS và ký bước chuỗi bằng khoá rcgen/aws-lc, kiểm bằng thuật toán kiểm chữ ký của
+  nhà cung cấp rustls aws-lc - không tự viết thuật toán.
+- **Kho thiết bị**: `devices.json`/`devices.tlk` thêm danh sách `retired` (vân tay đã thay - kèm vân tay mới - hoặc đã gỡ, thời
+  điểm; giữ 180 ngày). Khi danh sách rỗng tệp vẫn là mảng như ≤ 0.12 (hạ cấp không hỏng); có mục ⇒ đối tượng
+  `{"devices": [...], "retired": [...]}`. Gỡ thiết bị (tay hoặc tự gỡ 180 ngày) cũng vào `retired`; ghép đôi lại (người dùng chủ động)
+  bỏ vân tay đó khỏi `retired`. `DeviceStore::replace` chuyển trong MỘT lần ghi (cài đặt mặc định cho kho của app không nguyên tử -
+  ghi rõ trong tài liệu trait).
+- **Thứ tự chuyển**: kiểm lại chuỗi dưới khoá của `Node` → chép con trỏ đồng bộ cũ sang vân tay mới (thừa cũng vô hại) →
+  `DeviceStore::replace`. Tắt sau bước 2 ⇒ vân tay cũ còn nguyên, lần sau làm lại.
+- **API**: `DeviceIdentity::rotate()` / `Node::rotate_identity()` trả danh tính mới, `Node` đang mở KHÔNG đổi - app lưu danh tính
+  mới vào kho khoá hệ điều hành rồi mở lại `Node` bằng nó. `Node::key_rotations()` = nhật ký thay khoá (mới nhất trước) để app hiện.
+  Khám phá: máy đã đổi khoá rao vân tay mới ⇒ máy kia thấy "chưa ghép đôi" cho tới khi một bên nối (máy đổi khoá gọi tới hoặc app
+  gọi `sync_with` theo vân tay cũ) - chuyển xảy ra ở kết nối đầu tiên.
 
 ## Hệ quả
 

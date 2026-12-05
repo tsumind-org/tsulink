@@ -844,3 +844,129 @@ async fn quyen_theo_thiet_bi_kiem_o_ben_nhan() {
         std::fs::remove_dir_all(d).unwrap();
     }
 }
+
+// ---- Thay khoá thiết bị (ADR-0010) ----
+
+/// Máy đổi khoá: lưu danh tính mới TRƯỚC (như app cất vào kho khoá hệ điều hành), rồi mở lại `Node`.
+fn rotate_node(dir: &Path, n: Arc<Node>, alias: &str) -> Arc<Node> {
+    let id = n.rotate_identity().unwrap();
+    assert_eq!(
+        n.fingerprint(),
+        n.identity.fingerprint(),
+        "Node đang mở không đổi"
+    );
+    std::fs::write(dir.join("c"), id.cert_der()).unwrap();
+    std::fs::write(dir.join("k"), id.key_pkcs8_der()).unwrap();
+    drop(n);
+    node(dir, alias, 3)
+}
+
+async fn sync_to(
+    from: &Arc<Node>,
+    to: &Arc<Node>,
+    peer_fp: &str,
+    ip: IpAddr,
+) -> Result<(SyncReport, ServedSync), Error> {
+    let l = to.listen(0).await.unwrap();
+    let port = l.port().await.unwrap();
+    let srv = tokio::spawn(async move { l.serve_one(vec![], None, None).await });
+    let rep = from
+        .sync_with(
+            peer_fp.to_owned(),
+            SocketAddr::new(ip, port),
+            vec![],
+            None,
+            None,
+        )
+        .await;
+    match rep {
+        Ok(r) => Ok((r, srv.await.unwrap()?)),
+        Err(e) => {
+            srv.abort();
+            Err(e)
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn thay_khoa_giu_ten_quyen_con_tro_ca_hai_vai() {
+    let Some(ip) = lan_ip() else { return };
+    let (da, db) = (tmp("rot-a"), tmp("rot-b"));
+    let (a, b) = (node(&da, "Máy A", 3), node(&db, "Máy B", 3));
+    pair_qr(&a, &b, ip).await;
+    a.write("chi", "1", json!(1)).unwrap();
+    let a0 = a.fingerprint().to_owned();
+    sync_to(&a, &b, b.fingerprint(), ip).await.unwrap();
+    let lim = Access::Limited {
+        tables: vec!["chi".into()],
+        docs: vec![],
+    };
+    assert!(b.set_device_access(&a0, lim.clone()).unwrap());
+    sync_to(&a, &b, b.fingerprint(), ip).await.unwrap();
+    let before = b.devices()[0].clone();
+    let cursor0 = b.replica.store().cursor(&a0).expect("đã có con trỏ");
+
+    // Lần 1: A đổi khoá rồi GỌI B (B là máy chủ, kiểm ở PinnedClientVerifier).
+    let a = rotate_node(&da, a, "Máy A");
+    let a1 = a.fingerprint().to_owned();
+    assert_ne!(a0, a1);
+    a.write("chi", "2", json!(2)).unwrap();
+    let (_, served) = sync_to(&a, &b, b.fingerprint(), ip).await.unwrap();
+    assert_eq!(served.peer, a1);
+    assert_eq!(served.report.rows, 1, "chỉ bản ghi mới - con trỏ đã chuyển");
+    let d = b.devices();
+    assert_eq!(d.len(), 1);
+    assert_eq!(d[0].fingerprint, a1);
+    assert_eq!(
+        (d[0].alias.as_str(), d[0].paired_at),
+        (before.alias.as_str(), before.paired_at)
+    );
+    assert_eq!(
+        d[0].access, lim,
+        "quyền giữ nguyên, không nâng được bằng thay khoá"
+    );
+    assert!(b.replica.store().cursor(&a1).unwrap().seq >= cursor0.seq);
+    let log = b.key_rotations();
+    assert_eq!(log.len(), 1);
+    assert_eq!(
+        (log[0].fingerprint.as_str(), log[0].replaced_by.as_deref()),
+        (a0.as_str(), Some(a1.as_str()))
+    );
+
+    // Lần 2: A đổi khoá, B GỌI A theo vân tay đang ghim (kiểm ở PinnedServerVerifier).
+    let a = rotate_node(&da, a, "Máy A");
+    let a2 = a.fingerprint().to_owned();
+    let (_, served) = sync_to(&b, &a, &a1, ip).await.unwrap();
+    assert_eq!(served.peer, b.fingerprint());
+    assert_eq!(b.devices()[0].fingerprint, a2);
+    assert_eq!(
+        b.key_rotations()[0].replaced_by.as_deref(),
+        Some(a2.as_str())
+    );
+    // Phía A không đổi gì về B.
+    assert_eq!(a.devices()[0].fingerprint, b.fingerprint());
+
+    // Mở lại B: thiết bị và nhật ký thay khoá còn trên đĩa; vân tay cũ hết tin cậy.
+    let fb = b.fingerprint().to_owned();
+    drop(b);
+    let b = node(&db, "Máy B", 3);
+    assert_eq!(b.devices()[0].fingerprint, a2);
+    assert_eq!(b.key_rotations().len(), 2);
+    assert!(b.devices.is_retired(&a0) && b.devices.is_retired(&a1));
+    assert_eq!(
+        sync_to(&b, &a, &a1, ip).await.unwrap_err(),
+        Error::PairingRejected
+    );
+
+    // Máy lạ mang chứng thư thay khoá của chính nó ⇒ B từ chối, kho không đổi.
+    let dt = tmp("rot-thief");
+    std::fs::create_dir_all(&dt).unwrap();
+    // (Ca "gốc đã thay" ở mức chuỗi: `rotation::tests::goc_da_thay_hoac_da_go_khong_lam_goc`.) Ở đây: máy lạ tự đổi khoá.
+    let stranger = node(&dt, "Lạ", 3);
+    let stranger = rotate_node(&dt, stranger, "Lạ");
+    assert!(sync_to(&stranger, &b, &fb, ip).await.is_err());
+    assert_eq!(b.devices().len(), 1);
+    for d in [da, db, dt] {
+        std::fs::remove_dir_all(d).unwrap();
+    }
+}

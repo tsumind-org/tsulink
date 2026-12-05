@@ -5,6 +5,7 @@
 //!   tuỳ ý; kho mã hoá (`rows.tlk`, `devices.tlk`, `vault.json`, `docs/*.tlk`) dựng hợp lệ trước rồi sửa/cắt ở vị trí
 //!   tuỳ ý (byte ngẫu nhiên thuần chỉ chạm lớp xác thực đầu tiên). Mở được thì phải dùng tiếp được: ghi một bản ghi,
 //!   mở lại, bản ghi còn đó.
+//! - B3 lời thay khoá (ADR-0010) từ máy chưa tin: [`rotation`].
 
 use crate::devices::{DeviceStore, PairedDevice};
 use crate::store::{DocStore, FileDeviceStore, FileRowStore};
@@ -16,6 +17,57 @@ use std::path::Path;
 use std::sync::Arc;
 
 pub use crate::session::fuzz_pairing as pairing;
+
+/// Chạy một ca B3 thay khoá. Byte đầu chọn: 0 = byte thô vào bộ đọc DER/X.509/phần mở rộng; 1 = chứng thư thay khoá thật bị
+/// sửa; 2 = chứng thư đầu cuối thật bị sửa; 3 = chứng thư thay khoá tuỳ ý. "Sửa": phần còn lại là các bộ 3 byte (vị trí u16
+/// LE, byte XOR) rồi cắt ở độ dài byte cuối nếu lẻ (kho mẫu không lưu trong git ⇒ bắt đầu từ chứng thư hợp lệ, không cần mẫu).
+/// Bất biến: không panic; nhận thì gốc phải đúng vân tay đang ghim.
+pub fn rotation(data: &[u8]) {
+    use crate::identity::DeviceIdentity;
+    use crate::tls::PinSet;
+    use std::sync::OnceLock;
+    static FIX: OnceLock<(DeviceIdentity, DeviceIdentity)> = OnceLock::new();
+    let (old, new) = FIX.get_or_init(|| {
+        let old = DeviceIdentity::generate().expect("danh tính");
+        let new = crate::rotation::rotate(&old, 1_800_000_000).expect("thay khoá");
+        (old, new)
+    });
+    let Some((&sel, rest)) = data.split_first() else {
+        return;
+    };
+    let pins = PinSet::new([old.fingerprint()]);
+    let now = 1_800_000_000;
+    let ee = new.end_entity_der();
+    let rot = new.rotation_cert_der().expect("chứng thư thay khoá");
+    let edit = |base: &[u8]| {
+        let mut v = base.to_vec();
+        let mut it = rest.chunks_exact(3);
+        for c in it.by_ref() {
+            let pos = usize::from(u16::from_le_bytes([c[0], c[1]])) % v.len().max(1);
+            if let Some(b) = v.get_mut(pos) {
+                *b ^= c[2];
+            }
+        }
+        if let [.., cut] = it.remainder() {
+            v.truncate(v.len().saturating_sub(usize::from(*cut)));
+        }
+        v
+    };
+    let got = match sel % 4 {
+        0 => {
+            let _ = crate::rotation::parse_rotation(rest);
+            let _ = crate::rotation::parse_cert(rest);
+            let _ = crate::rotation::split_stored(rest);
+            None
+        }
+        1 => crate::rotation::verify(ee, &[&edit(rot)], &pins, None, now),
+        2 => crate::rotation::verify(&edit(ee), &[rot], &pins, None, now),
+        _ => crate::rotation::verify(ee, &[rest], &pins, None, now),
+    };
+    if let Some(root) = got {
+        assert_eq!(root, old.fingerprint());
+    }
+}
 
 const NOW: u64 = 1_795_000_000_000;
 

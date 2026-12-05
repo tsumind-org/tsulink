@@ -9,7 +9,7 @@
 //! Ghi nguyên tử = ghi tệp tạm, `fsync`, đổi tên, `fsync` thư mục (Unix).
 
 use crate::Error;
-use crate::devices::{DeviceStore, PairedDevice};
+use crate::devices::{DeviceState, DeviceStore, PairedDevice, RetiredDevice};
 use crate::sync::automerge::AutoCommit;
 use crate::sync::hlc::Hlc;
 use crate::sync::table::{Cursor, Row, RowStore};
@@ -483,7 +483,7 @@ impl RowStore for FileRowStore {
 pub struct FileDeviceStore {
     path: PathBuf,
     codec: Codec,
-    mem: Mutex<BTreeMap<String, PairedDevice>>,
+    mem: Mutex<DeviceState>,
 }
 
 impl FileDeviceStore {
@@ -516,56 +516,74 @@ impl FileDeviceStore {
                 (path, b)
             }
         };
-        let list: Vec<PairedDevice> = match bytes {
-            Some(b) => serde_json::from_slice(&b).map_err(|_| Error::Corrupt("devices"))?,
-            None => Vec::new(),
+        let state = match bytes {
+            Some(b) => DeviceState::from_json(&b)?,
+            None => DeviceState::default(),
         };
         Ok(Self {
             path,
             codec,
-            mem: Mutex::new(
-                list.into_iter()
-                    .map(|d| (d.fingerprint.clone(), d))
-                    .collect(),
-            ),
+            mem: Mutex::new(state),
         })
     }
 
-    fn save(&self, m: &BTreeMap<String, PairedDevice>) -> Result<(), Error> {
-        let list: Vec<_> = m.values().collect();
-        let b = serde_json::to_vec_pretty(&list).map_err(|_| Error::Corrupt("devices"))?;
+    fn save(&self, st: &DeviceState) -> Result<(), Error> {
+        let b = st.to_json()?;
         match &self.codec {
             Codec::Plain => write_atomic(&self.path, &b),
             Codec::Sealed(v) => v.write_small(&self.path, DEVICES_SEALED, &b),
         }
     }
+
+    /// Sửa trên bản sao, ghi bền vững MỘT lần, rồi mới thay bản trong bộ nhớ. `f` trả `false` ⇒ không ghi.
+    fn update(&self, f: impl FnOnce(&mut DeviceState) -> bool) -> Result<bool, Error> {
+        let mut m = self.mem.lock().unwrap_or_else(|e| e.into_inner());
+        let mut next = m.clone();
+        if !f(&mut next) {
+            return Ok(false);
+        }
+        self.save(&next)?;
+        *m = next;
+        Ok(true)
+    }
+
+    fn state(&self) -> std::sync::MutexGuard<'_, DeviceState> {
+        self.mem.lock().unwrap_or_else(|e| e.into_inner())
+    }
 }
 
 impl DeviceStore for FileDeviceStore {
     fn list(&self) -> Vec<PairedDevice> {
-        let m = self.mem.lock().unwrap_or_else(|e| e.into_inner());
-        m.values().cloned().collect()
+        self.state().devices.values().cloned().collect()
+    }
+
+    fn get(&self, fingerprint: &str) -> Option<PairedDevice> {
+        self.state().devices.get(fingerprint).cloned()
     }
 
     fn upsert(&self, device: PairedDevice) -> Result<(), Error> {
-        let mut m = self.mem.lock().unwrap_or_else(|e| e.into_inner());
-        let mut next = m.clone();
-        next.insert(device.fingerprint.clone(), device);
-        self.save(&next)?;
-        *m = next;
-        Ok(())
+        self.update(|st| {
+            st.upsert(device);
+            true
+        })
+        .map(|_| ())
     }
 
     fn remove(&self, fingerprint: &str) -> Result<bool, Error> {
-        let mut m = self.mem.lock().unwrap_or_else(|e| e.into_inner());
-        if !m.contains_key(fingerprint) {
-            return Ok(false);
-        }
-        let mut next = m.clone();
-        next.remove(fingerprint);
-        self.save(&next)?;
-        *m = next;
-        Ok(true)
+        let now = crate::devices::unix_now();
+        self.update(|st| st.remove(fingerprint, now))
+    }
+
+    fn retired(&self) -> Vec<RetiredDevice> {
+        self.state().retired.clone()
+    }
+
+    fn is_retired(&self, fingerprint: &str) -> bool {
+        self.state().is_retired(fingerprint)
+    }
+
+    fn replace(&self, old: &str, new: &str, now: u64) -> Result<bool, Error> {
+        self.update(|st| st.replace(old, new, now))
     }
 }
 

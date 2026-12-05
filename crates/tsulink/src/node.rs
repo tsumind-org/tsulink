@@ -18,7 +18,7 @@
 //! - **Huỷ**: các thao tác chờ lâu nhận [`CancelToken`]; huỷ ⇒ [`Error::Cancelled`], dữ liệu cục bộ không hỏng
 //!   (ADR-0004 mục 8).
 
-use crate::devices::{Access, DeviceStore, PairedDevice, PinsFromStore};
+use crate::devices::{Access, DeviceStore, PairedDevice, PinsFromStore, RetiredDevice};
 use crate::discovery::{Announcement, DiscoveredPeer, Discovery};
 use crate::identity::DeviceIdentity;
 use crate::session::{AttemptLimiter, PairingHost, SasSession};
@@ -28,7 +28,7 @@ use crate::sync::file::{self, BlobFormat, Manifest, is_valid_hash};
 use crate::sync::hlc::Hlc;
 use crate::sync::table::{Cursor, Replica, RowStore};
 use crate::sync::{FileProvider, Role, SyncConfig, SyncData, SyncReport};
-use crate::transport::{Listener, connect};
+use crate::transport::{Listener, PeerConnection, connect_rotating};
 use crate::vault::{self, BlobKey, StorageKey, Vault};
 use crate::{Error, addr, pairing::PairingOffer};
 use std::future::Future;
@@ -216,6 +216,8 @@ pub struct Node {
     /// Thao tác sửa lấy bản này RA, chỉ trả lại khi bộ nhớ và đĩa đã khớp.
     docs: Mutex<Option<Docs>>,
     limiter: Mutex<AttemptLimiter>,
+    /// Xếp hàng các lần chuyển thay khoá của thiết bị khác (kiểm chuỗi + chuyển dưới cùng một khoá, ADR-0010 mục 3).
+    rotation: std::sync::Mutex<()>,
 }
 
 fn check_name(s: &str, what: &'static str) -> Result<(), Error> {
@@ -342,6 +344,7 @@ impl Node {
             },
             docs: Mutex::new(Some(docs)),
             limiter: Mutex::new(AttemptLimiter::default()),
+            rotation: std::sync::Mutex::new(()),
         }))
     }
 
@@ -598,6 +601,49 @@ impl Node {
         Ok(true)
     }
 
+    /// Nhật ký thay khoá của thiết bị khác (mới nhất trước; giữ 180 ngày). App `MUST` hiện mỗi mục mới cho người dùng
+    /// ("Điện thoại của An vừa đổi khoá bảo mật") - cách duy nhất phát hiện kẻ giữ khoá cũ thay khoá trước chủ thật (ADR-0010).
+    pub fn key_rotations(&self) -> Vec<RetiredDevice> {
+        let mut v: Vec<_> = self
+            .devices
+            .retired()
+            .into_iter()
+            .rev() // ghi sau trước: cùng giây vẫn đúng thứ tự
+            .filter(|r| r.replaced_by.is_some())
+            .collect();
+        v.sort_by_key(|r| std::cmp::Reverse(r.at));
+        v
+    }
+
+    /// Thay khoá CỦA MÁY NÀY (ADR-0010 mục 5): trả danh tính mới; `Node` đang mở KHÔNG đổi. App lưu danh tính mới vào kho
+    /// khoá hệ điều hành TRƯỚC, rồi đóng `Node` này và mở lại bằng danh tính mới. Thiết bị đã ghép đôi chuyển sang vân tay mới
+    /// ở lần nối kế (giữ tên, quyền, con trỏ); mã QR/so mã số sau đó dùng vân tay mới.
+    pub fn rotate_identity(&self) -> Result<DeviceIdentity, Error> {
+        self.identity.rotate()
+    }
+
+    /// Sau bắt tay: vân tay của kết nối đã ghép đôi ⇒ dùng luôn; chưa ghim nhưng mang lời thay khoá hợp lệ ⇒ chuyển kho thiết bị
+    /// sang vân tay mới rồi dùng (ADR-0010 mục 3). Kiểm lại chuỗi và chuyển dưới cùng một khoá: gỡ thiết bị chen giữa ⇒ từ chối.
+    fn adopt_peer(&self, conn: &PeerConnection, expected: Option<&str>) -> Result<String, Error> {
+        let new = conn.fingerprint.clone();
+        if self.devices.get(&new).is_some() && expected.is_none_or(|e| e == new) {
+            return Ok(new);
+        }
+        let _g = self.rotation.lock().unwrap_or_else(|e| e.into_inner());
+        let pins = PinsFromStore(self.devices.clone());
+        let old = conn
+            .rotated_from(&pins, expected)
+            .ok_or(Error::PairingRejected)?;
+        // Con trỏ trước, kho thiết bị sau: tắt giữa chừng thì vân tay cũ còn nguyên, con trỏ thừa vô hại.
+        if let Some(c) = self.replica.store().cursor(&old) {
+            self.replica.store().set_cursor(&new, c)?;
+        }
+        if !self.devices.replace(&old, &new, now().0)? {
+            return Err(Error::PairingRejected);
+        }
+        Ok(new)
+    }
+
     /// Gỡ thiết bị không đồng bộ quá 180 ngày.
     pub fn prune_stale_devices(&self) -> Result<usize, Error> {
         self.devices.prune_stale(now().0)
@@ -677,7 +723,9 @@ impl Node {
         }
         let me = self.clone();
         spawn(with_cancel(cancel, async move {
-            let mut conn = connect(&me.identity, &peer, addr).await?;
+            let pins = Arc::new(PinsFromStore(me.devices.clone()));
+            let mut conn = connect_rotating(&me.identity, &peer, pins, addr).await?;
+            let peer = me.adopt_peer(&conn, Some(&peer))?;
             me.run_session(&mut conn.stream, Role::Initiator, &peer, wanted, progress)
                 .await
         }))
@@ -1038,7 +1086,7 @@ impl SyncListener {
         let (node, inner) = (self.node.clone(), self.inner.clone());
         spawn(with_cancel(cancel, async move {
             let mut conn = inner.lock().await.accept().await?;
-            let peer = conn.fingerprint.clone();
+            let peer = node.adopt_peer(&conn, None)?;
             let report = node
                 .run_session(&mut conn.stream, Role::Responder, &peer, wanted, progress)
                 .await?;

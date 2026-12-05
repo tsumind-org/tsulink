@@ -9,7 +9,7 @@ use crate::Error;
 use crate::addr::is_local_network;
 use crate::identity::{DeviceIdentity, fingerprint_of};
 use crate::inbound::Inbound;
-use crate::tls::{ALPN, PeerPins, client_config, server_config};
+use crate::tls::{ALPN, PeerPins, client_config, client_config_rotating, server_config};
 use rustls::pki_types::ServerName;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -33,6 +33,33 @@ pub struct PeerConnection {
     pub fingerprint: String,
     /// Địa chỉ của thiết bị bên kia.
     pub addr: SocketAddr,
+}
+
+impl PeerConnection {
+    /// Chứng thư bên kia trình (DER): đầu cuối, rồi chứng thư thay khoá nếu có (ADR-0010).
+    pub fn peer_certificates(&self) -> Vec<Vec<u8>> {
+        let certs = match &self.stream {
+            TlsStream::Client(t) => t.get_ref().1.peer_certificates(),
+            TlsStream::Server(t) => t.get_ref().1.peer_certificates(),
+        };
+        certs
+            .unwrap_or_default()
+            .iter()
+            .map(|c| c.as_ref().to_vec())
+            .collect()
+    }
+
+    /// Vân tay đang ghim mà kết nối này thay khoá cho (đã kiểm chuỗi theo `pins`); `None` nếu không phải thay khoá hợp lệ.
+    pub(crate) fn rotated_from(
+        &self,
+        pins: &dyn PeerPins,
+        expected: Option<&str>,
+    ) -> Option<String> {
+        let certs = self.peer_certificates();
+        let (ee, others) = certs.split_first()?;
+        let others: Vec<&[u8]> = others.iter().map(Vec::as_slice).collect();
+        crate::rotation::verify(ee, &others, pins, expected, crate::devices::unix_now())
+    }
 }
 
 fn io_err(e: std::io::Error) -> Error {
@@ -59,14 +86,39 @@ pub async fn connect(
     connect_inner(identity, peer_fp, addr, false).await
 }
 
+/// Như [`connect`], còn nhận lời thay khoá hợp lệ của `peer_fp` (ADR-0010) theo `pins`: khi đó
+/// [`PeerConnection::fingerprint`] là vân tay MỚI - bên gọi chuyển kho thiết bị trước khi chạy phiên.
+pub async fn connect_rotating(
+    identity: &DeviceIdentity,
+    peer_fp: &str,
+    pins: Arc<dyn PeerPins>,
+    addr: SocketAddr,
+) -> Result<PeerConnection, Error> {
+    connect_with(identity, peer_fp, Some(pins), addr, false).await
+}
+
 pub(crate) async fn connect_inner(
     identity: &DeviceIdentity,
     peer_fp: &str,
     addr: SocketAddr,
     allow_loopback: bool,
 ) -> Result<PeerConnection, Error> {
+    connect_with(identity, peer_fp, None, addr, allow_loopback).await
+}
+
+pub(crate) async fn connect_with(
+    identity: &DeviceIdentity,
+    peer_fp: &str,
+    pins: Option<Arc<dyn PeerPins>>,
+    addr: SocketAddr,
+    allow_loopback: bool,
+) -> Result<PeerConnection, Error> {
     check_addr(addr, allow_loopback)?;
-    let connector = TlsConnector::from(client_config(identity, peer_fp)?);
+    let cfg = match pins {
+        Some(p) => client_config_rotating(identity, peer_fp, p)?,
+        None => client_config(identity, peer_fp)?,
+    };
+    let connector = TlsConnector::from(cfg);
     let fut = async {
         let tcp = TcpStream::connect(addr).await.map_err(io_err)?;
         tcp.set_nodelay(true).map_err(io_err)?;
@@ -81,9 +133,16 @@ pub(crate) async fn connect_inner(
     if tls.get_ref().1.alpn_protocol() != Some(ALPN) {
         return Err(Error::Protocol("ALPN"));
     }
+    let fingerprint = tls
+        .get_ref()
+        .1
+        .peer_certificates()
+        .and_then(|c| c.first())
+        .map(|c| fingerprint_of(c))
+        .ok_or(Error::Protocol("chứng thư"))?;
     Ok(PeerConnection {
         stream: TlsStream::Client(tls),
-        fingerprint: peer_fp.to_owned(),
+        fingerprint,
         addr,
     })
 }
@@ -168,7 +227,10 @@ impl Listener {
                 return Err(Error::IdleTimeout);
             };
             // Bắt tay có thể xong từ trước lần gọi này: bên kia có thể đã bỏ đi, hoặc người dùng vừa gỡ thiết bị (L2).
-            if ready_at.elapsed() > HANDSHAKE_TIMEOUT || !self.pins.is_paired(&conn.fingerprint) {
+            // Vân tay chưa ghim chỉ qua được khi mang lời thay khoá hợp lệ (kiểm lại theo bộ ghim lúc này, ADR-0010).
+            let trusted = self.pins.is_paired(&conn.fingerprint)
+                || conn.rotated_from(self.pins.as_ref(), None).is_some();
+            if ready_at.elapsed() > HANDSHAKE_TIMEOUT || !trusted {
                 continue;
             }
             self.deadline = Instant::now() + IDLE_TIMEOUT;

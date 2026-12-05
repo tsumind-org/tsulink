@@ -86,3 +86,9 @@ path = "fuzz_targets/capi_boundary.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "rotation_ext"
+path = "fuzz_targets/rotation_ext.rs"
+test = false
+doc = false
