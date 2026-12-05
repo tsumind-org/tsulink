@@ -1,4 +1,4 @@
-# ĐỒNG BỘ TRỰC TIẾP GIỮA THIẾT BỊ - TSU LINK (Wi-Fi nội bộ, Bluetooth, mã QR) (v1.1.0)
+# ĐỒNG BỘ TRỰC TIẾP GIỮA THIẾT BỊ - TSU LINK (Wi-Fi nội bộ, Bluetooth, mã QR) (v1.2.0)
 
 > **Bắt buộc cho mọi sản phẩm TsuMIND có dữ liệu người dùng** (chủ dự án 25/11/2026, bộ quy ước v7.0.0). Dữ liệu,
 > tệp, cài đặt của người dùng **không bao giờ** rời thiết bị để lên internet, máy chủ TsuMIND hay tài khoản của nền
@@ -9,7 +9,7 @@
 
 | Mục | Giá trị |
 | :-- | :-- |
-| **Phiên bản** | 1.1.0 - bộ quy ước v13.39.0 (05/12/2026): ghim nhóm khoá lai `X25519MLKEM768`, thay khoá thiết bị không ghép đôi lại (`tsulink` ADR-0009, ADR-0010, phiếu HD-0022). 1.0.2 - bộ quy ước v7.1.1 (26/11/2026): bước cam kết nonce khi so mã số (`tsulink` ADR-0003). 1.0.1: sửa công thức mã 6 chữ số, thứ tự nonce |
+| **Phiên bản** | 1.2.0 - bộ quy ước v13.40.0 (05/12/2026): lời thay khoá chuyển sang chứng thư thứ hai, chứng thư đầu cuối luôn trơn - sửa chuỗi lồng nhau gấp đôi mỗi lần thay ở 1.1.0 (phiếu HD-0031). 1.1.0 - bộ quy ước v13.39.0 (05/12/2026): ghim nhóm khoá lai `X25519MLKEM768`, thay khoá thiết bị không ghép đôi lại (`tsulink` ADR-0009, ADR-0010, phiếu HD-0022). 1.0.2 - bộ quy ước v7.1.1 (26/11/2026): bước cam kết nonce khi so mã số (`tsulink` ADR-0003). 1.0.1: sửa công thức mã 6 chữ số, thứ tự nonce |
 | **Nền tảng kỹ thuật** | Giao thức **Lotus v2** của Lotus Share (`tsumind-org/lotus-share` `docs/GIAO-THUC-LOTUS-V2.md`): khám phá multicast, TLS hai chiều, ghim vân tay chứng thư, đã kiểm thật nhiều nền tảng. TsuLink dùng lại và **siết thêm** (mục 2) |
 | **Thay thế** | Đồng bộ/sao lưu đám mây (TsuDEV Sync, quyền lợi Pro Q3 cũ) - bỏ từ v7.0.0 |
 | **Chi phí** | 0 đồng: không máy chủ, không băng thông internet |
@@ -40,23 +40,37 @@
   `X25519` qua một bản vá phụ thuộc). Chữ ký chứng thư giữ ECDSA P-256/Ed25519; ML-DSA chờ rustls và nền tảng ổn định.
 - **Thay khoá thiết bị** (từ v1.1.0, `tsulink` ADR-0010): xoay định kỳ, nghi lộ khi máy còn trong tay, nâng thuật toán - không
   ghép đôi lại, giữ quyền và con trỏ đồng bộ.
-  - Lời thay khoá nằm trong phần mở rộng X.509 **không tới hạn** `TsuLinkRotation`, OID
-    `2.25.104718960851444369875132782593149105057` (UUID-OID theo ITU-T X.667, UUID `4ec82364-0466-4744-b0e3-88ea1c6df3a1`,
-    bộ quy ước cấp; `MUST NOT` dùng OID khác), của chứng thư tự ký mới. Nội dung DER: `v = 1`, `alg` (lược đồ chữ ký, nay
-    `ecdsa-p256-sha256`), `chain` tối đa **4** bước, cũ nhất trước. Mỗi bước = chứng thư DER cũ + `issued_at` (giây Unix) +
-    chữ ký của khoá cũ trên `"tsulink-rotate/1" ‖ SHA-256(chứng thư cũ) ‖ SHA-256(SubjectPublicKeyInfo của khoá kế) ‖
-    issued_at` (8 byte big-endian). Bước cuối trỏ tới khoá của chứng thư đang trình. Phần mở rộng quá **8 KiB** ⇒ từ chối
-    trước khi phân tích; bộ đọc an toàn bộ nhớ + đích fuzz (dữ liệu từ máy chưa tin).
-  - Bên kiểm (cả vai máy khách lẫn máy chủ): vân tay trình ra chưa ghim ⇒ đi `chain` từ bước có vân tay ĐANG ghim của thiết
-    bị đó tới khoá của chứng thư đang trình; mọi chữ ký đúng (thư viện mật mã của nền tảng, không tự viết thuật toán),
-    `issued_at` tăng dần, không ở tương lai quá 1 ngày; khoá đích không phải vân tay đã thay/đã gỡ hay của thiết bị khác đã
-    ghép đôi, thuật toán khoá đích thuộc danh sách gạch đầu mục này (không hạ cấp). Sai bất kỳ điều gì ⇒ từ chối như vân tay
-    lạ, không nói lý do cho bên kia. Chữ ký bắt tay TLS vẫn chứng minh bên kia giữ khoá MỚI.
+  - **Chứng thư đầu cuối luôn "trơn"** (từ v1.2.0, phiếu HD-0031): chứng thư đầu cuối - chứng thư được ghim, băm ra vân tay,
+    ký bắt tay - `MUST NOT` mang phần mở rộng `TsuLinkRotation`; bên kiểm thấy phần mở rộng này ở chứng thư đầu cuối ⇒ từ chối.
+    Nhờ vậy mọi vân tay đã ghim đều là của chứng thư trơn, kích thước cố định.
+  - Lời thay khoá đi trong **chứng thư thứ hai** của thông điệp Certificate TLS 1.3 ("chứng thư thay khoá", cả vai máy khách lẫn
+    máy chủ): chứng thư X.509 tự ký bằng khoá MỚI, SubjectPublicKeyInfo trùng từng byte với chứng thư đầu cuối, mang phần mở rộng
+    **không tới hạn** `TsuLinkRotation`, OID `2.25.104718960851444369875132782593149105057` (UUID-OID theo ITU-T X.667, UUID
+    `4ec82364-0466-4744-b0e3-88ea1c6df3a1`, bộ quy ước cấp; `MUST NOT` dùng OID khác). RFC 8446 mục 4.4.2 cho phép chứng thư sau
+    không chứng thực chứng thư trước (`SHOULD`); bộ kiểm của TsuLink là bộ kiểm ghim riêng, `MUST NOT` dựng đường PKI qua chứng
+    thư này.
+  - Nội dung DER của phần mở rộng: `v = 1`, `alg` (lược đồ chữ ký, nay `ecdsa-p256-sha256`), `chain` tối đa **4** bước, cũ nhất
+    trước. Mỗi bước = **chứng thư đầu cuối (trơn) cũ** DER + `issued_at` (giây Unix) + chữ ký của khoá cũ trên
+    `"tsulink-rotate/1" ‖ SHA-256(chứng thư cũ) ‖ SHA-256(SubjectPublicKeyInfo của khoá kế) ‖ issued_at` (8 byte big-endian).
+    SubjectPublicKeyInfo của chứng thư ở bước i+1 `MUST` trùng từng byte khoá kế mà bước i đã ký; bước cuối ký đúng
+    SubjectPublicKeyInfo của chứng thư đầu cuối đang trình. Thay khoá lần nữa ⇒ chuỗi mới = tối đa 3 bước cuối của chuỗi cũ +
+    bước mới (nhúng chứng thư đầu cuối trơn vừa thôi dùng). Mô phỏng 10 lần thay liên tiếp (P-256): chứng thư thay khoá dừng ở
+    ~1,9 KB từ lần thứ 4, không tăng nữa (v1.1.0 nhúng chứng thư có phần mở rộng nên gấp đôi mỗi lần, vượt 8 KiB ở lần thứ 5).
+  - Trần trước phân tích: thông điệp Certificate quá **2** chứng thư ⇒ từ chối; chứng thư thay khoá quá **10 KiB** hoặc phần mở
+    rộng quá **8 KiB** ⇒ từ chối trước khi phân tích; bộ đọc an toàn bộ nhớ + đích fuzz (dữ liệu từ máy chưa tin).
+  - Bên kiểm (cả vai máy khách lẫn máy chủ): vân tay chứng thư đầu cuối ĐÃ ghim ⇒ `MUST NOT` phân tích chứng thư thứ hai (bỏ qua,
+    giảm bề mặt tấn công). Chưa ghim ⇒ chỉ xét đúng chứng thư thứ hai: kiểm tự ký của nó, SPKI trùng chứng thư đầu cuối, rồi đi
+    `chain` từ bước có vân tay ĐANG ghim của thiết bị đó tới khoá của chứng thư đầu cuối; mọi chữ ký đúng (thư viện mật mã của
+    nền tảng, không tự viết thuật toán), `issued_at` tăng dần, không ở tương lai quá 1 ngày; khoá đích không phải vân tay đã
+    thay/đã gỡ hay của thiết bị khác đã ghép đôi, thuật toán khoá đích thuộc danh sách gạch đầu mục này (không hạ cấp). Sai bất
+    kỳ điều gì ⇒ từ chối như vân tay lạ, không nói lý do cho bên kia. Chữ ký bắt tay TLS vẫn chứng minh bên kia giữ khoá MỚI.
+    Chỉ vân tay chứng thư đầu cuối được ghim; vân tay chứng thư thay khoá không bao giờ được ghim hay làm gốc chuỗi.
   - Đạt ⇒ chuyển **nguyên tử** trong một lần ghi bền vững của kho thiết bị: vân tay mới nhận tên, ngày ghép đôi, quyền (KHÔNG
     nâng được bằng thay khoá) và con trỏ của vân tay cũ; vân tay cũ vào danh sách **đã thay** (180 ngày, chỉ để từ chối). Tắt
     giữa chừng ⇒ hoặc còn nguyên vân tay cũ, hoặc đã chuyển xong. Vân tay đã thay hoặc đã gỡ `MUST NOT` làm gốc chuỗi.
   - Máy đổi khoá lưu danh tính mới vào kho khoá hệ điều hành TRƯỚC khi dùng (ghi hỏng ⇒ vẫn còn khoá cũ), từ đó chỉ trình
-    chứng thư mới; QR/so mã số sau đó dùng vân tay mới.
+    chứng thư mới; QR/so mã số sau đó dùng vân tay mới (của chứng thư đầu cuối). Danh tính lưu vẫn là HAI khối: "chứng thư" =
+    chứng thư đầu cuối DER nối liền chứng thư thay khoá DER (nếu có) + khoá riêng PKCS#8.
   - Mất khoá (cài lại không sao lưu, đổi máy) ⇒ ghép đôi lại; máy mất/bị trộm ⇒ gỡ trên các máy còn lại. Không có khôi phục
     không chứng minh, không có thiết bị thứ ba bảo lãnh.
   - App `MUST` ghi nhật ký cục bộ và hiện cho người dùng mỗi lần một thiết bị đổi khoá ("Điện thoại của An vừa đổi khoá bảo
@@ -139,9 +153,12 @@ quyền lợi Pro, ghi nhận app đã dùng, chống lạm dụng/truy cập tr
   nhân đôi; lược đồ khác ⇒ dừng.
 - Trao đổi khoá (v1.1.0): hai bản mới thật sự thương lượng `X25519MLKEM768`; bản mới với bản chỉ có `X25519` vẫn nối được;
   test khoá đúng danh sách nhóm đã ghim.
-- Thay khoá (v1.1.0): chuỗi đúng (1 và 4 bước) ⇒ nhận, giữ tên/quyền/con trỏ; chữ ký sai, `issued_at` lùi hoặc ở tương lai,
-  quá 4 bước, quá 8 KiB, gốc là vân tay đã thay/đã gỡ, khoá đích trùng thiết bị khác ⇒ từ chối; tắt giữa lúc chuyển ⇒ không mất
-  trạng thái; vector chéo `tsulink` `conformance/rotation-vector-1` cho app ngoài Rust; fuzz bộ đọc phần mở rộng.
+- Thay khoá (v1.2.0): chuỗi đúng (1 và 4 bước) ⇒ nhận, giữ tên/quyền/con trỏ; thay khoá >= 5 lần liên tiếp (máy kia theo kịp
+  từng lần) ⇒ kích thước chứng thư thay khoá không tăng sau lần thứ 4; chữ ký sai, `issued_at` lùi hoặc ở tương lai, quá 4 bước,
+  quá 8 KiB, gốc là vân tay đã thay/đã gỡ, khoá đích trùng thiết bị khác ⇒ từ chối; chứng thư thứ hai có SPKI khác chứng thư đầu
+  cuối, SPKI giữa hai bước liền nhau không khớp, chứng thư đầu cuối mang `TsuLinkRotation`, quá 2 chứng thư ⇒ từ chối; vân tay đã
+  ghim + chứng thư thứ hai hỏng ⇒ vẫn nối (không phân tích); tắt giữa lúc chuyển ⇒ không mất trạng thái; vector chéo `tsulink`
+  `conformance/rotation-vector-1` (định dạng v1.2.0) cho app ngoài Rust; fuzz bộ đọc phần mở rộng.
 - `.tsubak`: xuất rồi nhập lại trên máy khác bằng đúng mật khẩu ⇒ khớp từng byte; sai mật khẩu ⇒ lỗi rõ, không hỏng dữ liệu.
 
 ## 11. Triển khai

@@ -140,7 +140,7 @@
 | [`INSTALL_LOCATIONS.md`](INSTALL_LOCATIONS.md) | Vị trí cài đặt và dữ liệu chuẩn: cài theo người dùng (không UAC), thư mục `TsuMIND\<Sp>` theo hệ điều hành, cấm Documents/OneDrive, tắt sao lưu đám mây | Bất khả xâm phạm |
 | [`CONTROL_PLANE.md`](CONTROL_PLANE.md) | Trạm điều hành `console.tsumind.com` (Cloudflare Access + 7 lớp khoá) và cổng xác thực tập trung `id.tsumind.com`; website công khai chỉ đọc; hợp đồng điều hành website sản phẩm | Bất khả xâm phạm |
 | [`DISK_AND_WSL_SAFETY.md`](DISK_AND_WSL_SAFETY.md) | An toàn ổ đĩa/VHDX/WSL: tiền kiểm, chờ có điều kiện, nhật ký TRƯỚC/SAU; agent không tắt WSL của chính mình; mục 5 terminal và tải máy (hàng đợi `nang`, tmux tối giản + `da` + báo "cần xem", `.wslconfig`) | Bất khả xâm phạm |
-| [`LOCAL_SYNC.md`](LOCAL_SYNC.md) | TsuLink: đồng bộ trực tiếp giữa thiết bị qua Wi-Fi nội bộ/Bluetooth/QR, không internet; nhóm khoá lai `X25519MLKEM768`, thay khoá thiết bị (v13.39.0); sao lưu `.tsubak` | Bất khả xâm phạm |
+| [`LOCAL_SYNC.md`](LOCAL_SYNC.md) | TsuLink: đồng bộ trực tiếp giữa thiết bị qua Wi-Fi nội bộ/Bluetooth/QR, không internet; nhóm khoá lai `X25519MLKEM768`, thay khoá thiết bị (v13.39.0; chứng thư thay khoá riêng v13.40.0); sao lưu `.tsubak` | Bất khả xâm phạm |
 | [`STORE_SUBMISSION.md`](STORE_SUBMISSION.md) | Nộp duyệt cửa hàng/nền tảng: phiên agent điền biểu mẫu trên trình duyệt | Bất khả xâm phạm |
 | [`CERTIFICATION.md`](CERTIFICATION.md) | Huy hiệu/chứng nhận/nhãn hiệu/bản quyền: danh mục theo loại sản phẩm, Kế hoạch huy hiệu, hồ sơ trong repo, sổ hồ sơ OpenSSF (ADR-0012) | Bất khả xâm phạm |
 | [`APPLE_CICD.md`](APPLE_CICD.md) | Apple iOS/iPadOS/macOS: CI/CD từ Ubuntu, ký, TestFlight, bí mật `APPLE_*`, script `scripts/apple/` | Bất khả xâm phạm |
