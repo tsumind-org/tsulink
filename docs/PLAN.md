@@ -63,6 +63,7 @@ job CI `Fuzz`, `cargo audit`; job `flutter-app` (Linux) giữ; thẻ `v0.8.1`. P
 - [x] App thử thật `bindings/dart/example` (Android + Windows) + bảng kiểm `docs/THU_THAT.md`; CI xuất APK + bản
       Windows làm artifact; plugin khai quyền `INTERNET` (thiếu ⇒ bản release Android hỏng mạng) (02/12/2026)
 - [ ] Test mục 10 `LOCAL_SYNC.md` trên thiết bị thật Android ↔ Windows (👤 cầm hai máy, chạy theo `docs/THU_THAT.md`)
+- [ ] Đo đồng bộ qua Wi-Fi thật hai máy bằng `do_hieu_nang` (chuyển từ N4); QUIC thay TCP chỉ khi hơn rõ rệt, quyết bằng ADR
 - [x] `tsumind-ui-flutter` màn "Đồng bộ thiết bị" dùng `bindings/dart` (việc của repo đó) - phiếu
       `20261202-TL3` xong 05/12/2026: `tsumind_ui` v0.15.0 (`TsuLinkSyncScreen`, gói con `tsumind_ui_link` bọc tsulink v0.11.0;
       nâng lên v0.12.0 ở TL4 bên đó)
