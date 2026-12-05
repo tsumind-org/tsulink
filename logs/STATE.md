@@ -6,6 +6,8 @@
 ## Hàng đợi task (làm từ trên xuống)
 
 - [ ] DP-0007 nâng cấp toàn diện: N1b → N1c → N2 → N3 → N4 → N5 → N6 (`docs/PLAN.md`), một ngữ cảnh một Phase
+- [ ] Sync bộ quy ước v13.40.0 → v13.45.0 (PR riêng, sau khi gộp N4): mang ADR-0022 mục 2.5 (XD-0008, ủy quyền tự duyệt + gộp mọi
+  làn, đóng Dependabot, xử lý cảnh báo) vào `.standards/`; máy đã áp mẫu quyền (đối chiếu `ap-mau-quyen.py` 05/12: không thiếu luật)
 - [ ] TL1 phase P6 (bước 6: test mục 10 LOCAL_SYNC + thử thật Android ↔ Windows); `tsumind-ui-flutter` màn "Đồng bộ thiết bị" dùng `bindings/dart` v0.6.0 (`logs/handover/20261125-TL1_khoi-tao-tsulink.md`) - kế hoạch phase ở mục "Phase" của phiếu
 
 ## Đang thực hiện
