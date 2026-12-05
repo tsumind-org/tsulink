@@ -17,7 +17,8 @@
 //! `cert_{i+1}`, với bước cuối là của chứng thư đầu cuối đang trình.
 //!
 //! Mọi byte ở đây đến từ máy CHƯA tin (biên B3): bộ đọc DER tối thiểu, chặt (độ dài xác định và tối thiểu, thẻ một byte, không
-//! thừa byte), giá trị phần mở rộng quá [`MAX_EXT_LEN`] bị từ chối trước khi phân tích. Chữ ký kiểm bằng thuật toán của nhà cung
+//! thừa byte), chứng thư thay khoá quá [`MAX_ROTATION_CERT_LEN`] hoặc giá trị phần mở rộng quá [`MAX_EXT_LEN`] bị từ chối
+//! trước khi phân tích; chứng thư thay khoá phải tự ký đúng bằng khoá của nó. Chữ ký kiểm bằng thuật toán của nhà cung
 //! cấp rustls aws-lc, ký bằng khoá rcgen/aws-lc - không tự viết thuật toán mật mã.
 
 use crate::Error;
@@ -37,6 +38,8 @@ pub const ROTATION_OID: &[u8] = &[
 pub const MAX_CHAIN: usize = 4;
 /// Giá trị phần mở rộng lớn hơn ⇒ từ chối trước khi phân tích.
 pub const MAX_EXT_LEN: usize = 8 * 1024;
+/// Chứng thư thay khoá (cả DER) lớn hơn ⇒ từ chối trước khi phân tích (`LOCAL_SYNC.md` v1.2.0).
+pub const MAX_ROTATION_CERT_LEN: usize = 10 * 1024;
 /// `issuedAt` không được ở tương lai quá 1 ngày so với đồng hồ máy kiểm.
 pub const MAX_FUTURE_SECS: u64 = 24 * 3600;
 /// Lược đồ chữ ký duy nhất hiện nhận (không hạ cấp).
@@ -200,6 +203,12 @@ pub(crate) fn split_stored(blob: &[u8]) -> Option<(&[u8], Option<&[u8]>)> {
 
 /// Phần của chứng thư X.509 cần cho thay khoá.
 pub(crate) struct CertInfo<'a> {
+    /// TBSCertificate, cả TLV (phần được ký).
+    tbs: &'a [u8],
+    /// signatureAlgorithm, cả TLV.
+    sig_alg: &'a [u8],
+    /// signatureValue (nội dung BIT STRING, bỏ byte số bit thừa).
+    sig: &'a [u8],
     /// SubjectPublicKeyInfo, cả TLV.
     pub(crate) spki: &'a [u8],
     /// AlgorithmIdentifier của khoá (phần nội dung).
@@ -218,13 +227,13 @@ pub(crate) fn parse_cert(der: &[u8]) -> Option<CertInfo<'_>> {
         return None;
     }
     let mut c = Reader::new(cert);
-    let tbs = c.content(T_SEQ)?;
-    c.content(T_SEQ)?; // signatureAlgorithm
-    c.content(T_BITS)?; // signatureValue
-    if !c.is_empty() {
+    let (tbs_c, tbs) = c.take(T_SEQ)?;
+    let (_, sig_alg) = c.take(T_SEQ)?;
+    let (&sig_unused, sig) = c.content(T_BITS)?.split_first()?;
+    if !c.is_empty() || sig_unused != 0 {
         return None;
     }
-    let mut t = Reader::new(tbs);
+    let mut t = Reader::new(tbs_c);
     t.optional(0xa0)?; // version
     t.content(T_INT)?; // serialNumber
     t.content(T_SEQ)?; // signature
@@ -274,6 +283,9 @@ pub(crate) fn parse_cert(der: &[u8]) -> Option<CertInfo<'_>> {
         }
     }
     Some(CertInfo {
+        tbs,
+        sig_alg,
+        sig,
         spki,
         key_alg,
         key,
@@ -379,6 +391,11 @@ fn verify_step(signer: &CertInfo<'_>, msg: &[u8], sig: &[u8]) -> bool {
         && ecdsa_p256().is_some_and(|a| a.verify_signature(signer.key, msg, sig).is_ok())
 }
 
+/// Chứng thư tự ký đúng: ecdsa-with-SHA256, chữ ký trên TBSCertificate bằng khoá P-256 của chính nó.
+pub(crate) fn self_signed_ok(info: &CertInfo<'_>) -> bool {
+    info.sig_alg == ECDSA_SHA256_ALG && verify_step(info, info.tbs, info.sig)
+}
+
 // ---------------------------------------------------------------- dựng
 
 fn name_tsulink() -> Vec<u8> {
@@ -392,6 +409,16 @@ fn name_tsulink() -> Vec<u8> {
 
 /// Dựng chứng thư thay khoá: tự ký bằng `key`, SPKI `spki`, mang `TsuLinkRotation` = `ext`.
 fn build_rotation_cert(key: &KeyPair, spki: &[u8], ext: &[u8]) -> Result<Vec<u8>, Error> {
+    build_rotation_cert_with(key, spki, ext, &[])
+}
+
+/// Như [`build_rotation_cert`], thêm các phần mở rộng khác `extra` (các TLV `Extension` nối liền - chỉ test dùng).
+fn build_rotation_cert_with(
+    key: &KeyPair,
+    spki: &[u8],
+    ext: &[u8],
+    extra: &[u8],
+) -> Result<Vec<u8>, Error> {
     let mut serial = [0u8; 16];
     getrandom::fill(&mut serial).map_err(|_| Error::Rng)?;
     serial[0] = (serial[0] & 0x7f) | 0x40; // dương, tối thiểu
@@ -414,7 +441,7 @@ fn build_rotation_cert(key: &KeyPair, spki: &[u8], ext: &[u8]) -> Result<Vec<u8>
             &validity,
             &name,
             spki,
-            &tlv(0xa3, &tlv(T_SEQ, &extension)),
+            &tlv(0xa3, &tlv(T_SEQ, &concat(&[&extension, extra]))),
         ]),
     );
     let sig = key.sign(&tbs).map_err(|_| Error::Identity)?;
@@ -479,6 +506,9 @@ pub(crate) fn verify(
     let [rot] = others else {
         return None; // không có, hoặc quá 2 chứng thư
     };
+    if rot.len() > MAX_ROTATION_CERT_LEN {
+        return None;
+    }
     let target_fp = fingerprint_of(end_entity);
     if pins.is_paired(&target_fp) || pins.is_retired(&target_fp) {
         return None;
@@ -488,7 +518,7 @@ pub(crate) fn verify(
         return None; // không hạ thuật toán; đầu cuối phải trơn
     }
     let carrier = parse_cert(rot)?;
-    if carrier.spki != ee.spki {
+    if carrier.spki != ee.spki || !self_signed_ok(&carrier) {
         return None;
     }
     let steps = parse_rotation(carrier.rotation?)?;
@@ -513,8 +543,8 @@ pub(crate) fn verify(
     }
     let infos: Vec<CertInfo<'_>> = steps[k..]
         .iter()
-        .map(|s| parse_cert(s.cert))
-        .collect::<Option<_>>()?;
+        .map(|s| parse_cert(s.cert).filter(|c| c.rotation.is_none()))
+        .collect::<Option<_>>()?; // bước nhúng chứng thư đầu cuối TRƠN cũ
     let mut last: Option<u64> = None;
     for (j, (step, info)) in steps[k..].iter().zip(&infos).enumerate() {
         if last.is_some_and(|l| step.issued_at <= l)

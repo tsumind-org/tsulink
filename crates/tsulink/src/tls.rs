@@ -422,6 +422,53 @@ fn build_client_with(
 mod tests {
     use super::*;
 
+    /// `LOCAL_SYNC.md` v1.2.0: vân tay đầu cuối ĐÃ ghim ⇒ không phân tích chứng thư thứ hai - hỏng vẫn nối; chưa ghim ⇒ từ chối.
+    #[test]
+    fn da_ghim_bo_qua_chung_thu_thu_hai_hong() {
+        let a0 = DeviceIdentity::generate().unwrap();
+        let a1 = a0.rotate().unwrap();
+        let ee = CertificateDer::from(a1.end_entity_der().to_vec());
+        let junk = [
+            CertificateDer::from(vec![0x30, 0x80, 0xde, 0xad]),
+            CertificateDer::from(vec![0u8; crate::rotation::MAX_ROTATION_CERT_LEN + 1]),
+        ];
+        let now = UnixTime::now();
+        let name = ServerName::try_from("127.0.0.1").unwrap();
+        for pinned in [true, false] {
+            let pins: Arc<dyn PeerPins> = Arc::new(PinSet::new(if pinned {
+                vec![a1.fingerprint().to_owned()]
+            } else {
+                vec![a0.fingerprint().to_owned()]
+            }));
+            let client = PinnedClientVerifier {
+                pins: Some(pins.clone()),
+                algs: algorithms(),
+            };
+            let server = PinnedServerVerifier {
+                expected: Some(
+                    if pinned {
+                        a1.fingerprint()
+                    } else {
+                        a0.fingerprint()
+                    }
+                    .to_owned(),
+                ),
+                pins: Some(pins),
+                algs: algorithms(),
+            };
+            for j in &junk {
+                let others = std::slice::from_ref(j);
+                assert_eq!(client.verify_client_cert(&ee, others, now).is_ok(), pinned);
+                assert_eq!(
+                    server
+                        .verify_server_cert(&ee, others, &name, &[], now)
+                        .is_ok(),
+                    pinned
+                );
+            }
+        }
+    }
+
     #[test]
     fn bo_ghim_bo_qua_van_tay_sai_khuon() {
         let fp = "A".repeat(64);

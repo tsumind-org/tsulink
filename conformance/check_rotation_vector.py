@@ -1,7 +1,7 @@
 """Kiểm độc lập vector thay khoá (LOCAL_SYNC.md "Thay khoá thiết bị", tsulink ADR-0010 sửa đổi 1) - conformance/rotation-vector-1.json.
 
 Cài đặt thứ hai, viết lại từ chuẩn bằng Python thuần (không thư viện ngoài): bộ đọc DER, tách SPKI và phần mở rộng
-TsuLinkRotation, kiểm chữ ký ECDSA P-256/SHA-256 từng bước. Đây là công cụ kiểm chéo, KHÔNG phải mã sản phẩm (không hằng
+TsuLinkRotation, kiểm tự ký của chứng thư thay khoá và chữ ký ECDSA P-256/SHA-256 từng bước (định dạng LOCAL_SYNC.md v1.2.0). Đây là công cụ kiểm chéo, KHÔNG phải mã sản phẩm (không hằng
 thời gian). Mã thoát 0 = ca hợp lệ nhận đúng gốc và mọi ca sai bị từ chối.
 """
 import hashlib
@@ -11,7 +11,8 @@ import sys
 
 OID = bytes.fromhex("69819dc891d980c6b29d89b0f1e29da1e3b7e721")
 P256_ALG = bytes.fromhex("06072a8648ce3d020106082a8648ce3d030107")
-MAX_EXT, MAX_CHAIN, FUTURE = 8 * 1024, 4, 24 * 3600
+ECDSA_SHA256 = bytes.fromhex("300a06082a8648ce3d040302")  # AlgorithmIdentifier đầy đủ
+MAX_EXT, MAX_ROT_CERT, MAX_CHAIN, FUTURE = 8 * 1024, 10 * 1024, 4, 24 * 3600
 
 # Đường cong P-256 (FIPS 186-4 D.1.2.3).
 P = 0xFFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFF
@@ -72,7 +73,13 @@ def parse_cert(der):
     t, cert, end = tlv(der)
     if t != 0x30 or end != len(der):
         raise ValueError("chứng thư")
-    _, tbs, _ = tlv(cert)
+    _, tbs, i = tlv(cert)
+    tbs_full = cert[:i]
+    t, _, j = tlv(cert, i)
+    sig_alg = cert[i:j]
+    t2, sig_bits, j = tlv(cert, j)
+    if t != 0x30 or t2 != 0x03 or j != len(cert) or not sig_bits or sig_bits[0] != 0:
+        raise ValueError("chữ ký chứng thư")
     i, items = 0, []
     while i < len(tbs):
         start = i
@@ -105,7 +112,8 @@ def parse_cert(der):
                 rotation = v
     if bits[0] != 0:
         raise ValueError("bit thừa")
-    return {"spki": spki, "alg": alg, "key": bits[1:], "rotation": rotation}
+    return {"spki": spki, "alg": alg, "key": bits[1:], "rotation": rotation,
+            "tbs": tbs_full, "sig_alg": sig_alg, "sig": sig_bits[1:]}
 
 
 def uint(c):
@@ -166,9 +174,15 @@ def fp(der):
 
 def verify(ee, rot, pinned, now):
     try:
+        if fp(ee) in pinned:
+            return None  # đã ghim: không xét lời thay khoá (bên kiểm thật nhận luôn, không phân tích chứng thư thứ hai)
+        if len(rot) > MAX_ROT_CERT:
+            return None  # quá 10 KiB: từ chối trước khi phân tích
         e, c = parse_cert(ee), parse_cert(rot)
-        if fp(ee) in pinned or e["alg"] != P256_ALG or e["rotation"] is not None or c["spki"] != e["spki"]:
+        if e["alg"] != P256_ALG or e["rotation"] is not None or c["spki"] != e["spki"]:
             return None
+        if c["sig_alg"] != ECDSA_SHA256 or not ecdsa_ok(c["key"], c["tbs"], c["sig"]):
+            return None  # chứng thư thay khoá phải tự ký đúng
         steps = parse_rotation(c["rotation"])
         fps = [fp(s[0]) for s in steps]
         roots = [i for i, f in enumerate(fps) if f in pinned]
@@ -180,7 +194,8 @@ def verify(ee, rot, pinned, now):
         infos = [parse_cert(s[0]) for s in steps[k:]]
         last = None
         for j, ((cert, at, sig), info) in enumerate(zip(steps[k:], infos)):
-            if (last is not None and at <= last) or at > now + FUTURE or info["alg"] != P256_ALG:
+            if (last is not None and at <= last) or at > now + FUTURE or info["alg"] != P256_ALG \
+                    or info["rotation"] is not None:  # bước nhúng chứng thư đầu cuối TRƠN cũ
                 return None
             last = at
             nxt = infos[j + 1]["spki"] if j + 1 < len(infos) else e["spki"]

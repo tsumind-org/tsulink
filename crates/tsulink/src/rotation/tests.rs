@@ -303,6 +303,157 @@ fn chung_thu_thu_hai_phai_cung_khoa_va_dung_hai_chung_thu() {
 }
 
 #[test]
+fn chung_thu_thay_khoa_qua_10kib_bi_tu_choi_truoc_khi_phan_tich() {
+    let a0 = DeviceIdentity::generate().unwrap();
+    let a1 = rot(&a0, NOW);
+    let pins = Pins::of(&[a0.fingerprint()]);
+    let info = parse_cert(a1.rotation_cert_der().unwrap()).unwrap();
+    let key = KeyPair::try_from(a1.key_pkcs8_der()).unwrap();
+    // Thêm một phần mở rộng lạ không tới hạn để chứng thư phình ra, phần `TsuLinkRotation` giữ nguyên (< 8 KiB).
+    let padded = |n: usize| {
+        let other_oid = [0x2a, 0x03, 0x04]; // 1.2.3.4
+        let extra = tlv(
+            T_SEQ,
+            &concat(&[&tlv(T_OID, &other_oid), &tlv(T_OCTETS, &vec![0u8; n])]),
+        );
+        build_rotation_cert_with(&key, info.spki, info.rotation.unwrap(), &extra).unwrap()
+    };
+    let (ee, _) = certs(&a1);
+    let small = padded(6 * 1024);
+    assert!(small.len() <= MAX_ROTATION_CERT_LEN);
+    assert_eq!(
+        verify(ee, &[&small], &pins, None, NOW).as_deref(),
+        Some(a0.fingerprint()),
+        "dưới trần vẫn nhận (phần mở rộng lạ không tới hạn bỏ qua)"
+    );
+    let big = padded(MAX_ROTATION_CERT_LEN);
+    assert!(big.len() > MAX_ROTATION_CERT_LEN && parse_cert(&big).is_some());
+    assert_eq!(verify(ee, &[&big], &pins, None, NOW), None);
+    // Nạp danh tính mang chứng thư thay khoá quá trần ⇒ lỗi.
+    let mut blob = a1.end_entity_der().to_vec();
+    blob.extend_from_slice(&big);
+    assert_eq!(
+        DeviceIdentity::from_der(&blob, a1.key_pkcs8_der()).unwrap_err(),
+        Error::Identity
+    );
+}
+
+#[test]
+fn chung_thu_thay_khoa_phai_tu_ky_dung() {
+    let a0 = DeviceIdentity::generate().unwrap();
+    let a1 = rot(&a0, NOW);
+    let pins = Pins::of(&[a0.fingerprint()]);
+    let (ee, _) = certs(&a1);
+    let good = a1.rotation_cert_der().unwrap();
+    assert!(self_signed_ok(&parse_cert(good).unwrap()));
+    // Lật một bit trong chữ ký (byte cuối thuộc s, cấu trúc DER giữ nguyên).
+    let mut bad = good.to_vec();
+    let last = bad.len() - 1;
+    bad[last] ^= 0x01;
+    assert!(parse_cert(&bad).is_some());
+    assert_eq!(verify(ee, &[&bad], &pins, None, NOW), None);
+    // Đúng nội dung nhưng ký bằng khoá KHÁC (khoá cũ a0) ⇒ từ chối.
+    let info = parse_cert(good).unwrap();
+    let k0 = KeyPair::try_from(a0.key_pkcs8_der()).unwrap();
+    let wrong_key = build_rotation_cert(&k0, info.spki, info.rotation.unwrap()).unwrap();
+    assert_eq!(verify(ee, &[&wrong_key], &pins, None, NOW), None);
+    // Thuật toán chữ ký chứng thư khác ecdsa-with-SHA256 ⇒ từ chối.
+    let sha384 = [
+        0x30, 0x0a, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x03,
+    ];
+    let mut other_alg = good.to_vec();
+    let at = good
+        .windows(ECDSA_SHA256_ALG.len())
+        .rposition(|w| w == ECDSA_SHA256_ALG)
+        .unwrap();
+    other_alg[at..at + sha384.len()].copy_from_slice(&sha384);
+    assert!(parse_cert(&other_alg).is_some());
+    assert_eq!(verify(ee, &[&other_alg], &pins, None, NOW), None);
+    // Nạp danh tính với chứng thư thay khoá sai chữ ký ⇒ lỗi.
+    let mut blob = a1.end_entity_der().to_vec();
+    blob.extend_from_slice(&bad);
+    assert_eq!(
+        DeviceIdentity::from_der(&blob, a1.key_pkcs8_der()).unwrap_err(),
+        Error::Identity
+    );
+}
+
+#[test]
+fn spki_giua_hai_buoc_phai_khop() {
+    let a0 = DeviceIdentity::generate().unwrap();
+    let a1 = rot(&a0, NOW - 20);
+    let a2 = rot(&a1, NOW - 10);
+    let pins = Pins::of(&[a0.fingerprint()]);
+    assert_eq!(check(&a2, &pins, None).as_deref(), Some(a0.fingerprint()));
+    // Bước 2 nhúng chứng thư trơn của khoá khác (b), ký lại đúng bằng khoá b: bước 1 đã ký SPKI của a1, không phải của b.
+    let b = DeviceIdentity::generate().unwrap();
+    let kb = KeyPair::try_from(b.key_pkcs8_der()).unwrap();
+    let ee_spki = parse_cert(a2.end_entity_der()).unwrap().spki;
+    let swapped = tamper(&a2, |s| {
+        let t = s[1].issued_at;
+        let sig = kb
+            .sign(&step_message(b.end_entity_der(), ee_spki, t))
+            .unwrap();
+        s[1] = Step {
+            cert: b.end_entity_der(),
+            issued_at: t,
+            sig: Box::leak(sig.into_boxed_slice()),
+        };
+    });
+    assert_eq!(
+        verify(a2.end_entity_der(), &[&swapped], &pins, None, NOW),
+        None
+    );
+}
+
+#[test]
+fn van_tay_chung_thu_thay_khoa_khong_bao_gio_lam_goc() {
+    let a0 = DeviceIdentity::generate().unwrap();
+    let a1 = rot(&a0, NOW - 20);
+    let a2 = rot(&a1, NOW - 10);
+    let a1_rot = a1.rotation_cert_der().unwrap();
+    // App lỗi lỡ ghim vân tay chứng thư thay khoá của a1; chuỗi nhúng đúng chứng thư đó, ký hợp lệ bằng khoá a1.
+    let k1 = KeyPair::try_from(a1.key_pkcs8_der()).unwrap();
+    let ee_spki = parse_cert(a2.end_entity_der()).unwrap().spki;
+    let t = NOW - 10;
+    let sig = k1.sign(&step_message(a1_rot, ee_spki, t)).unwrap();
+    let forged = tamper(&a2, |s| {
+        *s = vec![Step {
+            cert: a1_rot,
+            issued_at: t,
+            sig: &sig,
+        }];
+    });
+    let pins = Pins::of(&[&fingerprint_of(a1_rot)]);
+    assert_eq!(
+        verify(a2.end_entity_der(), &[&forged], &pins, None, NOW),
+        None
+    );
+    // Đối chứng: cùng cách dựng với chứng thư đầu cuối trơn của a1 ⇒ nhận.
+    let sig = k1
+        .sign(&step_message(a1.end_entity_der(), ee_spki, t))
+        .unwrap();
+    let plain = tamper(&a2, |s| {
+        *s = vec![Step {
+            cert: a1.end_entity_der(),
+            issued_at: t,
+            sig: &sig,
+        }];
+    });
+    let pins = Pins::of(&[a1.fingerprint()]);
+    assert_eq!(
+        verify(a2.end_entity_der(), &[&plain], &pins, None, NOW).as_deref(),
+        Some(a1.fingerprint())
+    );
+    // Vân tay trả về/ghim luôn là của chứng thư đầu cuối, không phải chứng thư thay khoá.
+    assert_eq!(a2.fingerprint(), fingerprint_of(a2.end_entity_der()));
+    assert_ne!(
+        a2.fingerprint(),
+        fingerprint_of(a2.rotation_cert_der().unwrap())
+    );
+}
+
+#[test]
 fn bo_doc_der_chat() {
     let ok = |b: &[u8]| Reader::new(b).any().map(|(t, c, _)| (t, c.to_vec()));
     assert_eq!(ok(&[0x04, 0x01, 0xaa]), Some((0x04, vec![0xaa])));
@@ -399,6 +550,19 @@ fn sinh_rotation_vector() {
         s[1].sig = Box::leak(sig.into_boxed_slice());
     });
     let future = rot(&a1, NOW + MAX_FUTURE_SECS + 1);
+    let mut bad_self = a2.rotation_cert_der().unwrap().to_vec();
+    let last = bad_self.len() - 1;
+    bad_self[last] ^= 0x01;
+    let info2 = parse_cert(a2.rotation_cert_der().unwrap()).unwrap();
+    let k2 = KeyPair::try_from(a2.key_pkcs8_der()).unwrap();
+    let pad = tlv(
+        T_SEQ,
+        &concat(&[
+            &tlv(T_OID, &[0x2a, 0x03, 0x04]),
+            &tlv(T_OCTETS, &vec![0u8; MAX_ROTATION_CERT_LEN]),
+        ]),
+    );
+    let too_big = build_rotation_cert_with(&k2, info2.spki, info2.rotation.unwrap(), &pad).unwrap();
     let v = serde_json::json!({
         "spec": "LOCAL_SYNC.md v1.2.0 (HD-0031) - Thay khoá thiết bị, chứng thư thay khoá thứ hai",
         "oid": "2.25.104718960851444369875132782593149105057",
@@ -415,6 +579,9 @@ fn sinh_rotation_vector() {
             {"name": "chu-ky-buoc-2-sai", "end_entity": hexs(a2.end_entity_der()), "rotation_cert": hexs(&bad_sig)},
             {"name": "spki-lech", "end_entity": hexs(a1.end_entity_der()), "rotation_cert": hexs(a2.rotation_cert_der().unwrap())},
             {"name": "issued-at-tuong-lai", "end_entity": hexs(future.end_entity_der()), "rotation_cert": hexs(future.rotation_cert_der().unwrap())},
+            {"name": "tu-ky-sai", "end_entity": hexs(a2.end_entity_der()), "rotation_cert": hexs(&bad_self)},
+            {"name": "qua-10kib", "end_entity": hexs(a2.end_entity_der()), "rotation_cert": hexs(&too_big)},
+            {"name": "dau-cuoi-mang-phan-mo-rong", "end_entity": hexs(a2.rotation_cert_der().unwrap()), "rotation_cert": hexs(a2.rotation_cert_der().unwrap())},
         ],
     });
     let p = concat!(

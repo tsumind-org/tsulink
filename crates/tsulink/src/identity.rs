@@ -48,12 +48,14 @@ impl DeviceIdentity {
         let (ee, rot) = crate::rotation::split_stored(cert_der).ok_or(Error::Identity)?;
         if let Some(rot) = rot {
             let ee_info = crate::rotation::parse_cert(ee).ok_or(Error::Identity)?;
-            let ok = crate::rotation::parse_cert(rot).is_some_and(|r| {
-                r.spki == ee_info.spki
-                    && r.rotation
-                        .and_then(crate::rotation::parse_rotation)
-                        .is_some()
-            });
+            let ok = rot.len() <= crate::rotation::MAX_ROTATION_CERT_LEN
+                && crate::rotation::parse_cert(rot).is_some_and(|r| {
+                    r.spki == ee_info.spki
+                        && crate::rotation::self_signed_ok(&r)
+                        && r.rotation
+                            .and_then(crate::rotation::parse_rotation)
+                            .is_some()
+                });
             if !ok {
                 return Err(Error::Identity);
             }
