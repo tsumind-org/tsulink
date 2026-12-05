@@ -161,7 +161,8 @@ jobs:
           rustup toolchain install "$MIRI_TOOLCHAIN" --profile minimal --component miri,rust-src
           cargo +"$MIRI_TOOLCHAIN" miri setup
       # Phần chạy được dưới Miri: không mạng, không thư viện mật mã gốc (aws-lc). Danh sách: docs/THREAT_MODEL.md mục 5.
-      - run: cargo +"$MIRI_TOOLCHAIN" miri test --locked -p tsulink --lib -- sync::hlc sync::table sas:: pairing:: frame::
+      - run: |
+          cargo +"$MIRI_TOOLCHAIN" miri test --locked -p tsulink --lib -- sync::hlc sync::table sas:: pairing:: frame::
       - run: cargo +"$MIRI_TOOLCHAIN" miri test --locked -p tsulink-capi --lib miri_tests
 
   semver:
