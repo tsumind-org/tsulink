@@ -6,8 +6,6 @@
 ## Hàng đợi task (làm từ trên xuống)
 
 - [ ] DP-0007 nâng cấp toàn diện: N1b → N1c → N2 → N3 → N4 (xong) → N5 → N6 (`docs/PLAN.md`), một ngữ cảnh một Phase
-- [ ] Sync bộ quy ước v13.40.0 → v13.45.0 (PR riêng, sau khi gộp N4): mang ADR-0022 mục 2.5 (XD-0008, ủy quyền tự duyệt + gộp mọi
-  làn, đóng Dependabot, xử lý cảnh báo) vào `.standards/`; máy đã áp mẫu quyền (đối chiếu `ap-mau-quyen.py` 05/12: không thiếu luật)
 - [ ] Phiếu XD-0014 (tsuscan, ưu tiên vừa, hạn trước P12 của TsuScan): `tsubak` thêm `Source::Reader` + `Sink` công khai
   (`logs/handover/20261205_XD-0014_tsubak-nguon-dich-luong.md`) - sau N4, không chặn tsuscan (tạm trần RAM v0.12.0)
 - [ ] TL1 phase P6 (bước 6: test mục 10 LOCAL_SYNC + thử thật Android ↔ Windows); `tsumind-ui-flutter` màn "Đồng bộ thiết bị" dùng `bindings/dart` v0.6.0 (`logs/handover/20261125-TL1_khoi-tao-tsulink.md`) - kế hoạch phase ở mục "Phase" của phiếu
@@ -18,7 +16,7 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: sync bộ quy ước v13.40.0 → v13.45.0 (PR riêng), rồi phiếu XD-0014 (tsubak luồng), rồi N5.
+> **Bước tiếp (phiên sau)**: phiếu XD-0014 (tsubak `Source::Reader` + `Sink`), rồi N5.
 > Phase P6 chờ 👤 thử thật hai máy (kèm đo Wi-Fi + quyết QUIC chuyển từ N4).
 
 ## Chờ chủ dự án
@@ -29,6 +27,10 @@
   lần chạy CI mới nhất trên `main` (artifact 14 ngày), dán nhật ký hai máy vào phiếu TL1.
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 05/12/2026 - Sync bộ quy ước v13.40.0 → v13.45.0 (nhánh `chore/sync-standards-v13.45.0`): ADR-0022 mục 2.5 (XD-0008: agent tự
+  duyệt + gộp mọi làn qua `duyet-pr.py`, đóng Dependabot, xử lý cảnh báo bảo mật), ADR-0023 (làn bản quyền - repo không có cổng bản
+  quyền, không áp), miễn bó Sigstore; AGENTS.md B.5 viết lại quy trình gộp. Token đổi nhưng repo không dùng token. Cổng kiểm đạt.
 
 - 05/12/2026 - Phase N4 XONG (PR #52 gộp squash, làn B, Approve bằng `duyet-pr.py`; CI 17/17 xanh): mốc 1-3 (bắt tay 266 → 43 ms,
   đồng bộ bản ghi 20 → 3 727/s, tệp tmpfs 2-3 lần, 100 000 bản ghi heap 114 → 27 MiB). Phiếu HD-0038 gửi tsutmylink (đã nhận, gộp
