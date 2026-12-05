@@ -15,8 +15,8 @@
 | (trống) | | |
 
 > **Bước tiếp (phiên sau)**: Phase N2b tiếp trên nhánh `feat/n2b-thay-khoa` (đã đẩy): ràng buộc C ABI + header, .NET, Dart (mục
-> `[ ]` trong `docs/PLAN.md`) + 2 điểm siết còn thiếu của HD-0031 (trần 10 KiB chứng thư thay khoá, kiểm tự ký). Lõi Rust xong (commit `5cb9410`, đã đẩy). Commit CI `ci(n2b)` (bước `check_rotation_vector.py` + `rotation_ext` vào
-> `fuzz-dai.yml`) chỉ ở máy - chờ 👤 cấp quyền `workflow` cho token (mục "Chờ chủ dự án"). Phiếu `HD-0031` ĐÓNG (bộ quy ước v13.40.0, `LOCAL_SYNC.md` v1.2.0) ⇒ sync
+> `[ ]` trong `docs/PLAN.md`) + 2 điểm siết còn thiếu của HD-0031 (trần 10 KiB chứng thư thay khoá, kiểm tự ký). Lõi Rust xong (commit `5cb9410`, đã đẩy). Commit CI `ci(n2b)` đã đẩy (05/12/2026 chủ dự án cấp quyền
+> `workflow` cho token `tsumind-tsudev`). Phiếu `HD-0031` ĐÓNG (bộ quy ước v13.40.0, `LOCAL_SYNC.md` v1.2.0) ⇒ sync
 > `.standards` v13.40.0 cùng PR rồi gộp được. Sau đó Phase N4.
 > Phase P6 chờ 👤 thử thật hai máy.
 
@@ -24,10 +24,6 @@
 
 > ADR-0014 mục 2.5-2.6: chỉ việc nhóm B/C (cần người/thiết bị/đăng nhập).
 
-- 👤 (B) Token `gh` của `tsumind-tsudev` thiếu quyền `workflow` (sau đợt xoay XK3) ⇒ không đẩy được commit sửa `.github/workflows/`
-  (lỗi: `refusing to allow an OAuth App to create or update workflow ... without workflow scope`). Chủ dự án chạy:
-  `! gh auth refresh -h github.com -s workflow` (không có cờ `-u`; làm trên tài khoản active `tsumind-tsudev`, duyệt mã thiết bị
-  bằng đúng tài khoản đó trên trình duyệt) rồi báo agent đẩy nhánh `feat/n2b-thay-khoa`. 05/12/2026: chủ dự án đang chạy.
 - 👤 (C) P6 thử thật hai máy Android ↔ Windows theo `docs/THU_THAT.md`: tải artifact `tsulink-thu-apk` + `tsulink-thu-windows` của
   lần chạy CI mới nhất trên `main` (artifact 14 ngày), dán nhật ký hai máy vào phiếu TL1.
 
