@@ -54,22 +54,33 @@ impl Clock {
         &self.node
     }
 
-    /// Mốc mới cho một lần sửa tại máy này; luôn lớn hơn mọi mốc đã phát hoặc đã thấy.
+    /// Mốc mới cho một lần sửa tại máy này; lớn hơn mọi mốc đã phát hoặc đã thấy - TRỪ khi đồng hồ đã ở mốc cực đại
+    /// `(u64::MAX, u32::MAX)` (chỉ xảy ra khi kho trên đĩa bị sửa): khi đó trả lại đúng mốc đó (KHÔNG tăng) thay vì tràn
+    /// số. Mã cần biết chắc mốc tăng dùng [`Clock::try_tick`] (báo `ClockSkew`) - `Replica` dùng hàm đó.
     pub fn tick(&mut self, now_ms: u64) -> Hlc {
+        self.try_tick(now_ms).unwrap_or_else(|_| Hlc {
+            ms: self.ms,
+            c: self.c,
+            node: self.node.clone(),
+        })
+    }
+
+    /// Như [`Clock::tick`]; `Err(ClockSkew)` nếu đồng hồ đã ở mốc cực đại - không còn mốc nào lớn hơn để cấp.
+    pub fn try_tick(&mut self, now_ms: u64) -> Result<Hlc, Error> {
         if now_ms > self.ms {
             self.ms = now_ms;
             self.c = 0;
         } else if self.c == u32::MAX {
-            self.ms += 1;
+            self.ms = self.ms.checked_add(1).ok_or(Error::ClockSkew)?;
             self.c = 0;
         } else {
             self.c += 1;
         }
-        Hlc {
+        Ok(Hlc {
             ms: self.ms,
             c: self.c,
             node: self.node.clone(),
-        }
+        })
     }
 
     /// Đẩy đồng hồ lên tối thiểu `seen` (mốc đã có trong kho), KHÔNG kiểm lệch giờ: mốc đó đã được chấp nhận trước.
@@ -148,5 +159,18 @@ mod tests {
         );
         let h = c.tick(10);
         assert_eq!((h.ms, h.c), (11, 0));
+    }
+
+    #[test]
+    fn moc_cuc_dai_tu_kho_hong_khong_tran_so() {
+        let max = Hlc {
+            ms: u64::MAX,
+            c: u32::MAX,
+            node: "B".into(),
+        };
+        let mut c = Clock::resume("A", Some(&max));
+        assert_eq!(c.try_tick(5), Err(Error::ClockSkew));
+        let h = c.tick(5);
+        assert_eq!((h.ms, h.c), (u64::MAX, u32::MAX));
     }
 }

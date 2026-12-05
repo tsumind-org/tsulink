@@ -29,12 +29,12 @@ nền tảng (`LOCAL_SYNC.md` mục 2).
 | B1 | Lời rao multicast UDP (`224.0.0.168:53420`, `ff12::1075:5ea0`) | Mọi máy cùng mạng | `discovery::parse` (JSON, ≤ 2048 byte) | `discovery_announce` |
 | B2 | Chuỗi quét từ mã QR `tsulink:1?...` | Ai in được mã QR | `pairing::PairingOffer::parse` | `pairing_uri` |
 | B3 | Bắt tay TLS 1.3 trên cổng nghe | Mọi máy cùng mạng khi màn đồng bộ mở | rustls (không tự viết) + `tls` ghim vân tay | - (rustls tự fuzz) |
-| B4 | Tin ghép đôi (`tsulink-pair/1`): mã, cam kết, nonce | Máy chưa ghép đôi đã qua TLS | `session` (khung JSON ≤ 64 KiB) | gián tiếp qua `frame` trong `sync_session` |
+| B4 | Tin ghép đôi (`tsulink-pair/1`): mã, cam kết, nonce | Máy chưa ghép đôi đã qua TLS | `session` (khung JSON ≤ 64 KiB) | `pairing_session` (cả bốn vai: hiện QR, quét QR, được gọi/gọi so mã số + xác nhận) |
 | B5 | Phiên đồng bộ: khung độ dài + JSON, lô bản ghi, tin Automerge, bảng khối, khối tệp | Thiết bị ĐÃ ghép đôi (có thể bị chiếm/hỏng) | `frame`, `sync`, `sync::file`, `automerge` | `sync_session` |
 | B6 | Tệp `.tsubak` người dùng chọn: zip ngoài, `tsubak.json`, các mục | Bất kỳ ai gửi được tệp cho người dùng | `tsubak::inspect`/`import`/`extract` | `tsubak_open` |
 | B7 | Bản mã `TS 01` (`payload.ts01`) + zip trong đọc tuần tự | Như B6 | `tsubak::crypto::decrypt`, `StreamDecryptor`, `read_sequential` | `tsubak_payload`, `tsubak_inner` |
-| B8 | Tệp trên đĩa của chính app: kho rõ (`rows.jsonl`, `rows-meta.json`, `devices.json`, `docs/`, `blobs/`, `.tsulink-part`) hoặc kho mã hoá (`vault.json`, `*.tlk`) | Mã độc cùng người dùng hệ điều hành, người cầm máy/ổ, bản sao lưu hệ điều hành, đĩa hỏng | `store`, `vault`, `sync::file::Receiver::open` | - (test sửa từng loại tệp trong `vault`/`store`; fuzz B8 ở N3) |
-| B9 | Lời gọi qua C ABI / Dart (con trỏ, độ dài, chuỗi UTF-8) | App gọi sai | `tsulink-capi` (`unsafe` có `// SAFETY:`), mã sinh frb | - (test .NET/Dart trọn đường) |
+| B8 | Tệp trên đĩa của chính app: kho rõ (`rows.jsonl`, `rows-meta.json`, `devices.json`, `docs/`, `blobs/`, `.tsulink-part`) hoặc kho mã hoá (`vault.json`, `*.tlk`) | Mã độc cùng người dùng hệ điều hành, người cầm máy/ổ, bản sao lưu hệ điều hành, đĩa hỏng | `store`, `vault`, `sync::file::Receiver::open` | `disk_store` (kho rõ: byte tuỳ ý; kho mã hoá: dựng hợp lệ rồi sửa/cắt ở vị trí tuỳ ý) + `proptest` cắt nhật ký ở byte bất kỳ |
+| B9 | Lời gọi qua C ABI / Dart (con trỏ, độ dài, chuỗi UTF-8) | App gọi sai | `tsulink-capi` (`unsafe` có `// SAFETY:`), mã sinh frb | `capi_boundary` (chuỗi UTF-8 hỏng, JSON hỏng, NULL, mảng độ dài tuỳ ý) + test .NET/Dart trọn đường |
 
 Ngôn ngữ: lõi Rust `#![forbid(unsafe_code)]`; `unsafe` chỉ ở `tsulink-capi` và `frb_generated.rs` (mã sinh). Không có
 C/C++ tự viết; phụ thuộc mật mã: rustls + aws-lc-rs (TLS, nhóm khoá lai `X25519MLKEM768`, ADR-0009), dryoc thuần Rust (`.tsubak`, vector chéo libsodium; AEAD kho mã hoá), BLAKE3 (KDF/MAC có khoá của kho mã hoá).
@@ -124,9 +124,17 @@ ML-DSA chờ hệ sinh thái X.509/rustls ổn định. Thay khoá thiết bị 
 ## 5. Kiểm chứng
 
 - Fuzz (`fuzz/`, nightly + `cargo-fuzz`): `tsubak_open`, `tsubak_inner`, `tsubak_payload`, `sync_session`, `discovery_announce`,
-  `pairing_uri`. CI chạy mỗi đích 45 giây ở mọi PR (job `Fuzz`); trước phát hành chạy dài: `./fuzz/run.sh 1800`.
+  `pairing_uri`, `pairing_session` (B4), `disk_store` (B8), `capi_boundary` (B9); lối vào riêng ở feature `_fuzzing` của crate
+  `tsulink` (không thuộc API). CI chạy mỗi đích 45 giây ở mọi PR (job `Fuzz`), 30 phút mỗi đích hằng tuần (`fuzz-dai.yml`); trước phát hành chạy dài:
+  `./fuzz/run.sh 1800`.
 - Test tệp hỏng: `tsubak/tests.rs` (Zip Slip, bom, sai mật khẩu, vector chéo), `store` (nhật ký hỏng), `sync/tests.rs`
-  (đứt giữa chừng, khối hỏng).
+  (đứt giữa chừng, khối hỏng), `sync/bad_net_tests.rs` (phiên đứt ở ~110 điểm, gói vụn, đầy đĩa, đồng hồ lệch).
+- Test theo tính chất (`proptest`, `src/prop_tests.rs`): HLC luôn tăng, LWW giao hoán/kết hợp/lặp lại không đổi, nhiều máy
+  hội tụ, kho trên đĩa khớp mô hình khi mở lại và khi nhật ký bị cắt ở byte bất kỳ.
+- Miri (job `miri`): test thuần của `sync::hlc`, `sync::table`, `sas`, `pairing`, `frame` và `tsulink-capi` `miri_tests` (chuỗi/mảng
+  vào, con trỏ kết quả NULL, cấp/giải phóng, chặn panic, thẻ huỷ khác luồng). Phần gọi mạng hay aws-lc không chạy được dưới Miri.
+- Độ phủ dòng ≥ 85% (job `coverage`, `cargo llvm-cov`); chuỗi cung ứng: `cargo deny` (giấy phép, nguồn chỉ crates.io, RustSec)
+  cùng `cargo audit`; API công khai so với thẻ phát hành gần nhất bằng `cargo-semver-checks` (job `semver`).
 - Kho mã hoá (ADR-0007): `vault` (sai khoá, sửa `vault.json`, chuỗi nhật ký), `store` (sửa/xoá/đổi chỗ/lặp bản ghi, chèn vân tay,
   tráo tệp, tài liệu bị tráo, chuyển kho rõ dừng ở mọi tổ hợp bước), `node` (tệp khối sửa/tráo/cắt cụt, chuyển kho có tệp, đồng bộ
   mã hoá ↔ rõ/mã hoá qua mạng nội bộ, không tệp nào chứa bản rõ), `sync` (nhận dở vào kho mã hoá rồi nối lại), C ABI/.NET/Dart.

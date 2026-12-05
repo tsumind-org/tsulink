@@ -41,6 +41,13 @@ pub mod vault;
 /// Khuôn sao lưu `.tsubak` - crate riêng không mạng (phiếu KN10), dùng lại nguyên đường dẫn `tsulink::tsubak`.
 pub use tsubak;
 
+#[cfg(feature = "_fuzzing")]
+#[doc(hidden)]
+pub mod fuzzing;
+
+#[cfg(test)]
+mod prop_tests;
+
 /// Lỗi của TsuLink.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum Error {

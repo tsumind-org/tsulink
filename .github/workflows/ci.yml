@@ -115,6 +115,77 @@ jobs:
       - run: cargo audit --deny warnings --file Cargo.lock
       - run: cargo audit --deny warnings --file fuzz/Cargo.lock
 
+  deny:
+    name: Giấy phép, nguồn, phụ thuộc (cargo deny)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CARGO_DENY_VERSION: '0.20.2'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Cài toolchain ghim trong rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo install cargo-deny --locked --version "$CARGO_DENY_VERSION"
+      - run: cargo deny --locked check
+
+  coverage:
+    name: Độ phủ test (cargo llvm-cov, ngưỡng dòng 85%)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CARGO_LLVM_COV_VERSION: '0.9.3'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Cài toolchain ghim trong rust-toolchain.toml + llvm-tools
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup component add llvm-tools-preview
+      - run: cargo install cargo-llvm-cov --locked --version "$CARGO_LLVM_COV_VERSION"
+      # 05/12/2026 đo trên máy dev: dòng 90,4%, vùng 87,6%. Hạ ngưỡng phải có lý do trong PR.
+      - run: cargo llvm-cov --locked --workspace --exclude tsulink_dart --summary-only --fail-under-lines 85
+
+  miri:
+    name: Miri (phần thuần + biên C ABI)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      MIRI_TOOLCHAIN: nightly-2026-12-02
+      MIRIFLAGS: -Zmiri-disable-isolation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Nightly ghim + Miri
+        run: |
+          rustup toolchain install "$MIRI_TOOLCHAIN" --profile minimal --component miri,rust-src
+          cargo +"$MIRI_TOOLCHAIN" miri setup
+      # Phần chạy được dưới Miri: không mạng, không thư viện mật mã gốc (aws-lc). Danh sách: docs/THREAT_MODEL.md mục 5.
+      - run: |
+          cargo +"$MIRI_TOOLCHAIN" miri test --locked -p tsulink --lib -- sync::hlc sync::table sas:: pairing:: frame::
+      - run: cargo +"$MIRI_TOOLCHAIN" miri test --locked -p tsulink-capi --lib miri_tests
+
+  semver:
+    name: API công khai so thẻ phát hành (cargo-semver-checks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_SEMVER_CHECKS_VERSION: '0.52.0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Cài toolchain ghim trong rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo install cargo-semver-checks --locked --version "$CARGO_SEMVER_CHECKS_VERSION"
+      # Crate `publish = false` bị `--workspace` bỏ qua ⇒ chỉ định `-p`. Đổi API phá vỡ ⇒ nâng phiên bản (0.x: số giữa) trong
+      # cùng PR. C ABI có test `header_khop_ham_xuat` riêng.
+      - name: So với thẻ v* gần nhất
+        run: |
+          set -euo pipefail
+          base="$(git describe --tags --abbrev=0 --match 'v*')"
+          echo "Mốc so: $base"
+          cargo semver-checks -p tsulink -p tsubak --baseline-rev "$base"
+
   dotnet:
     name: .NET (C ABI, TsuMind.Link)
     runs-on: ubuntu-24.04

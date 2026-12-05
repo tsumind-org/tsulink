@@ -11,13 +11,13 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 use tokio::io::{AsyncWriteExt, DuplexStream, ReadBuf};
 
-const CFG: fn() -> SyncConfig = || SyncConfig {
+pub(super) const CFG: fn() -> SyncConfig = || SyncConfig {
     app: "qulythuchi".into(),
     schema_version: 3,
 };
-const FP_A: &str = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
-const FP_B: &str = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
-const NOW: u64 = 1_795_000_000_000;
+pub(super) const FP_A: &str = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+pub(super) const FP_B: &str = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
+pub(super) const NOW: u64 = 1_795_000_000_000;
 
 fn replica(fp: &str) -> Replica<InMemoryRowStore> {
     Replica::new(fp, InMemoryRowStore::new().unwrap())
@@ -32,9 +32,9 @@ fn pipe() -> (DuplexStream, DuplexStream) {
 }
 
 /// Luồng ghi được `left` byte rồi gãy (giả lập đứt Wi-Fi).
-struct CutAfter<S> {
-    inner: S,
-    left: usize,
+pub(super) struct CutAfter<S> {
+    pub(super) inner: S,
+    pub(super) left: usize,
 }
 
 impl<S: AsyncRead + Unpin> AsyncRead for CutAfter<S> {
@@ -72,9 +72,9 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for CutAfter<S> {
 }
 
 /// Thư mục tạm riêng cho mỗi test, tự xoá.
-struct TmpDir(PathBuf);
+pub(super) struct TmpDir(pub(super) PathBuf);
 impl TmpDir {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let mut r = [0u8; 8];
         getrandom::fill(&mut r).unwrap();
         let p = std::env::temp_dir().join(format!("tsulink-test-{:016x}", u64::from_le_bytes(r)));
@@ -88,7 +88,7 @@ impl Drop for TmpDir {
     }
 }
 
-fn random_bytes(n: usize) -> Vec<u8> {
+pub(super) fn random_bytes(n: usize) -> Vec<u8> {
     let mut v = vec![0u8; n];
     getrandom::fill(&mut v).unwrap();
     v
@@ -301,7 +301,7 @@ fn doc_with(text: &str) -> AutoCommit {
     d
 }
 
-fn doc_text(d: &AutoCommit, key: &str) -> Option<String> {
+pub(super) fn doc_text(d: &AutoCommit, key: &str) -> Option<String> {
     d.get(ROOT, key)
         .unwrap()
         .map(|(v, _)| v.into_string().unwrap_or_default())

@@ -63,8 +63,9 @@ job CI `Fuzz`, `cargo audit`; job `flutter-app` (Linux) giữ; thẻ `v0.8.1`. P
 - [x] App thử thật `bindings/dart/example` (Android + Windows) + bảng kiểm `docs/THU_THAT.md`; CI xuất APK + bản
       Windows làm artifact; plugin khai quyền `INTERNET` (thiếu ⇒ bản release Android hỏng mạng) (02/12/2026)
 - [ ] Test mục 10 `LOCAL_SYNC.md` trên thiết bị thật Android ↔ Windows (👤 cầm hai máy, chạy theo `docs/THU_THAT.md`)
-- [ ] `tsumind-ui-flutter` màn "Đồng bộ thiết bị" dùng `bindings/dart` (việc của repo đó) - phiếu
-      `20261202-TL3` đã giao 02/12/2026
+- [x] `tsumind-ui-flutter` màn "Đồng bộ thiết bị" dùng `bindings/dart` (việc của repo đó) - phiếu
+      `20261202-TL3` xong 05/12/2026: `tsumind_ui` v0.15.0 (`TsuLinkSyncScreen`, gói con `tsumind_ui_link` bọc tsulink v0.11.0;
+      nâng lên v0.12.0 ở TL4 bên đó)
 - [x] Ghi/đọc `.tsubak` theo luồng + tiến độ/huỷ (qulythuchi), .NET bọc `tsubak` - tách thành Phase P7 (xong, v0.9.0)
 - [x] CI dựng thử nền tảng GĐ1 cho plugin: `flutter build apk` app tối giản - job `flutter-apk` (02/12/2026)
 - [x] CI dựng thử Windows: repo Public ⇒ runner `windows-2025` 0 đồng - job `flutter-windows` dựng app thử (02/12/2026)
@@ -165,15 +166,35 @@ giải mã từng khối). Đo (`bo_nho_dinh_tep_1gib`, release): ghi/bung 1 GiB
 
 Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, .NET smoke + Dart test xanh; CI xanh (Android APK, Windows).
 
-## Phase N2b - thay khoá thiết bị (ADR-0010) - chờ bộ quy ước nhận phiếu HD-0022
+## Phase N2b - thay khoá thiết bị (ADR-0010) - phiếu HD-0022 đóng 05/12/2026 (bộ quy ước v13.39.0, `LOCAL_SYNC.md` v1.1.0)
+
+- [ ] Sync `.standards` v13.39.0; khớp ADR-0010 với 4 điểm chuẩn siết thêm (mục 7 phiếu HD-0022) + OID `2.25.104718960851444369875132782593149105057`
 
 - [ ] `Node::rotate_identity`, phần mở rộng `TsuLinkRotation`, kiểm chuỗi ở hai verifier, chuyển trạng thái nguyên tử
 - [ ] Vector `conformance/rotation-vector-1`, fuzz bộ đọc phần mở rộng, ràng buộc C ABI/.NET/Dart, mã lỗi chỉ thêm
 - [ ] ADR-0010 → Chấp nhận
 
-## Phase N3-N6 (phiếu DP-0007 mục 2 - chi tiết ở phiếu, chép vào đây khi mở từng Phase)
+## Phase N3 - kiểm chứng và chuỗi cung ứng (phiếu DP-0007 N3)
 
-- [ ] N3 `proptest`, mạng xấu, fuzz B4/B8/B9, `cargo deny`, độ phủ, semver, Miri
+- [x] `proptest` cho HLC + LWW: tick đơn điệu, gộp giao hoán/kết hợp/lặp lại không đổi, nhiều máy gộp theo thứ tự ngẫu nhiên luôn hội tụ
+- [x] Mạng xấu: phiên đứt ở mọi điểm (luồng cắt sau N byte), kho lỗi khi ghi (đầy đĩa), tắt app khi đang ghi (tệp dở), đồng hồ lệch -
+      không trường hợp nào mất dữ liệu cục bộ, lượt sau đồng bộ đủ (05/12/2026: `src/prop_tests.rs`, `sync/bad_net_tests.rs`;
+      sửa kèm `Replica::merge` kẹt `ClockSkew` với phiên bản đã có sau khi chỉnh giờ)
+- [x] Fuzz B4 (tin ghép đôi), B8 (kho rõ + kho mã hoá trên đĩa), B9 (biên C ABI); fuzz dài theo lịch (workflow hằng tuần)
+      (05/12/2026: `pairing_session`, `disk_store`, `capi_boundary`, `fuzz-dai.yml`; sửa kèm tràn số `Clock::tick` từ kho hỏng)
+- [x] `cargo deny` (giấy phép, nguồn, trùng, cảnh báo) + job CI (05/12/2026: `deny.toml`, job `deny`, cargo-deny 0.20.2)
+- [x] Độ phủ test có ngưỡng (`cargo-llvm-cov`, ghim phiên bản) + job CI (05/12/2026: dòng 90,4% ⇒ ngưỡng 85%, cargo-llvm-cov 0.9.3)
+- [x] `cargo-semver-checks` so thẻ phát hành gần nhất + job CI (05/12/2026: `tsulink`, `tsubak` so `v0.12.0` - không phá vỡ;
+      `--workspace` bỏ qua crate `publish = false` ⇒ phải `-p`)
+- [x] Miri cho phần thuần (HLC, LWW, khung, SAS, ghép đôi) + biên C ABI (`tsulink-capi` `miri_tests`) + job CI (05/12/2026:
+      26 + 7 test sạch; `tsubak` bỏ qua - Argon2id dưới Miri quá chậm, đã phủ bằng fuzz)
+- [x] C3 (SBOM + chứng thực): chưa áp dụng - chưa phát hành gói nhị phân; điều kiện đã ghi ở "Kế hoạch huy hiệu" (dòng C3)
+
+Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, `cargo deny check`, độ phủ ≥ ngưỡng, semver-checks, Miri, fuzz 45 giây mỗi
+đích mới sạch; CI xanh.
+
+## Phase N4-N6 (phiếu DP-0007 mục 2 - chi tiết ở phiếu, chép vào đây khi mở từng Phase)
+
 - [ ] N4 bộ đo rồi tối ưu theo số đo
 - [ ] N5 tính năng app cần (hỏi `sound-db`, `tsutmylink` trước)
 - [ ] N6 tài liệu tích hợp, điều kiện `1.0.0`

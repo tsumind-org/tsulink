@@ -15,6 +15,24 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 - Nhà cung cấp mật mã TLS đổi từ `ring` sang `aws-lc-rs` (`ring` ra khỏi cây phụ thuộc). Thư viện gốc nặng thêm 0,8-2,2 MiB
   tuỳ đích (Android `arm64-v8a` +1,4 MiB, Windows x64 +1,0 MiB); dựng từ mã nguồn lâu hơn ~1-2 phút.
 
+### Sửa lỗi
+
+- Máy vừa chỉnh đồng hồ lùi lại (trước đó chạy nhanh quá 1 giờ) không còn bị kẹt `ClockSkew` khi máy kia gửi trả chính các
+  phiên bản nó đã ghi lúc giờ còn sai: phiên bản không mới hơn bản đang có được bỏ qua trước khi kiểm lệch giờ.
+- Mốc HLC cực đại trong kho bị sửa (`ms = u64::MAX`, `c = u32::MAX`) làm `Clock::tick` tràn số: bản debug panic, bản
+  phát hành quay về `ms = 0` nên bản sửa mới luôn thua. Nay `Replica::write`/`delete` báo `ClockSkew`; thêm `Clock::try_tick`.
+
+### Kiểm thử
+
+- Test theo tính chất (`proptest`): HLC luôn tăng; gộp LWW giao hoán, kết hợp, lặp lại không đổi; nhiều máy trao đổi từng phần
+  bị ngắt vẫn hội tụ; kho trên đĩa (rõ + mã hoá) khớp mô hình khi mở lại bất kỳ lúc nào và khi tệp nhật ký bị cắt ở byte bất kỳ.
+- Test mạng xấu: phiên đứt ở ~110 điểm (cả hai chiều), gói tin vụn và chậm, đầy đĩa giữa phiên, đồng hồ lệch - không mất dữ
+  liệu cục bộ, không treo, lượt sau đồng bộ đủ.
+- Fuzz thêm ba đích: `pairing_session` (tin ghép đôi, B4), `disk_store` (tệp kho trên đĩa, B8), `capi_boundary` (biên C ABI,
+  B9); fuzz dài 30 phút mỗi đích hằng tuần (`fuzz-dai.yml`).
+- CI thêm: `cargo deny` (giấy phép, nguồn, RustSec), độ phủ dòng ≥ 85% (`cargo llvm-cov`, hiện 90,4%), `cargo-semver-checks`
+  so thẻ phát hành gần nhất, Miri cho phần thuần và biên C ABI.
+
 ## [0.12.0] - 04/12/2026
 
 ### Bảo mật

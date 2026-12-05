@@ -14,8 +14,11 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase N3 (`proptest`, mạng xấu, fuzz B4/B8/B9, `cargo deny`, độ phủ, semver, Miri). Phase N2b (thay khoá
-> thiết bị, ADR-0010) chờ bộ quy ước nhận phiếu `HD-0022`. Phase P6 chờ 👤 thử thật hai máy (ghi thêm số đo bắt tay lai trên Android thật).
+> **Bước tiếp (phiên sau)**: Phase N2b (thay khoá thiết bị, ADR-0010) - HẾT bị chặn: phiếu `HD-0022` đóng 05/12/2026, bộ quy ước
+> v13.39.0 (`LOCAL_SYNC.md` v1.1.0), OID chốt `2.25.104718960851444369875132782593149105057`, chuẩn siết thêm 4 điểm (khoá đích không trùng
+> vân tay đã thay/đã gỡ/thiết bị khác; không hạ thuật toán; phần mở rộng > 8 KiB từ chối trước phân tích; thông báo thay khoá là MUST) -
+> đọc mục 7 phiếu `tsumind-standards/logs/handover/20261205_HD-0022_*.md`, sync `.standards` v13.39.0, khớp ADR-0010 TRƯỚC khi viết mã.
+> Sau đó Phase N4 (bộ đo). Phase P6 chờ 👤 thử thật hai máy (ghi thêm số đo bắt tay lai trên Android thật).
 
 ## Chờ chủ dự án
 
@@ -25,6 +28,12 @@
   lần chạy CI mới nhất trên `main` (artifact 14 ngày), dán nhật ký hai máy vào phiếu TL1.
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 05/12/2026 - Phase N3 (DP-0007): `proptest` HLC/LWW/kho đĩa (cắt nhật ký ở byte bất kỳ), test mạng xấu (~110 điểm cắt, gói vụn,
+  đầy đĩa, đồng hồ lệch), fuzz `pairing_session`/`disk_store`/`capi_boundary` (feature `fuzzing`) + `fuzz-dai.yml` hằng tuần, CI
+  `deny`/`coverage` (dòng 90,4%, ngưỡng 85%)/`semver`/`miri`. Sửa 2 lỗi thật: `Replica::merge` kẹt `ClockSkew` với phiên bản đã có
+  sau khi chỉnh giờ; `Clock::tick` tràn số từ mốc cực đại trong kho hỏng (thêm `Clock::try_tick`). TL3 bên tsumind-ui-flutter xong
+  (`tsumind_ui` v0.15.0).
 
 - 05/12/2026 - Phase N2 (DP-0007): TLS `ring` → `aws-lc-rs`, nhóm khoá ghim `[X25519MLKEM768, X25519]` (ADR-0009, số đo Windows thật +
   Android dựng chéo 3 ABI); test thương lượng lai thật + nối bản cũ hai chiều + nạp danh tính ring cũ. ADR-0010 thay khoá thiết bị (đề

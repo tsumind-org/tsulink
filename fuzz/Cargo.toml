@@ -16,7 +16,9 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4.12"
 tsubak = { path = "../crates/tsubak" }
-tsulink = { path = "../crates/tsulink" }
+tsulink = { path = "../crates/tsulink", features = ["_fuzzing"] }
+tsulink_capi = { package = "tsulink-capi", path = "../crates/tsulink-capi" }
+serde_json = "1.0.154"
 tokio = { version = "1.54.1", features = ["rt", "io-util", "time"] }
 
 [[bin]]
@@ -60,6 +62,27 @@ debug = 1
 [[bin]]
 name = "tsubak_inner"
 path = "fuzz_targets/tsubak_inner.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pairing_session"
+path = "fuzz_targets/pairing_session.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "disk_store"
+path = "fuzz_targets/disk_store.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "capi_boundary"
+path = "fuzz_targets/capi_boundary.rs"
 test = false
 doc = false
 bench = false
