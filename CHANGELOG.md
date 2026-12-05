@@ -9,6 +9,13 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 - Trao đổi khoá lai hậu lượng tử `X25519MLKEM768` cho TLS 1.3 (ADR-0009): phiên ghi lại hôm nay không giải mã được về sau bằng
   máy tính lượng tử. Hai máy cùng bản mới tự dùng nhóm lai; máy bản cũ vẫn nối được (tự lùi về `X25519`). Nhóm khoá ghim tường
   minh - nâng phụ thuộc không lặng lẽ đổi nhóm. Danh tính thiết bị đã lưu dùng tiếp, không phải ghép đôi lại.
+- Thay khoá thiết bị không ghép đôi lại (ADR-0010, `LOCAL_SYNC.md` v1.2.0): `DeviceIdentity::rotate`, `Node::rotate_identity`
+  sinh khoá mới kèm chứng thư thay khoá ký bằng khoá cũ; máy đã ghép đôi kiểm chuỗi (tối đa 4 bước) ở lần nối kế rồi chuyển
+  nguyên tử sang vân tay mới, giữ tên, quyền, con trỏ đồng bộ. `Node::key_rotations` cho app hiện "thiết bị vừa đổi khoá".
+  Chứng thư thay khoá phải tự ký đúng, không quá 10 KiB; vân tay đã thay/đã gỡ không bao giờ làm gốc. Có ở C ABI
+  (`tsulink_identity_rotate`, `tsulink_node_rotate_identity`, `tsulink_node_key_rotations`), .NET và Dart. Vector chéo
+  `conformance/rotation-vector-1.json` + bộ kiểm Python độc lập `check_rotation_vector.py`, đích fuzz `rotation_ext`.
+  `devices.json` thêm danh sách `retired` (180 ngày); khi rỗng tệp giữ khuôn mảng cũ nên hạ cấp không hỏng.
 
 ### Thay đổi
 

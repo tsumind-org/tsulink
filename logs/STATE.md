@@ -14,11 +14,8 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase N2b tiếp trên nhánh `feat/n2b-thay-khoa` (đã đẩy): ràng buộc C ABI + header, .NET, Dart (mục
-> `[ ]` trong `docs/PLAN.md`) + 2 điểm siết còn thiếu của HD-0031 (trần 10 KiB chứng thư thay khoá, kiểm tự ký). Lõi Rust xong (commit `5cb9410`, đã đẩy). Commit CI `ci(n2b)` đã đẩy (05/12/2026 chủ dự án cấp quyền
-> `workflow` cho token `tsumind-tsudev`). Phiếu `HD-0031` ĐÓNG (bộ quy ước v13.40.0, `LOCAL_SYNC.md` v1.2.0) ⇒ sync
-> `.standards` v13.40.0 cùng PR rồi gộp được. Sau đó Phase N4.
-> Phase P6 chờ 👤 thử thật hai máy.
+> **Bước tiếp (phiên sau)**: Phase N2b - mọi mục mã xong trên nhánh `feat/n2b-thay-khoa`; còn PR → CI → gộp (xem dòng PR trong
+> "Đã hoàn thành" hoặc `gh pr list`). Sau đó Phase N4. Phase P6 chờ 👤 thử thật hai máy.
 
 ## Chờ chủ dự án
 
@@ -28,6 +25,12 @@
   lần chạy CI mới nhất trên `main` (artifact 14 ngày), dán nhật ký hai máy vào phiếu TL1.
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 05/12/2026 - Phase N2b (mã xong, chờ PR/CI): sync bộ quy ước v13.40.0 (`LOCAL_SYNC.md` v1.2.0, HD-0031 đóng); khớp 6 điểm siết
+  (trần 10 KiB chứng thư thay khoá, kiểm tự ký, bước chỉ nhúng chứng thư trơn, đã ghim bỏ qua chứng thư thứ hai hỏng); vector
+  `rotation-vector-1` sinh lại + 3 ca sai mới, `check_rotation_vector.py` cập nhật; ràng buộc C ABI/.NET/Dart
+  (`tsulink_identity_rotate`, `tsulink_node_rotate_identity`, `tsulink_node_key_rotations`); test tắt giữa lúc chuyển ở cả hai
+  kho; ADR-0010, CHANGELOG, README. Fuzz `rotation_ext` 45 giây sạch.
 
 - 05/12/2026 - Phase N2b (dở, nhánh `feat/n2b-thay-khoa`): sync bộ quy ước v13.39.1; lõi Rust thay khoá thiết bị (ADR-0010 sửa đổi 1),
   vector chéo + bộ kiểm Python độc lập, fuzz `rotation_ext`. Phát hiện lỗi thiết kế chuẩn v1.1.0 (chuỗi lồng nhau gấp đôi mỗi lần thay)

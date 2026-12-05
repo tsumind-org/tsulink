@@ -1,10 +1,10 @@
 # ADR-0010 - Thay khoá thiết bị mà không ghép đôi lại
 
-- **Trạng thái**: Chấp nhận - 05/12/2026 (Phase N2b), sửa đổi chờ phiếu `HD-0031`. Đề xuất cùng ngày; bộ quy ước nhận phần chuẩn ở
+- **Trạng thái**: Chấp nhận - 05/12/2026 (Phase N2b); "Sửa đổi 1" được bộ quy ước nhận ở `LOCAL_SYNC.md` v1.2.0 (bộ quy ước
+  v13.40.0, phiếu `HD-0031` đóng) kèm 6 điểm siết - đã khớp (mục "Sửa đổi 1"). Đề xuất cùng ngày; bộ quy ước nhận phần chuẩn ở
   `LOCAL_SYNC.md` v1.1.0 (bộ quy ước v13.39.0, phiếu `HD-0022`) và siết thêm 4 điểm - đã khớp ở mục "Quyết định" (điểm 2, 4, 7).
   Khi viết mã phát hiện chuỗi lồng nhau tăng gấp đôi mỗi lần thay (vượt 8 KiB ở lần thứ 5) ⇒ sửa: chứng thư đầu cuối luôn trơn,
-  lời thay khoá đi trong **chứng thư thứ hai** (mục "Sửa đổi 1"); phiếu `HD-0031` đề xuất `LOCAL_SYNC.md` v1.2.0 - chỉ gộp mã sau
-  khi chuẩn nhận.
+  lời thay khoá đi trong **chứng thư thứ hai** (mục "Sửa đổi 1").
 - **Bối cảnh**: phiếu `DP-0007` N2. Danh tính thiết bị (ECDSA P-256 + chứng thư tự ký, ADR-0001) sống suốt đời bản cài; vân
   tay = SHA-256 chứng thư là khoá của mọi thứ ở máy kia: ghim mTLS (`PeerPins`), kho thiết bị (`PairedDevice`, quyền ADR-0008),
   con trỏ đồng bộ (`rows-meta.json` `cursors`), mốc HLC. Muốn đổi khoá (định kỳ, nghi lộ, nâng thuật toán - ML-DSA về sau,
@@ -76,6 +76,20 @@ kế nhúng nguyên chứng thư đó (vân tay băm cả DER) ⇒ chứng thư 
 - Bên kiểm chỉ xét đúng chứng thư thứ hai; SPKI khác đầu cuối hoặc quá 2 chứng thư ⇒ từ chối.
 - App vẫn lưu hai khối: "chứng thư" = đầu cuối DER nối liền chứng thư thay khoá DER ([`DeviceIdentity::cert_der`]), khoá PKCS#8.
 
+6 điểm siết của `LOCAL_SYNC.md` v1.2.0 (phiếu `HD-0031` mục 6) và chỗ hiện thực:
+
+1. SPKI chứng thư bước i+1 trùng từng byte khoá kế bước i đã ký - chữ ký bước i băm đúng SPKI đó (`step_message`); test
+   `spki_giua_hai_buoc_phai_khop`.
+2. Chứng thư đầu cuối mang `TsuLinkRotation` ⇒ từ chối (`verify`); vector `dau-cuoi-mang-phan-mo-rong`.
+3. Vân tay đầu cuối ĐÃ ghim ⇒ không phân tích chứng thư thứ hai: hai bộ kiểm TLS so ghim trước rồi mới gọi `rotation::verify`;
+   test `tls::da_ghim_bo_qua_chung_thu_thu_hai_hong`.
+4. Chứng thư thay khoá > 10 KiB (`MAX_ROTATION_CERT_LEN`) ⇒ từ chối trước khi phân tích (cả khi nạp danh tính); vector `qua-10kib`.
+5. Chứng thư thay khoá phải tự ký đúng (ecdsa-with-SHA256 trên TBS bằng khoá của nó, kiểm bằng aws-lc); mỗi bước chỉ nhúng
+   chứng thư đầu cuối trơn ⇒ vân tay chứng thư thay khoá không bao giờ là gốc chuỗi; chỉ vân tay đầu cuối được ghim. Test
+   `chung_thu_thay_khoa_phai_tu_ky_dung`, `van_tay_chung_thu_thay_khoa_khong_bao_gio_lam_goc`; vector `tu-ky-sai`.
+6. Chuỗi mới = tối đa 3 bước cuối + bước mới (`MAX_CHAIN` = 4); test `thay_nhieu_lan_kich_thuoc_khong_tang` (12 lần, đứng ở
+   < 3 KiB từ lần 4).
+
 ## Chi tiết hiện thực (Phase N2b)
 
 - **ASN.1** của giá trị phần mở rộng (DER):
@@ -112,5 +126,6 @@ kế nhúng nguyên chứng thư đó (vân tay băm cả DER) ⇒ chứng thư 
   kia trước thì thắng ở máy đó (mục 4). Biện pháp: thông báo thay khoá cho người dùng (mục 7) + gỡ thiết bị khi nghi ngờ.
 - (-) Chứng thư lớn dần (≤ 4 chứng thư cũ ~ 4 × 400 byte) - không đáng kể so với bắt tay lai 3,4 KB (ADR-0009).
 - (-) Mất khoá vẫn phải ghép đôi lại - giới hạn có chủ ý.
-- Việc kế: phiếu `HD` tới tsumind-standards (thêm "Thay khoá thiết bị" vào `LOCAL_SYNC.md` mục 2 + dòng nhóm khoá lai);
-  nhận xong ⇒ Phase N2b làm mã + vector + fuzz, đổi trạng thái ADR này thành Chấp nhận.
+- Ràng buộc: C ABI `tsulink_identity_rotate`, `tsulink_node_rotate_identity`, `tsulink_node_key_rotations`; .NET
+  `DeviceIdentity.Rotate`, `TsulinkNode.RotateIdentity`/`KeyRotations`; Dart `rotateIdentity`, `LinkNode.rotateIdentity`/`keyRotations`.
+  Không mã lỗi mới (danh tính sai ⇒ `Identity`, chuỗi sai ⇒ như vân tay lạ).

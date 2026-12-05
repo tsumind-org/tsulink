@@ -178,19 +178,22 @@ Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, .NET smoke + Dart
       `devices.json` thêm `retired` (mảng khi rỗng - hạ cấp không hỏng), chuyển nguyên tử dưới khoá `Node` (con trỏ trước, kho sau)
 - [x] Vector `conformance/rotation-vector-1.json` + `check_rotation_vector.py` (Python thuần độc lập, CI), fuzz `rotation_ext`
       (60 giây ~1,09 triệu lượt sạch, thêm vào `run.sh` + `fuzz-dai.yml`)
-- [ ] Ràng buộc C ABI (`tsulink_identity_rotate`, `tsulink_node_rotate_identity`, `tsulink_node_key_rotations` JSON) + `include/tsulink.h`,
+- [x] Ràng buộc C ABI (`tsulink_identity_rotate`, `tsulink_node_rotate_identity`, `tsulink_node_key_rotations` JSON) + `include/tsulink.h`,
       .NET `TsuMind.Link` (`DeviceIdentity.Rotate`, `Node.KeyRotations`), Dart `bindings/dart/rust/src/api` + `scripts/gen-dart-bridge.sh`;
-      mã lỗi: không cần mã mới (sai ⇒ `Identity`/`PairingRejected`)
-- [ ] Mức 10 chuẩn còn lại: test tắt giữa lúc chuyển ở kho mã hoá (kho rõ đã phủ qua `update` một lần ghi), `CHANGELOG`, README
-- [ ] Sync `.standards` v13.40.0 + khớp 6 điểm siết của HD-0031: (1) SPKI liên tục giữa bước - đã đạt (chữ ký bước i băm SPKI
+      mã lỗi: không cần mã mới (sai ⇒ `Identity`/`PairingRejected`) (05/12/2026: test C ABI hai máy, smoke .NET, Dart 12 test;
+      Dart thêm hằng `LinkErrorCode.identity`)
+- [x] Mức 10 chuẩn còn lại: test tắt giữa lúc chuyển ở kho mã hoá (kho rõ đã phủ qua `update` một lần ghi), `CHANGELOG`, README (05/12/2026: `store::tat_giua_luc_chuyen_thay_khoa_ca_hai_kho`)
+- [x] Sync `.standards` v13.40.0 + khớp 6 điểm siết của HD-0031: (1) SPKI liên tục giữa bước - đã đạt (chữ ký bước i băm SPKI
       chứng thư bước i+1), thêm test; (2) đầu cuối mang `TsuLinkRotation` ⇒ từ chối - đã đạt; (3) đầu cuối ĐÃ ghim ⇒ không phân tích
       chứng thư thứ hai - đã đạt (kiểm `is_paired` trước), thêm test chứng thư thứ hai hỏng vẫn nối được; (4) **THIẾU**: chứng thư
       thay khoá > 10 KiB ⇒ từ chối trước phân tích (cùng trần 2 chứng thư, phần mở rộng 8 KiB đã có); (5) **THIẾU**: kiểm chữ ký tự
       ký của chứng thư thay khoá (tách TBS + chữ ký trong `parse_cert`, kiểm bằng ECDSA P-256 aws-lc) và vân tay của nó không bao giờ
       được ghim/làm gốc; (6) chuỗi mới = 3 bước cuối + bước mới - đã đạt (`MAX_CHAIN` 4). Cập nhật cả `check_rotation_vector.py`.
-- [ ] Vector theo v1.2.0: giữ tên `rotation-vector-1` (chưa phát hành) - sinh lại sau khi thêm (4)(5), thêm ca sai "tự ký sai"
+      (05/12/2026: đủ 6 điểm + test từng điểm; bước chuỗi chỉ nhận chứng thư đầu cuối trơn)
+- [x] Vector theo v1.2.0: giữ tên `rotation-vector-1` (chưa phát hành) - sinh lại sau khi thêm (4)(5), thêm ca sai "tự ký sai" (thêm cả `qua-10kib`,
+      `dau-cuoi-mang-phan-mo-rong`; fuzz `rotation_ext` 45 giây ~316 nghìn lượt sạch)
 - [ ] PR → CI → gộp
-- [ ] ADR-0010: bỏ "chờ HD-0031", ghi 6 điểm siết v1.2.0
+- [x] ADR-0010: bỏ "chờ HD-0031", ghi 6 điểm siết v1.2.0
 
 Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, `check_rotation_vector.py`, .NET smoke + Dart test xanh, fuzz
 `rotation_ext` 45 giây sạch; CI xanh.

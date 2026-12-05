@@ -27,6 +27,7 @@ Chuẩn: tsumind-standards [`docs/LOCAL_SYNC.md`](https://github.com/tsumind-org
 | Tauri: dùng thẳng crate `tsulink` (`node`) | ✅ 0.6.0 |
 | `.tsubak` qua ràng buộc: Dart `tsubakWrite`/`tsubakRead`/`tsubakExtract`/`tsubakInspect` (`TsubakException` có kiểu), C ABI `tsulink_tsubak_*` (phiếu TB1) | ✅ 0.7.0 |
 | Kho mã hoá trên đĩa (XChaCha20-Poly1305, ADR-0007), quyền theo thiết bị kiểm ở bên nhận (ADR-0008), panic không làm sập app, cổng nghe chịu kết nối treo | ✅ 0.12.0 |
+| Trao đổi khoá lai hậu lượng tử `X25519MLKEM768` (ADR-0009); thay khoá thiết bị không ghép đôi lại, giữ tên/quyền/con trỏ (ADR-0010, `LOCAL_SYNC.md` v1.2.0) | 🔶 chưa phát hành |
 | Gói TS `@tsumind/link` (WebRTC host-only) | ⬜ thử nghiệm riêng |
 
 Lộ trình: [`logs/handover/20261125-TL1_khoi-tao-tsulink.md`](logs/handover/20261125-TL1_khoi-tao-tsulink.md).
@@ -59,6 +60,9 @@ cargo build --release -p tsulink-capi && (cd bindings/dotnet/TsuMind.Link.Smoke 
 - **C**: `crates/tsulink-capi/include/tsulink.h`.
 
 Danh tính (`generate_identity`) giữ khoá riêng trong kho bí mật của hệ điều hành; `data_dir` chỉ chứa dữ liệu đồng bộ.
+Thay khoá (`rotateIdentity` / `DeviceIdentity.Rotate` / `tsulink_identity_rotate`): lưu danh tính mới vào kho bí mật TRƯỚC, rồi
+mở lại nút bằng nó; máy đã ghép đôi tự chuyển sang vân tay mới ở lần nối kế. Hiện `keyRotations()` cho người dùng mỗi lần một
+thiết bị đổi khoá.
 
 ## Bảo mật
 
