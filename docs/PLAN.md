@@ -226,8 +226,8 @@ Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, `cargo deny check
       nhập 95 → 266 MiB/s, đồng bộ 44 → 103 MiB/s; `bench/KET_QUA.md` mốc 2)
 - [x] Mốc 3: bộ nhớ chỉ mục bản ghi, khuôn đĩa không đổi (100 000 bản ghi: heap 114 → 27 MiB, RAM 293 → 83 MiB; đồng bộ
       không chậm đi ngoài nhiễu; chặn nội dung lồng quá 123 tầng; `bench/KET_QUA.md` mốc 3)
-- [ ] Phiếu `HD` cho tsutmylink (kho tự cấp nên cài đè `put_many`)
-- [ ] QUIC thay TCP chỉ khi số đo Wi-Fi thật hơn rõ rệt; quyết bằng ADR (cần hai máy - gộp với P6)
+- [x] Phiếu `HD-0038` cho tsutmylink (kho tự cấp nên cài đè `put_many`), đã nhắn
+- [ ] ⏸ QUIC thay TCP chỉ khi số đo Wi-Fi thật hơn rõ rệt; quyết bằng ADR - CHUYỂN sang P6 (cần hai máy), không chặn nghiệm thu N4
 
 Nghiệm thu: `cargo test`, clippy/fmt, test mới cho `put_many`/`merge_many`, mốc trước/sau trong `bench/`, CI xanh.
 

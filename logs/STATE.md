@@ -18,8 +18,8 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase N4 trên nhánh `perf/n4-do-hieu-nang` - mốc 1-3 xong (đã commit); tiếp phiếu `HD` cho
-> tsutmylink (cài đè `put_many`), rồi PR + gộp N4 (QUIC hoãn tới khi có hai máy, gộp với P6). Phase P6 chờ 👤 thử thật hai máy.
+> **Bước tiếp (phiên sau)**: Phase N4 trên nhánh `perf/n4-do-hieu-nang` - mốc 1-3 + phiếu HD-0038 xong; PR + CI + gộp N4
+> (QUIC chuyển sang P6, cần hai máy). Sau đó: sync bộ quy ước v13.45.0, rồi XD-0014. Phase P6 chờ 👤 thử thật hai máy.
 
 ## Chờ chủ dự án
 
