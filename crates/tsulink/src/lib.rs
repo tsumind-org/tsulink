@@ -41,7 +41,7 @@ pub mod vault;
 /// Khuôn sao lưu `.tsubak` - crate riêng không mạng (phiếu KN10), dùng lại nguyên đường dẫn `tsulink::tsubak`.
 pub use tsubak;
 
-#[cfg(feature = "fuzzing")]
+#[cfg(feature = "_fuzzing")]
 #[doc(hidden)]
 pub mod fuzzing;
 

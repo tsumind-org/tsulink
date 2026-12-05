@@ -54,10 +54,9 @@ impl Clock {
         &self.node
     }
 
-    /// Mốc mới cho một lần sửa tại máy này; luôn lớn hơn mọi mốc đã phát hoặc đã thấy.
-    ///
-    /// Đồng hồ đã ở mốc cực đại `(u64::MAX, u32::MAX)` (chỉ xảy ra khi kho trên đĩa bị sửa) thì trả lại đúng mốc đó
-    /// thay vì tràn số; [`Clock::try_tick`] báo lỗi trong trường hợp này.
+    /// Mốc mới cho một lần sửa tại máy này; lớn hơn mọi mốc đã phát hoặc đã thấy - TRỪ khi đồng hồ đã ở mốc cực đại
+    /// `(u64::MAX, u32::MAX)` (chỉ xảy ra khi kho trên đĩa bị sửa): khi đó trả lại đúng mốc đó (KHÔNG tăng) thay vì tràn
+    /// số. Mã cần biết chắc mốc tăng dùng [`Clock::try_tick`] (báo `ClockSkew`) - `Replica` dùng hàm đó.
     pub fn tick(&mut self, now_ms: u64) -> Hlc {
         self.try_tick(now_ms).unwrap_or_else(|_| Hlc {
             ms: self.ms,

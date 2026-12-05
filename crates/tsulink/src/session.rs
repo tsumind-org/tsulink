@@ -481,10 +481,10 @@ async fn finish_on<S: AsyncRead + AsyncWrite + Unpin>(
     Ok(dev)
 }
 
-/// Lối vào cho fuzz (chỉ khi bật feature `fuzzing`, không thuộc API): chạy một vai ghép đôi trên luồng `s` của máy kia
+/// Lối vào cho fuzz (chỉ khi bật feature `_fuzzing`, không thuộc API): chạy một vai ghép đôi trên luồng `s` của máy kia
 /// tuỳ ý. `role` chọn vai: 0 máy hiện QR, 1 máy quét QR, 2 máy được gọi so mã số, 3 máy gọi so mã số; vai 2/3 làm tiếp
 /// bước xác nhận nếu tới được.
-#[cfg(feature = "fuzzing")]
+#[cfg(feature = "_fuzzing")]
 #[doc(hidden)]
 pub async fn fuzz_pairing<S: AsyncRead + AsyncWrite + Unpin>(s: &mut S, role: u8, now: u64) {
     const OWN: &str = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";

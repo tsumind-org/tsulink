@@ -1,4 +1,4 @@
-//! Lối vào cho các đích fuzz trong `fuzz/` (feature `fuzzing`; KHÔNG phải API công khai, có thể đổi bất kỳ lúc nào).
+//! Lối vào cho các đích fuzz trong `fuzz/` (feature `_fuzzing`; KHÔNG phải API công khai, có thể đổi bất kỳ lúc nào).
 //!
 //! - B4 tin ghép đôi: [`pairing`].
 //! - B8 tệp trên đĩa của app: [`store`] - kho rõ (`rows.jsonl`, `rows-meta.json`, `devices.json`, `docs/`) nhận byte

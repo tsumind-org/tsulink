@@ -124,7 +124,7 @@ ML-DSA chờ hệ sinh thái X.509/rustls ổn định. Thay khoá thiết bị 
 ## 5. Kiểm chứng
 
 - Fuzz (`fuzz/`, nightly + `cargo-fuzz`): `tsubak_open`, `tsubak_inner`, `tsubak_payload`, `sync_session`, `discovery_announce`,
-  `pairing_uri`, `pairing_session` (B4), `disk_store` (B8), `capi_boundary` (B9); lối vào riêng ở feature `fuzzing` của crate
+  `pairing_uri`, `pairing_session` (B4), `disk_store` (B8), `capi_boundary` (B9); lối vào riêng ở feature `_fuzzing` của crate
   `tsulink` (không thuộc API). CI chạy mỗi đích 45 giây ở mọi PR (job `Fuzz`), 30 phút mỗi đích hằng tuần (`fuzz-dai.yml`); trước phát hành chạy dài:
   `./fuzz/run.sh 1800`.
 - Test tệp hỏng: `tsubak/tests.rs` (Zip Slip, bom, sai mật khẩu, vector chéo), `store` (nhật ký hỏng), `sync/tests.rs`

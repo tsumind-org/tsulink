@@ -9,8 +9,8 @@ rust-version.workspace = true
 publish = false
 
 [features]
-# Lối vào riêng cho đích fuzz (`fuzz/`), không phải API công khai.
-fuzzing = []
+# Lối vào riêng cho đích fuzz (`fuzz/`), không phải API công khai. Tiền tố `_`: cargo-semver-checks bỏ qua.
+_fuzzing = []
 
 [dependencies]
 automerge = "0.12.0"
