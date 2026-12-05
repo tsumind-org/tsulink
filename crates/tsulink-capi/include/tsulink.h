@@ -83,6 +83,9 @@ int32_t tsulink_last_error_detail(void);
 void tsulink_string_free(char *s);
 void tsulink_bytes_free(uint8_t *p, size_t len);
 int32_t tsulink_identity_generate(uint8_t **cert, size_t *cert_len, uint8_t **key, size_t *key_len);
+/* Thay khoá (ADR-0010): ra danh tính MỚI; lưu vào kho khoá hệ điều hành TRƯỚC khi dùng. */
+int32_t tsulink_identity_rotate(const uint8_t *cert, size_t cert_len, const uint8_t *key, size_t key_len,
+                                uint8_t **out_cert, size_t *out_cert_len, uint8_t **out_key, size_t *out_key_len);
 int32_t tsulink_local_ips(char **out_json);
 TsulinkCancel *tsulink_cancel_new(void);
 void tsulink_cancel_trigger(const TsulinkCancel *c);
@@ -111,6 +114,9 @@ int32_t tsulink_node_file_path(const TsulinkNode *n, const char *hash, char **ou
 int32_t tsulink_node_file_has(const TsulinkNode *n, const char *hash, int32_t *out_has);
 int32_t tsulink_node_file_export(const TsulinkNode *n, const char *hash, const char *dest_path);
 int32_t tsulink_node_devices(const TsulinkNode *n, char **out_json);
+int32_t tsulink_node_rotate_identity(const TsulinkNode *n, uint8_t **out_cert, size_t *out_cert_len,
+                                     uint8_t **out_key, size_t *out_key_len);
+int32_t tsulink_node_key_rotations(const TsulinkNode *n, char **out_json); /* [{fingerprint,replaced_by,alias,at}] */
 int32_t tsulink_node_remove_device(const TsulinkNode *n, const char *fingerprint, int32_t *removed);
 int32_t tsulink_node_set_device_access(const TsulinkNode *n, const char *fingerprint, const char *access_json, int32_t *found);
 int32_t tsulink_node_prune_stale_devices(const TsulinkNode *n, uint64_t *out_count);

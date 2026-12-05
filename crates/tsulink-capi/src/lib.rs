@@ -330,6 +330,52 @@ pub unsafe extern "C" fn tsulink_identity_generate(
     })
 }
 
+/// Thay khoá danh tính `cert`/`key` (ADR-0010): ra danh tính MỚI (khối chứng thư = đầu cuối + chứng thư thay khoá, khoá
+/// PKCS#8). Danh tính vào không đổi. App lưu danh tính mới vào kho khoá hệ điều hành TRƯỚC khi dùng. Khối vào sai ⇒ `Identity`.
+///
+/// # Safety
+/// Mảng vào hợp lệ; bốn con trỏ ra ghi được.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tsulink_identity_rotate(
+    cert: *const u8,
+    cert_len: usize,
+    key: *const u8,
+    key_len: usize,
+    out_cert: *mut *mut u8,
+    out_cert_len: *mut usize,
+    out_key: *mut *mut u8,
+    out_key_len: *mut usize,
+) -> i32 {
+    guard(|| {
+        // SAFETY: hợp đồng.
+        let (cert, key) = unsafe { (bytes(cert, cert_len, "cert")?, bytes(key, key_len, "key")?) };
+        let id = DeviceIdentity::from_der(cert, key)?.rotate()?;
+        // SAFETY: chuyển tiếp hợp đồng.
+        unsafe { put_identity(&id, out_cert, out_cert_len, out_key, out_key_len) }
+    })
+}
+
+/// Ghi danh tính ra bốn con trỏ của app.
+///
+/// # Safety
+/// Bốn con trỏ ghi được.
+unsafe fn put_identity(
+    id: &DeviceIdentity,
+    cert: *mut *mut u8,
+    cert_len: *mut usize,
+    key: *mut *mut u8,
+    key_len: *mut usize,
+) -> Result<(), Error> {
+    if key.is_null() || key_len.is_null() {
+        return Err(Error::InvalidInput("con trỏ kết quả"));
+    }
+    // SAFETY: chuyển tiếp hợp đồng.
+    unsafe {
+        put_bytes(cert, cert_len, Some(id.cert_der().to_vec()))?;
+        put_bytes(key, key_len, Some(id.key_pkcs8_der().to_vec()))
+    }
+}
+
 /// Địa chỉ mạng nội bộ của máy này, mảng JSON chuỗi.
 ///
 /// # Safety
@@ -765,6 +811,46 @@ pub unsafe extern "C" fn tsulink_node_devices(n: *const TsulinkNode, out: *mut *
         let n = unsafe { handle(n, "node")? };
         // SAFETY: hợp đồng.
         unsafe { put_str(out, json(&n.0.devices())?) }
+    })
+}
+
+/// Thay khoá CỦA MÁY NÀY (ADR-0010 mục 5): ra danh tính mới như [`tsulink_identity_rotate`]; nút đang mở KHÔNG đổi. App lưu
+/// danh tính mới TRƯỚC, rồi đóng nút và mở lại bằng nó.
+///
+/// # Safety
+/// `n` còn sống; bốn con trỏ ra ghi được.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tsulink_node_rotate_identity(
+    n: *const TsulinkNode,
+    out_cert: *mut *mut u8,
+    out_cert_len: *mut usize,
+    out_key: *mut *mut u8,
+    out_key_len: *mut usize,
+) -> i32 {
+    guard(|| {
+        // SAFETY: hợp đồng.
+        let n = unsafe { handle(n, "node")? };
+        let id = n.0.rotate_identity()?;
+        // SAFETY: chuyển tiếp hợp đồng.
+        unsafe { put_identity(&id, out_cert, out_cert_len, out_key, out_key_len) }
+    })
+}
+
+/// Nhật ký thiết bị đã ghép đôi đổi khoá (mới nhất trước), mảng JSON `{fingerprint,replaced_by,alias,at}` - `fingerprint` cũ,
+/// `replaced_by` mới, `at` giây Unix. App hiện cho người dùng mỗi lần một thiết bị đổi khoá (`LOCAL_SYNC.md` mục 2).
+///
+/// # Safety
+/// `n` còn sống; `out` ghi được.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tsulink_node_key_rotations(
+    n: *const TsulinkNode,
+    out: *mut *mut c_char,
+) -> i32 {
+    guard(|| {
+        // SAFETY: hợp đồng.
+        let n = unsafe { handle(n, "node")? };
+        // SAFETY: hợp đồng.
+        unsafe { put_str(out, json(&n.0.key_rotations())?) }
     })
 }
 
