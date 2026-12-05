@@ -1126,6 +1126,68 @@ mod tests {
         }
     }
 
+    /// `LOCAL_SYNC.md` mục 10 (thay khoá): tắt giữa lúc chuyển ⇒ hoặc còn nguyên vân tay cũ, hoặc đã chuyển xong - cả kho rõ
+    /// lẫn kho mã hoá. Tắt trước khi đổi tên = tệp `.tmp` dở/đủ nằm cạnh tệp cũ; ghi hỏng ⇒ bản trong bộ nhớ không đổi.
+    #[test]
+    fn tat_giua_luc_chuyen_thay_khoa_ca_hai_kho() {
+        let (a, b) = ("A".repeat(64), "B".repeat(64));
+        for sealed in [false, true] {
+            let d = tmp("chuyen");
+            let v = sealed.then(|| vault_in(&d).0);
+            let open = || match &v {
+                Some(v) => FileDeviceStore::open_sealed(&d, v.clone()).unwrap(),
+                None => FileDeviceStore::open(&d).unwrap(),
+            };
+            let name = if sealed { DEVICES_SEALED } else { DEVICES };
+            let p = d.join(name);
+            let tmp_p = d.join(format!("{name}.tmp"));
+            let mut ro = dev('A');
+            ro.access = crate::devices::Access::ReadOnly;
+            open().upsert(ro.clone()).unwrap();
+            let before = fs::read(&p).unwrap();
+            open().replace(&a, &b, 9).unwrap().then_some(()).unwrap();
+            let after = fs::read(&p).unwrap();
+            let old_state = |s: &FileDeviceStore| {
+                s.get(&a) == Some(ro.clone()) && s.get(&b).is_none() && !s.is_retired(&a)
+            };
+            let new_state = |s: &FileDeviceStore| {
+                s.get(&a).is_none()
+                    && s.is_retired(&a)
+                    && s.get(&b).is_some_and(|n| {
+                        n.alias == ro.alias && n.paired_at == ro.paired_at && n.access == ro.access
+                    })
+            };
+            // Tắt trước khi đổi tên: tệp tạm dở hoặc đủ ⇒ vẫn trạng thái cũ, và chuyển lại được.
+            for cut in [0, after.len() / 2, after.len()] {
+                fs::write(&p, &before).unwrap();
+                fs::write(&tmp_p, &after[..cut]).unwrap();
+                let s = open();
+                assert!(old_state(&s), "cắt {cut} (kho mã hoá: {sealed})");
+                assert!(s.replace(&a, &b, 9).unwrap());
+                assert!(
+                    new_state(&open()),
+                    "chuyển lại sau tắt (kho mã hoá: {sealed})"
+                );
+                assert!(!tmp_p.exists());
+            }
+            // Tắt sau khi đổi tên ⇒ đã chuyển xong.
+            fs::write(&p, &after).unwrap();
+            assert!(new_state(&open()));
+            // Ghi hỏng (không tạo được tệp tạm) ⇒ lỗi, bộ nhớ lẫn đĩa giữ trạng thái cũ.
+            fs::write(&p, &before).unwrap();
+            let s = open();
+            fs::create_dir(&tmp_p).unwrap();
+            assert!(s.replace(&a, &b, 9).is_err());
+            assert!(
+                old_state(&s),
+                "bộ nhớ không đổi khi ghi hỏng (kho mã hoá: {sealed})"
+            );
+            fs::remove_dir(&tmp_p).unwrap();
+            assert!(old_state(&open()));
+            fs::remove_dir_all(&d).unwrap();
+        }
+    }
+
     #[test]
     fn danh_sach_thiet_bi_ma_hoa_bat_chen_van_tay_va_trao_tep() {
         let d = tmp("ma-tb");
