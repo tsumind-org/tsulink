@@ -272,15 +272,18 @@ impl<S: RowStore> Replica<S> {
 
     /// Gộp một phiên bản từ máy khác. Trả `true` nếu phiên bản này thắng và được ghi; `false` nếu đã có phiên bản
     /// bằng hoặc mới hơn (gộp lặp lại không đổi gì). `Err(ClockSkew)` nếu mốc nhanh quá [`super::hlc::MAX_DRIFT_MS`].
+    ///
+    /// Phiên bản không mới hơn phiên bản đang có bị bỏ qua TRƯỚC khi kiểm lệch giờ: không ghi gì thì không có gì để chặn,
+    /// và máy vừa chỉnh đồng hồ lùi lại không bị kẹt khi máy kia gửi trả chính phiên bản nó đã ghi lúc giờ còn sai.
     pub fn merge(&self, row: Row, now_ms: u64) -> Result<bool, Error> {
-        self.clock().observe(&row.hlc, now_ms)?;
-        match self.store.get(&row.table, &row.key) {
-            Some(cur) if cur.hlc >= row.hlc => Ok(false),
-            _ => {
-                self.store.put(row)?;
-                Ok(true)
-            }
+        if let Some(cur) = self.store.get(&row.table, &row.key)
+            && cur.hlc >= row.hlc
+        {
+            return Ok(false);
         }
+        self.clock().observe(&row.hlc, now_ms)?;
+        self.store.put(row)?;
+        Ok(true)
     }
 
     /// Xoá hẳn bia mộ quá [`TOMBSTONE_TTL_MS`]; trả số bản ghi đã xoá.

@@ -563,3 +563,6 @@ pub async fn run<S: AsyncRead + AsyncWrite + Unpin, R: RowStore>(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod bad_net_tests;

@@ -63,8 +63,9 @@ job CI `Fuzz`, `cargo audit`; job `flutter-app` (Linux) giữ; thẻ `v0.8.1`. P
 - [x] App thử thật `bindings/dart/example` (Android + Windows) + bảng kiểm `docs/THU_THAT.md`; CI xuất APK + bản
       Windows làm artifact; plugin khai quyền `INTERNET` (thiếu ⇒ bản release Android hỏng mạng) (02/12/2026)
 - [ ] Test mục 10 `LOCAL_SYNC.md` trên thiết bị thật Android ↔ Windows (👤 cầm hai máy, chạy theo `docs/THU_THAT.md`)
-- [ ] `tsumind-ui-flutter` màn "Đồng bộ thiết bị" dùng `bindings/dart` (việc của repo đó) - phiếu
-      `20261202-TL3` đã giao 02/12/2026
+- [x] `tsumind-ui-flutter` màn "Đồng bộ thiết bị" dùng `bindings/dart` (việc của repo đó) - phiếu
+      `20261202-TL3` xong 05/12/2026: `tsumind_ui` v0.15.0 (`TsuLinkSyncScreen`, gói con `tsumind_ui_link` bọc tsulink v0.11.0;
+      nâng lên v0.12.0 ở TL4 bên đó)
 - [x] Ghi/đọc `.tsubak` theo luồng + tiến độ/huỷ (qulythuchi), .NET bọc `tsubak` - tách thành Phase P7 (xong, v0.9.0)
 - [x] CI dựng thử nền tảng GĐ1 cho plugin: `flutter build apk` app tối giản - job `flutter-apk` (02/12/2026)
 - [x] CI dựng thử Windows: repo Public ⇒ runner `windows-2025` 0 đồng - job `flutter-windows` dựng app thử (02/12/2026)
@@ -171,9 +172,24 @@ Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, .NET smoke + Dart
 - [ ] Vector `conformance/rotation-vector-1`, fuzz bộ đọc phần mở rộng, ràng buộc C ABI/.NET/Dart, mã lỗi chỉ thêm
 - [ ] ADR-0010 → Chấp nhận
 
-## Phase N3-N6 (phiếu DP-0007 mục 2 - chi tiết ở phiếu, chép vào đây khi mở từng Phase)
+## Phase N3 - kiểm chứng và chuỗi cung ứng (phiếu DP-0007 N3)
 
-- [ ] N3 `proptest`, mạng xấu, fuzz B4/B8/B9, `cargo deny`, độ phủ, semver, Miri
+- [x] `proptest` cho HLC + LWW: tick đơn điệu, gộp giao hoán/kết hợp/lặp lại không đổi, nhiều máy gộp theo thứ tự ngẫu nhiên luôn hội tụ
+- [x] Mạng xấu: phiên đứt ở mọi điểm (luồng cắt sau N byte), kho lỗi khi ghi (đầy đĩa), tắt app khi đang ghi (tệp dở), đồng hồ lệch -
+      không trường hợp nào mất dữ liệu cục bộ, lượt sau đồng bộ đủ (05/12/2026: `src/prop_tests.rs`, `sync/bad_net_tests.rs`;
+      sửa kèm `Replica::merge` kẹt `ClockSkew` với phiên bản đã có sau khi chỉnh giờ)
+- [ ] Fuzz B4 (tin ghép đôi), B8 (kho rõ + kho mã hoá trên đĩa), B9 (biên C ABI); fuzz dài theo lịch (workflow hằng tuần)
+- [ ] `cargo deny` (giấy phép, nguồn, trùng, cảnh báo) + job CI
+- [ ] Độ phủ test có ngưỡng (`cargo-llvm-cov`, ghim phiên bản) + job CI
+- [ ] `cargo-semver-checks` so thẻ phát hành gần nhất + job CI
+- [ ] Miri cho phần thuần (HLC, LWW, khung, SAS, ghép đôi, `tsubak` không mật mã nặng) + job CI
+- [ ] C3 (SBOM + chứng thực): chưa áp dụng - chưa phát hành gói nhị phân (ghi rõ điều kiện ở "Kế hoạch huy hiệu")
+
+Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, `cargo deny check`, độ phủ ≥ ngưỡng, semver-checks, Miri, fuzz 45 giây mỗi
+đích mới sạch; CI xanh.
+
+## Phase N4-N6 (phiếu DP-0007 mục 2 - chi tiết ở phiếu, chép vào đây khi mở từng Phase)
+
 - [ ] N4 bộ đo rồi tối ưu theo số đo
 - [ ] N5 tính năng app cần (hỏi `sound-db`, `tsutmylink` trước)
 - [ ] N6 tài liệu tích hợp, điều kiện `1.0.0`
