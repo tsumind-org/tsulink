@@ -90,6 +90,51 @@ using (var b = TsulinkNode.Open(Path.Combine(root, "b"), "qulythuchi", "Máy B",
         Check(b.Devices().Single().Access?.Tables?.SequenceEqual(["chi"]) == true, "quyền: lưu bảng giới hạn");
     }
 }
+// ---- Thay khoá thiết bị (ADR-0010): B đổi khoá, mở lại; A nối tới vân tay cũ, chuyển sang vân tay mới, giữ quyền.
+{
+    var id0 = DeviceIdentity.Generate();
+    var id1 = id0.Rotate();
+    Check(id1.CertDer.Length > id0.CertDer.Length && !id1.KeyPkcs8Der.SequenceEqual(id0.KeyPkcs8Der), "thay khoá: danh tính mới");
+    try { new DeviceIdentity(id1.CertDer, id0.KeyPkcs8Der).Rotate(); Check(false, "thay khoá: khoá lệch"); }
+    catch (TsulinkException e) { Check(e.Code == TsulinkError.Identity, "thay khoá: khoá lệch chứng thư ⇒ Identity"); }
+    if (ip is not null)
+    {
+        var dirB = Path.Combine(root, "rb");
+        using var a = TsulinkNode.Open(Path.Combine(root, "ra"), "qulythuchi", "Máy A", 2, DeviceIdentity.Generate());
+        var b = TsulinkNode.Open(dirB, "qulythuchi", "Máy B", 2, id0);
+        using (var host = a.OpenPairingHost())
+        {
+            var accept = host.AcceptSasAsync(TimeSpan.FromSeconds(30));
+            using var sb = await b.JoinSasAsync($"{ip}:{host.Port}");
+            using var sa = await accept;
+            var fa = sa.FinishAsync(true);
+            await sb.FinishAsync(true);
+            await fa;
+        }
+        var oldFp = b.Fingerprint;
+        Check(a.SetDeviceAccess(oldFp, DeviceAccess.ReadOnly), "thay khoá: A đặt B chỉ đọc");
+        var idNew = b.RotateIdentity();
+        Check(b.Fingerprint == oldFp, "thay khoá: nút đang mở không đổi");
+        b.Dispose();
+        b = TsulinkNode.Open(dirB, "qulythuchi", "Máy B", 2, idNew);
+        try
+        {
+            Check(b.Fingerprint != oldFp, "thay khoá: mở lại bằng vân tay mới");
+            using var l = b.Listen();
+            var served = l.ServeOneAsync();
+            await a.SyncWithAsync(oldFp, $"{ip}:{l.Port}", []);
+            await served;
+            var dev = a.Devices().Single();
+            Check(dev.Fingerprint == b.Fingerprint && dev.Alias == "Máy B" && dev.Access?.Mode == "read_only",
+                "thay khoá: A chuyển sang vân tay mới, giữ tên + quyền");
+            var log = a.KeyRotations();
+            Check(log.Length == 1 && log[0].Fingerprint == oldFp && log[0].ReplacedBy == b.Fingerprint && log[0].At > 0,
+                "thay khoá: nhật ký đổi khoá");
+            Check(b.KeyRotations().Length == 0, "thay khoá: máy tự đổi khoá không ghi nhật ký thiết bị");
+        }
+        finally { b.Dispose(); }
+    }
+}
 // ---- Kho mã hoá (ADR-0007): mở bằng khoá, tệp nhập/xuất, chặn mở không khoá / sai khoá.
 {
     var dir = Path.Combine(root, "kho-ma");

@@ -9,7 +9,7 @@
 //! Ghi nguyên tử = ghi tệp tạm, `fsync`, đổi tên, `fsync` thư mục (Unix).
 
 use crate::Error;
-use crate::devices::{DeviceStore, PairedDevice};
+use crate::devices::{DeviceState, DeviceStore, PairedDevice, RetiredDevice};
 use crate::sync::automerge::AutoCommit;
 use crate::sync::hlc::Hlc;
 use crate::sync::table::{Cursor, Row, RowStore};
@@ -483,7 +483,7 @@ impl RowStore for FileRowStore {
 pub struct FileDeviceStore {
     path: PathBuf,
     codec: Codec,
-    mem: Mutex<BTreeMap<String, PairedDevice>>,
+    mem: Mutex<DeviceState>,
 }
 
 impl FileDeviceStore {
@@ -516,56 +516,74 @@ impl FileDeviceStore {
                 (path, b)
             }
         };
-        let list: Vec<PairedDevice> = match bytes {
-            Some(b) => serde_json::from_slice(&b).map_err(|_| Error::Corrupt("devices"))?,
-            None => Vec::new(),
+        let state = match bytes {
+            Some(b) => DeviceState::from_json(&b)?,
+            None => DeviceState::default(),
         };
         Ok(Self {
             path,
             codec,
-            mem: Mutex::new(
-                list.into_iter()
-                    .map(|d| (d.fingerprint.clone(), d))
-                    .collect(),
-            ),
+            mem: Mutex::new(state),
         })
     }
 
-    fn save(&self, m: &BTreeMap<String, PairedDevice>) -> Result<(), Error> {
-        let list: Vec<_> = m.values().collect();
-        let b = serde_json::to_vec_pretty(&list).map_err(|_| Error::Corrupt("devices"))?;
+    fn save(&self, st: &DeviceState) -> Result<(), Error> {
+        let b = st.to_json()?;
         match &self.codec {
             Codec::Plain => write_atomic(&self.path, &b),
             Codec::Sealed(v) => v.write_small(&self.path, DEVICES_SEALED, &b),
         }
     }
+
+    /// Sửa trên bản sao, ghi bền vững MỘT lần, rồi mới thay bản trong bộ nhớ. `f` trả `false` ⇒ không ghi.
+    fn update(&self, f: impl FnOnce(&mut DeviceState) -> bool) -> Result<bool, Error> {
+        let mut m = self.mem.lock().unwrap_or_else(|e| e.into_inner());
+        let mut next = m.clone();
+        if !f(&mut next) {
+            return Ok(false);
+        }
+        self.save(&next)?;
+        *m = next;
+        Ok(true)
+    }
+
+    fn state(&self) -> std::sync::MutexGuard<'_, DeviceState> {
+        self.mem.lock().unwrap_or_else(|e| e.into_inner())
+    }
 }
 
 impl DeviceStore for FileDeviceStore {
     fn list(&self) -> Vec<PairedDevice> {
-        let m = self.mem.lock().unwrap_or_else(|e| e.into_inner());
-        m.values().cloned().collect()
+        self.state().devices.values().cloned().collect()
+    }
+
+    fn get(&self, fingerprint: &str) -> Option<PairedDevice> {
+        self.state().devices.get(fingerprint).cloned()
     }
 
     fn upsert(&self, device: PairedDevice) -> Result<(), Error> {
-        let mut m = self.mem.lock().unwrap_or_else(|e| e.into_inner());
-        let mut next = m.clone();
-        next.insert(device.fingerprint.clone(), device);
-        self.save(&next)?;
-        *m = next;
-        Ok(())
+        self.update(|st| {
+            st.upsert(device);
+            true
+        })
+        .map(|_| ())
     }
 
     fn remove(&self, fingerprint: &str) -> Result<bool, Error> {
-        let mut m = self.mem.lock().unwrap_or_else(|e| e.into_inner());
-        if !m.contains_key(fingerprint) {
-            return Ok(false);
-        }
-        let mut next = m.clone();
-        next.remove(fingerprint);
-        self.save(&next)?;
-        *m = next;
-        Ok(true)
+        let now = crate::devices::unix_now();
+        self.update(|st| st.remove(fingerprint, now))
+    }
+
+    fn retired(&self) -> Vec<RetiredDevice> {
+        self.state().retired.clone()
+    }
+
+    fn is_retired(&self, fingerprint: &str) -> bool {
+        self.state().is_retired(fingerprint)
+    }
+
+    fn replace(&self, old: &str, new: &str, now: u64) -> Result<bool, Error> {
+        self.update(|st| st.replace(old, new, now))
     }
 }
 
@@ -1105,6 +1123,68 @@ mod tests {
             let s = open();
             assert_eq!(s.changes_after(0, 10).len(), 2, "viết gọn giữ bản sống");
             fs::remove_dir_all(d).unwrap();
+        }
+    }
+
+    /// `LOCAL_SYNC.md` mục 10 (thay khoá): tắt giữa lúc chuyển ⇒ hoặc còn nguyên vân tay cũ, hoặc đã chuyển xong - cả kho rõ
+    /// lẫn kho mã hoá. Tắt trước khi đổi tên = tệp `.tmp` dở/đủ nằm cạnh tệp cũ; ghi hỏng ⇒ bản trong bộ nhớ không đổi.
+    #[test]
+    fn tat_giua_luc_chuyen_thay_khoa_ca_hai_kho() {
+        let (a, b) = ("A".repeat(64), "B".repeat(64));
+        for sealed in [false, true] {
+            let d = tmp("chuyen");
+            let v = sealed.then(|| vault_in(&d).0);
+            let open = || match &v {
+                Some(v) => FileDeviceStore::open_sealed(&d, v.clone()).unwrap(),
+                None => FileDeviceStore::open(&d).unwrap(),
+            };
+            let name = if sealed { DEVICES_SEALED } else { DEVICES };
+            let p = d.join(name);
+            let tmp_p = d.join(format!("{name}.tmp"));
+            let mut ro = dev('A');
+            ro.access = crate::devices::Access::ReadOnly;
+            open().upsert(ro.clone()).unwrap();
+            let before = fs::read(&p).unwrap();
+            open().replace(&a, &b, 9).unwrap().then_some(()).unwrap();
+            let after = fs::read(&p).unwrap();
+            let old_state = |s: &FileDeviceStore| {
+                s.get(&a) == Some(ro.clone()) && s.get(&b).is_none() && !s.is_retired(&a)
+            };
+            let new_state = |s: &FileDeviceStore| {
+                s.get(&a).is_none()
+                    && s.is_retired(&a)
+                    && s.get(&b).is_some_and(|n| {
+                        n.alias == ro.alias && n.paired_at == ro.paired_at && n.access == ro.access
+                    })
+            };
+            // Tắt trước khi đổi tên: tệp tạm dở hoặc đủ ⇒ vẫn trạng thái cũ, và chuyển lại được.
+            for cut in [0, after.len() / 2, after.len()] {
+                fs::write(&p, &before).unwrap();
+                fs::write(&tmp_p, &after[..cut]).unwrap();
+                let s = open();
+                assert!(old_state(&s), "cắt {cut} (kho mã hoá: {sealed})");
+                assert!(s.replace(&a, &b, 9).unwrap());
+                assert!(
+                    new_state(&open()),
+                    "chuyển lại sau tắt (kho mã hoá: {sealed})"
+                );
+                assert!(!tmp_p.exists());
+            }
+            // Tắt sau khi đổi tên ⇒ đã chuyển xong.
+            fs::write(&p, &after).unwrap();
+            assert!(new_state(&open()));
+            // Ghi hỏng (không tạo được tệp tạm) ⇒ lỗi, bộ nhớ lẫn đĩa giữ trạng thái cũ.
+            fs::write(&p, &before).unwrap();
+            let s = open();
+            fs::create_dir(&tmp_p).unwrap();
+            assert!(s.replace(&a, &b, 9).is_err());
+            assert!(
+                old_state(&s),
+                "bộ nhớ không đổi khi ghi hỏng (kho mã hoá: {sealed})"
+            );
+            fs::remove_dir(&tmp_p).unwrap();
+            assert!(old_state(&open()));
+            fs::remove_dir_all(&d).unwrap();
         }
     }
 

@@ -38,6 +38,12 @@ const SCHEMES: [SignatureScheme; 2] = [
 pub trait PeerPins: Send + Sync + fmt::Debug {
     /// `true` nếu vân tay (hex chữ HOA) thuộc một thiết bị đã ghép đôi.
     fn is_paired(&self, fingerprint: &str) -> bool;
+
+    /// `true` nếu vân tay đã bị thay (thay khoá, ADR-0010) hoặc đã gỡ - không bao giờ được làm gốc hay đích của chuỗi thay
+    /// khoá. Mặc định `false` (bộ ghim không giữ danh sách này).
+    fn is_retired(&self, _fingerprint: &str) -> bool {
+        false
+    }
 }
 
 /// Bộ ghim trong bộ nhớ, sửa được khi đang chạy (thêm sau ghép đôi, gỡ khi người dùng xoá thiết bị).
@@ -107,8 +113,12 @@ fn key_der(id: &DeviceIdentity) -> PrivateKeyDer<'static> {
     PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(id.key_pkcs8_der().to_vec()))
 }
 
+/// Chứng thư trình trong TLS: đầu cuối, rồi chứng thư thay khoá nếu có (ADR-0010 sửa đổi 1).
 fn cert_chain(id: &DeviceIdentity) -> Vec<CertificateDer<'static>> {
-    vec![CertificateDer::from(id.cert_der().to_vec())]
+    std::iter::once(id.end_entity_der())
+        .chain(id.rotation_cert_der())
+        .map(|c| CertificateDer::from(c.to_vec()))
+        .collect()
 }
 
 /// Dựng khoá ký + chứng thư và kiểm khoá khớp chứng thư.
@@ -128,6 +138,18 @@ fn tls12_refused() -> rustls::Error {
 
 fn rejected() -> rustls::Error {
     rustls::Error::InvalidCertificate(CertificateError::ApplicationVerificationFailure)
+}
+
+/// Chứng thư chưa ghim nhưng mang lời thay khoá hợp lệ từ một vân tay đang ghim (ADR-0010)?
+fn rotated(
+    end_entity: &CertificateDer<'_>,
+    intermediates: &[CertificateDer<'_>],
+    pins: &dyn PeerPins,
+    expected_root: Option<&str>,
+    now: UnixTime,
+) -> bool {
+    let others: Vec<&[u8]> = intermediates.iter().map(|c| c.as_ref()).collect();
+    crate::rotation::verify(end_entity, &others, pins, expected_root, now.as_secs()).is_some()
 }
 
 /// Kiểm chứng thư máy khách: bắt buộc có, vân tay phải thuộc [`PeerPins`].
@@ -159,14 +181,17 @@ impl ClientCertVerifier for PinnedClientVerifier {
     fn verify_client_cert(
         &self,
         end_entity: &CertificateDer<'_>,
-        _intermediates: &[CertificateDer<'_>],
-        _now: UnixTime,
+        intermediates: &[CertificateDer<'_>],
+        now: UnixTime,
     ) -> Result<ClientCertVerified, rustls::Error> {
-        if self
-            .pins
-            .as_ref()
-            .is_none_or(|p| p.is_paired(&fingerprint_of(end_entity)))
-        {
+        let ok = match &self.pins {
+            None => true,
+            Some(p) => {
+                p.is_paired(&fingerprint_of(end_entity))
+                    || rotated(end_entity, intermediates, p.as_ref(), None, now)
+            }
+        };
+        if ok {
             Ok(ClientCertVerified::assertion())
         } else {
             Err(rejected())
@@ -200,6 +225,8 @@ impl ClientCertVerifier for PinnedClientVerifier {
 struct PinnedServerVerifier {
     /// `None` = so mã số (chưa biết vân tay bên kia; xác thực bằng mã 6 chữ số).
     expected: Option<String>,
+    /// Có ⇒ nhận lời thay khoá hợp lệ từ `expected` (ADR-0010); `None` ⇒ chỉ đúng vân tay đã ghim.
+    pins: Option<Arc<dyn PeerPins>>,
     algs: WebPkiSupportedAlgorithms,
 }
 
@@ -215,16 +242,21 @@ impl ServerCertVerifier for PinnedServerVerifier {
     fn verify_server_cert(
         &self,
         end_entity: &CertificateDer<'_>,
-        _intermediates: &[CertificateDer<'_>],
+        intermediates: &[CertificateDer<'_>],
         _server_name: &ServerName<'_>,
         _ocsp: &[u8],
-        _now: UnixTime,
+        now: UnixTime,
     ) -> Result<ServerCertVerified, rustls::Error> {
-        if self
-            .expected
-            .as_ref()
-            .is_none_or(|e| *e == fingerprint_of(end_entity))
-        {
+        let ok = match (&self.expected, &self.pins) {
+            (None, _) => true,
+            (Some(e), pins) => {
+                *e == fingerprint_of(end_entity)
+                    || pins.as_ref().is_some_and(|p| {
+                        rotated(end_entity, intermediates, p.as_ref(), Some(e), now)
+                    })
+            }
+        };
+        if ok {
             Ok(ServerCertVerified::assertion())
         } else {
             Err(rejected())
@@ -326,7 +358,19 @@ pub fn client_config(
     if !crate::is_valid_fingerprint(expected_fp) {
         return Err(Error::BadFingerprint);
     }
-    build_client(identity, Some(expected_fp.to_owned()), ALPN)
+    build_client(identity, Some(expected_fp.to_owned()), None, ALPN)
+}
+
+/// Như [`client_config`], thêm nhận lời thay khoá hợp lệ của `expected_fp` (ADR-0010) theo bộ ghim `pins`.
+pub fn client_config_rotating(
+    identity: &DeviceIdentity,
+    expected_fp: &str,
+    pins: Arc<dyn PeerPins>,
+) -> Result<Arc<ClientConfig>, Error> {
+    if !crate::is_valid_fingerprint(expected_fp) {
+        return Err(Error::BadFingerprint);
+    }
+    build_client(identity, Some(expected_fp.to_owned()), Some(pins), ALPN)
 }
 
 /// Cấu hình máy khách của phiên ghép đôi: ghim `expected` (mã QR) hoặc nhận mọi máy chủ (`None`, so mã số).
@@ -337,25 +381,28 @@ pub(crate) fn pairing_client_config(
     if expected.is_some_and(|e| !crate::is_valid_fingerprint(e)) {
         return Err(Error::BadFingerprint);
     }
-    build_client(identity, expected.map(str::to_owned), ALPN_PAIR)
+    build_client(identity, expected.map(str::to_owned), None, ALPN_PAIR)
 }
 
 fn build_client(
     identity: &DeviceIdentity,
     expected: Option<String>,
+    pins: Option<Arc<dyn PeerPins>>,
     alpn: &[u8],
 ) -> Result<Arc<ClientConfig>, Error> {
-    build_client_with(provider(), identity, expected, alpn)
+    build_client_with(provider(), identity, expected, pins, alpn)
 }
 
 fn build_client_with(
     provider: Arc<CryptoProvider>,
     identity: &DeviceIdentity,
     expected: Option<String>,
+    pins: Option<Arc<dyn PeerPins>>,
     alpn: &[u8],
 ) -> Result<Arc<ClientConfig>, Error> {
     let verifier = Arc::new(PinnedServerVerifier {
         expected,
+        pins,
         algs: algorithms(),
     });
     let mut cfg = ClientConfig::builder_with_provider(provider)
@@ -374,6 +421,53 @@ fn build_client_with(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `LOCAL_SYNC.md` v1.2.0: vân tay đầu cuối ĐÃ ghim ⇒ không phân tích chứng thư thứ hai - hỏng vẫn nối; chưa ghim ⇒ từ chối.
+    #[test]
+    fn da_ghim_bo_qua_chung_thu_thu_hai_hong() {
+        let a0 = DeviceIdentity::generate().unwrap();
+        let a1 = a0.rotate().unwrap();
+        let ee = CertificateDer::from(a1.end_entity_der().to_vec());
+        let junk = [
+            CertificateDer::from(vec![0x30, 0x80, 0xde, 0xad]),
+            CertificateDer::from(vec![0u8; crate::rotation::MAX_ROTATION_CERT_LEN + 1]),
+        ];
+        let now = UnixTime::now();
+        let name = ServerName::try_from("127.0.0.1").unwrap();
+        for pinned in [true, false] {
+            let pins: Arc<dyn PeerPins> = Arc::new(PinSet::new(if pinned {
+                vec![a1.fingerprint().to_owned()]
+            } else {
+                vec![a0.fingerprint().to_owned()]
+            }));
+            let client = PinnedClientVerifier {
+                pins: Some(pins.clone()),
+                algs: algorithms(),
+            };
+            let server = PinnedServerVerifier {
+                expected: Some(
+                    if pinned {
+                        a1.fingerprint()
+                    } else {
+                        a0.fingerprint()
+                    }
+                    .to_owned(),
+                ),
+                pins: Some(pins),
+                algs: algorithms(),
+            };
+            for j in &junk {
+                let others = std::slice::from_ref(j);
+                assert_eq!(client.verify_client_cert(&ee, others, now).is_ok(), pinned);
+                assert_eq!(
+                    server
+                        .verify_server_cert(&ee, others, &name, &[], now)
+                        .is_ok(),
+                    pinned
+                );
+            }
+        }
+    }
 
     #[test]
     fn bo_ghim_bo_qua_van_tay_sai_khuon() {
@@ -459,7 +553,8 @@ mod tests {
         let b = DeviceIdentity::generate().unwrap();
         // Máy chủ mới, máy khách cũ.
         let s = server_config(&a, Arc::new(PinSet::new([b.fingerprint()]))).unwrap();
-        let c = build_client_with(ncc_ban_cu(), &b, Some(a.fingerprint().into()), ALPN).unwrap();
+        let c =
+            build_client_with(ncc_ban_cu(), &b, Some(a.fingerprint().into()), None, ALPN).unwrap();
         assert_eq!(bat_tay(c, s), rustls::NamedGroup::X25519);
         // Máy chủ cũ, máy khách mới: máy khách gửi sẵn key share X25519 nên không cần HRR.
         let pins: Arc<dyn PeerPins> = Arc::new(PinSet::new([a.fingerprint()]));

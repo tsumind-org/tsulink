@@ -71,13 +71,28 @@ pub fn generate_storage_key() -> R<Vec<u8>> {
     Ok(StorageKey::generate()?.as_bytes().to_vec())
 }
 
+impl From<DeviceIdentity> for LinkIdentity {
+    fn from(id: DeviceIdentity) -> Self {
+        Self {
+            cert_der: id.cert_der().to_vec(),
+            key_pkcs8_der: id.key_pkcs8_der().to_vec(),
+        }
+    }
+}
+
 /// Tạo danh tính mới (ECDSA P-256).
 pub fn generate_identity() -> R<LinkIdentity> {
-    let id = DeviceIdentity::generate()?;
-    Ok(LinkIdentity {
-        cert_der: id.cert_der().to_vec(),
-        key_pkcs8_der: id.key_pkcs8_der().to_vec(),
-    })
+    Ok(DeviceIdentity::generate()?.into())
+}
+
+/// Thay khoá (ADR-0010): trả danh tính MỚI, `identity` không đổi. Lưu danh tính mới vào kho khoá hệ điều hành TRƯỚC khi dùng;
+/// thiết bị đã ghép đôi chuyển sang vân tay mới ở lần nối kế (giữ tên, quyền, con trỏ). Danh tính vào sai ⇒ mã `Identity`.
+pub fn rotate_identity(identity: LinkIdentity) -> R<LinkIdentity> {
+    Ok(
+        DeviceIdentity::from_der(&identity.cert_der, &identity.key_pkcs8_der)?
+            .rotate()?
+            .into(),
+    )
 }
 
 /// Địa chỉ mạng nội bộ của máy này (để đưa vào QR).
@@ -111,6 +126,20 @@ impl From<tsulink::devices::PairedDevice> for LinkDevice {
             access: d.access.into(),
         }
     }
+}
+
+/// Một lần thiết bị đã ghép đôi đổi khoá (ADR-0010). App hiện cho người dùng mỗi lần một thiết bị đổi khoá (`LOCAL_SYNC.md`
+/// mục 2).
+#[derive(Debug, Clone)]
+pub struct LinkKeyRotation {
+    /// Vân tay cũ.
+    pub fingerprint: String,
+    /// Vân tay mới.
+    pub replaced_by: String,
+    /// Tên hiển thị lúc đó.
+    pub alias: String,
+    /// Lúc đổi (giây Unix).
+    pub at: i64,
 }
 
 /// Kiểu quyền GHI của một thiết bị (ADR-0008).
@@ -421,6 +450,28 @@ impl LinkNode {
     /// Thiết bị đã ghép đôi.
     pub fn devices(&self) -> Vec<LinkDevice> {
         self.0.devices().into_iter().map(Into::into).collect()
+    }
+
+    /// Nhật ký thiết bị đã ghép đôi đổi khoá, mới nhất trước.
+    pub fn key_rotations(&self) -> Vec<LinkKeyRotation> {
+        self.0
+            .key_rotations()
+            .into_iter()
+            .filter_map(|r| {
+                Some(LinkKeyRotation {
+                    replaced_by: r.replaced_by?,
+                    fingerprint: r.fingerprint,
+                    alias: r.alias,
+                    at: r.at as i64,
+                })
+            })
+            .collect()
+    }
+
+    /// Thay khoá CỦA MÁY NÀY (ADR-0010 mục 5): trả danh tính mới, nút đang mở KHÔNG đổi. Lưu danh tính mới TRƯỚC, rồi đóng nút
+    /// này và mở lại bằng nó.
+    pub fn rotate_identity(&self) -> R<LinkIdentity> {
+        Ok(self.0.rotate_identity()?.into())
     }
 
     /// Gỡ thiết bị.

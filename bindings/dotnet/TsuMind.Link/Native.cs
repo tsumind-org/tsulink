@@ -13,6 +13,7 @@ internal static unsafe partial class Native
     [LibraryImport(Lib)] internal static partial void tsulink_string_free(nint s);
     [LibraryImport(Lib)] internal static partial void tsulink_bytes_free(nint p, nuint len);
     [LibraryImport(Lib)] internal static partial int tsulink_identity_generate(out nint cert, out nuint certLen, out nint key, out nuint keyLen);
+    [LibraryImport(Lib)] internal static partial int tsulink_identity_rotate(byte* cert, nuint certLen, byte* key, nuint keyLen, out nint outCert, out nuint outCertLen, out nint outKey, out nuint outKeyLen);
     [LibraryImport(Lib)] internal static partial int tsulink_local_ips(out nint json);
     [LibraryImport(Lib)] internal static partial nint tsulink_cancel_new();
     [LibraryImport(Lib)] internal static partial void tsulink_cancel_trigger(nint c);
@@ -47,6 +48,8 @@ internal static unsafe partial class Native
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     internal static partial int tsulink_node_file_export(nint n, string hash, string destPath);
     [LibraryImport(Lib)] internal static partial int tsulink_node_devices(nint n, out nint json);
+    [LibraryImport(Lib)] internal static partial int tsulink_node_rotate_identity(nint n, out nint cert, out nuint certLen, out nint key, out nuint keyLen);
+    [LibraryImport(Lib)] internal static partial int tsulink_node_key_rotations(nint n, out nint json);
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     internal static partial int tsulink_node_remove_device(nint n, string fingerprint, out int removed);
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]

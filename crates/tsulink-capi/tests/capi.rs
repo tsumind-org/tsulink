@@ -623,3 +623,166 @@ fn kho_ma_hoa_qua_c_abi() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Lấy mảng byte ra rồi giải phóng.
+fn take_bytes(p: *mut u8, len: usize) -> Vec<u8> {
+    let v = unsafe { std::slice::from_raw_parts(p, len) }.to_vec();
+    unsafe { tsulink_bytes_free(p, len) };
+    v
+}
+
+#[test]
+fn thay_khoa_qua_c_abi_may_kia_theo_kip() {
+    // Hàm rời: thay hai lần liên tiếp, danh tính vào sai ⇒ mã `Identity`.
+    let (mut cert, mut cl, mut key, mut kl) = (null_mut(), 0, null_mut(), 0);
+    ok(unsafe { tsulink_identity_generate(&mut cert, &mut cl, &mut key, &mut kl) });
+    let (c0, k0) = (take_bytes(cert, cl), take_bytes(key, kl));
+    let (mut cert, mut cl, mut key, mut kl) = (null_mut(), 0, null_mut(), 0);
+    ok(unsafe {
+        tsulink_identity_rotate(
+            c0.as_ptr(),
+            c0.len(),
+            k0.as_ptr(),
+            k0.len(),
+            &mut cert,
+            &mut cl,
+            &mut key,
+            &mut kl,
+        )
+    });
+    let (c1, k1) = (take_bytes(cert, cl), take_bytes(key, kl));
+    assert!(c1.len() > c0.len() && k1 != k0);
+    let (mut cert, mut cl, mut key, mut kl) = (null_mut(), 0, null_mut(), 0);
+    ok(unsafe {
+        tsulink_identity_rotate(
+            c1.as_ptr(),
+            c1.len(),
+            k1.as_ptr(),
+            k1.len(),
+            &mut cert,
+            &mut cl,
+            &mut key,
+            &mut kl,
+        )
+    });
+    unsafe {
+        tsulink_bytes_free(cert, cl);
+        tsulink_bytes_free(key, kl);
+    }
+    let rc = unsafe {
+        tsulink_identity_rotate(
+            c1.as_ptr(),
+            c1.len(),
+            k0.as_ptr(),
+            k0.len(),
+            &mut cert,
+            &mut cl,
+            &mut key,
+            &mut kl,
+        )
+    };
+    assert_eq!(rc, Error::Identity.code(), "khoá không khớp chứng thư");
+    let rc = unsafe {
+        tsulink_identity_rotate(
+            c1.as_ptr(),
+            c1.len(),
+            k1.as_ptr(),
+            k1.len(),
+            &mut cert,
+            &mut cl,
+            null_mut(),
+            null_mut(),
+        )
+    };
+    assert_eq!(rc, Error::InvalidInput("").code());
+
+    // Hai máy: B thay khoá, mở lại bằng danh tính mới; A nối tới vân tay CŨ và chuyển sang vân tay mới.
+    let Some(ip) = lan_ip() else { return };
+    let (a, mut b) = (open("RA", 4), open("RB", 4));
+    let (fa, fb_old) = (fingerprint(&a), fingerprint(&b));
+    let mut host = null_mut();
+    ok(unsafe { tsulink_pairing_host_open(a.node, 0, &mut host) });
+    let mut uri = null_mut();
+    ok(unsafe { tsulink_pairing_host_qr_uri(host, c(&format!("[\"{ip}\"]")).as_ptr(), &mut uri) });
+    let uri = take(uri).unwrap();
+    let host_addr = host as usize;
+    let t = std::thread::spawn(move || {
+        let mut out = null_mut();
+        let rc = unsafe { tsulink_pairing_host_accept_qr(host_addr as *const _, null(), &mut out) };
+        (rc, take(out))
+    });
+    let mut dev = null_mut();
+    ok(unsafe { tsulink_join_qr(b.node, c(&uri).as_ptr(), null(), &mut dev) });
+    take(dev);
+    ok(t.join().unwrap().0);
+    unsafe { tsulink_pairing_host_free(host) };
+
+    let (mut cert, mut cl, mut key, mut kl) = (null_mut(), 0, null_mut(), 0);
+    ok(unsafe { tsulink_node_rotate_identity(b.node, &mut cert, &mut cl, &mut key, &mut kl) });
+    assert_eq!(fingerprint(&b), fb_old, "nút đang mở không đổi");
+    unsafe { tsulink_node_free(b.node) };
+    let cfg = serde_json::json!({
+        "data_dir": b.dir, "app": "qulythuchi", "alias": "RB", "schema_version": 4
+    })
+    .to_string();
+    ok(unsafe { tsulink_node_open(c(&cfg).as_ptr(), cert, cl, key, kl, &mut b.node) });
+    unsafe {
+        tsulink_bytes_free(cert, cl);
+        tsulink_bytes_free(key, kl);
+    }
+    let fb_new = fingerprint(&b);
+    assert_ne!(fb_new, fb_old);
+
+    let mut l = null_mut();
+    ok(unsafe { tsulink_listen(b.node, 0, &mut l) });
+    let mut port = 0u16;
+    ok(unsafe { tsulink_listener_port(l, &mut port) });
+    let l_addr = l as usize;
+    let t = std::thread::spawn(move || {
+        let mut out = null_mut();
+        let rc = unsafe {
+            tsulink_listener_serve_one(
+                l_addr as *const _,
+                null(),
+                None,
+                null_mut(),
+                null(),
+                &mut out,
+            )
+        };
+        (rc, take(out))
+    });
+    let mut rep = null_mut();
+    ok(unsafe {
+        tsulink_sync_with(
+            a.node,
+            c(&fb_old).as_ptr(),
+            c(&format!("{ip}:{port}")).as_ptr(),
+            null(),
+            None,
+            null_mut(),
+            null(),
+            &mut rep,
+        )
+    });
+    take(rep);
+    let (rc, served) = t.join().unwrap();
+    ok(rc);
+    assert!(served.unwrap().contains(&fa));
+    unsafe { tsulink_listener_free(l) };
+
+    let mut devs = null_mut();
+    ok(unsafe { tsulink_node_devices(a.node, &mut devs) });
+    let devs = take(devs).unwrap();
+    assert!(devs.contains(&fb_new) && !devs.contains(&fb_old), "{devs}");
+    let mut log = null_mut();
+    ok(unsafe { tsulink_node_key_rotations(a.node, &mut log) });
+    let log: serde_json::Value = serde_json::from_str(&take(log).unwrap()).unwrap();
+    assert_eq!(log[0]["fingerprint"], fb_old.as_str());
+    assert_eq!(log[0]["replaced_by"], fb_new.as_str());
+    assert_eq!(log[0]["alias"], "RB");
+    assert!(log[0]["at"].as_u64().unwrap() > 0);
+    let mut log = null_mut();
+    ok(unsafe { tsulink_node_key_rotations(b.node, &mut log) });
+    assert_eq!(take(log).unwrap(), "[]");
+}

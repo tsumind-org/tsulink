@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1104999164;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1230934332;
 
 // Section: executor
 
@@ -1221,6 +1221,56 @@ fn wire__crate__api__LinkNode_join_sas_impl(
         },
     )
 }
+fn wire__crate__api__LinkNode_key_rotations_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "LinkNode_key_rotations",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LinkNode>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let mut api_that_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_that_guard = api_that_guard.unwrap();
+                    let output_ok =
+                        Ok::<_, ()>(crate::api::LinkNode::key_rotations(&*api_that_guard))?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__LinkNode_listen_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1622,6 +1672,55 @@ fn wire__crate__api__LinkNode_remove_device_impl(
                     let api_that_guard = api_that_guard.unwrap();
                     let output_ok =
                         crate::api::LinkNode::remove_device(&*api_that_guard, api_fingerprint)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__LinkNode_rotate_identity_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "LinkNode_rotate_identity",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LinkNode>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::LinkError>((move || {
+                    let mut api_that_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_that_guard = api_that_guard.unwrap();
+                    let output_ok = crate::api::LinkNode::rotate_identity(&*api_that_guard)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -2580,6 +2679,39 @@ fn wire__crate__api__local_ips_impl(
         },
     )
 }
+fn wire__crate__api__rotate_identity_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "rotate_identity",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_identity = <crate::api::LinkIdentity>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::LinkError>((move || {
+                    let output_ok = crate::api::rotate_identity(api_identity)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__tsubak__tsubak_extract_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -3239,6 +3371,22 @@ impl SseDecode for crate::api::LinkIdentity {
     }
 }
 
+impl SseDecode for crate::api::LinkKeyRotation {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_fingerprint = <String>::sse_decode(deserializer);
+        let mut var_replacedBy = <String>::sse_decode(deserializer);
+        let mut var_alias = <String>::sse_decode(deserializer);
+        let mut var_at = <i64>::sse_decode(deserializer);
+        return crate::api::LinkKeyRotation {
+            fingerprint: var_fingerprint,
+            replaced_by: var_replacedBy,
+            alias: var_alias,
+            at: var_at,
+        };
+    }
+}
+
 impl SseDecode for crate::api::LinkPeer {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3316,6 +3464,18 @@ impl SseDecode for Vec<crate::api::LinkDevice> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::LinkDevice>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::LinkKeyRotation> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::LinkKeyRotation>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -3579,50 +3739,53 @@ fn pde_ffi_dispatcher_primary_impl(
         17 => wire__crate__api__LinkNode_file_path_impl(port, ptr, rust_vec_len, data_len),
         20 => wire__crate__api__LinkNode_join_qr_impl(port, ptr, rust_vec_len, data_len),
         21 => wire__crate__api__LinkNode_join_sas_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__LinkNode_listen_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__LinkNode_open_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__LinkNode_open_encrypted_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__LinkNode_open_pairing_host_impl(port, ptr, rust_vec_len, data_len),
-        26 => {
+        22 => wire__crate__api__LinkNode_key_rotations_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__LinkNode_listen_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__LinkNode_open_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__LinkNode_open_encrypted_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__LinkNode_open_pairing_host_impl(port, ptr, rust_vec_len, data_len),
+        27 => {
             wire__crate__api__LinkNode_prune_stale_devices_impl(port, ptr, rust_vec_len, data_len)
         }
-        27 => wire__crate__api__LinkNode_purge_tombstones_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__LinkNode_read_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__LinkNode_remove_device_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__LinkNode_set_device_access_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__LinkNode_start_discovery_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__LinkNode_sync_with_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__LinkNode_write_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__LinkPairingHost_accept_qr_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__LinkPairingHost_accept_sas_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__LinkPairingHost_port_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__LinkPairingHost_qr_uri_impl(port, ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__LinkSas_finish_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__conformance__conformance_derive_impl(
+        28 => wire__crate__api__LinkNode_purge_tombstones_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__LinkNode_read_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__LinkNode_remove_device_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__LinkNode_rotate_identity_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__LinkNode_set_device_access_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__LinkNode_start_discovery_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__LinkNode_sync_with_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__LinkNode_write_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__LinkPairingHost_accept_qr_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__LinkPairingHost_accept_sas_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__LinkPairingHost_port_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__LinkPairingHost_qr_uri_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__LinkSas_finish_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__conformance__conformance_derive_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        43 => wire__crate__api__conformance__conformance_stream_decrypt_impl(
+        45 => wire__crate__api__conformance__conformance_stream_decrypt_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        44 => wire__crate__api__conformance__conformance_unlock_impl(
+        46 => wire__crate__api__conformance__conformance_unlock_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        45 => wire__crate__api__generate_identity_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__generate_storage_key_impl(port, ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__init_app_impl(port, ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__tsubak__tsubak_extract_impl(port, ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__tsubak__tsubak_inspect_impl(port, ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__tsubak__tsubak_read_impl(port, ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__tsubak__tsubak_write_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__generate_identity_impl(port, ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__generate_storage_key_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__init_app_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__rotate_identity_impl(port, ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__tsubak__tsubak_extract_impl(port, ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__tsubak__tsubak_inspect_impl(port, ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__tsubak__tsubak_read_impl(port, ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__tsubak__tsubak_write_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3639,14 +3802,14 @@ fn pde_ffi_dispatcher_sync_impl(
         3 => wire__crate__api__LinkCancel_new_impl(ptr, rust_vec_len, data_len),
         18 => wire__crate__api__LinkNode_fingerprint_impl(ptr, rust_vec_len, data_len),
         19 => wire__crate__api__LinkNode_is_encrypted_impl(ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__LinkSas_code_impl(ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__LinkSas_peer_alias_impl(ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__LinkSas_peer_fingerprint_impl(ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__local_ips_impl(ptr, rust_vec_len, data_len),
-        51 => {
+        40 => wire__crate__api__LinkSas_code_impl(ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__LinkSas_peer_alias_impl(ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__LinkSas_peer_fingerprint_impl(ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__local_ips_impl(ptr, rust_vec_len, data_len),
+        54 => {
             wire__crate__api__tsubak__tsubak_min_password_length_impl(ptr, rust_vec_len, data_len)
         }
-        54 => wire__crate__api__tsulink_version_impl(ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__tsulink_version_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3865,6 +4028,26 @@ impl flutter_rust_bridge::IntoDart for crate::api::LinkIdentity {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::LinkIdentity {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::LinkIdentity> for crate::api::LinkIdentity {
     fn into_into_dart(self) -> crate::api::LinkIdentity {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::LinkKeyRotation {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.fingerprint.into_into_dart().into_dart(),
+            self.replaced_by.into_into_dart().into_dart(),
+            self.alias.into_into_dart().into_dart(),
+            self.at.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::LinkKeyRotation {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::LinkKeyRotation>
+    for crate::api::LinkKeyRotation
+{
+    fn into_into_dart(self) -> crate::api::LinkKeyRotation {
         self
     }
 }
@@ -4306,6 +4489,16 @@ impl SseEncode for crate::api::LinkIdentity {
     }
 }
 
+impl SseEncode for crate::api::LinkKeyRotation {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.fingerprint, serializer);
+        <String>::sse_encode(self.replaced_by, serializer);
+        <String>::sse_encode(self.alias, serializer);
+        <i64>::sse_encode(self.at, serializer);
+    }
+}
+
 impl SseEncode for crate::api::LinkPeer {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -4361,6 +4554,16 @@ impl SseEncode for Vec<crate::api::LinkDevice> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::LinkDevice>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::LinkKeyRotation> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::LinkKeyRotation>::sse_encode(item, serializer);
         }
     }
 }

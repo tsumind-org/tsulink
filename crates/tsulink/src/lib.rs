@@ -31,6 +31,7 @@ pub mod identity;
 mod inbound;
 pub mod node;
 pub mod pairing;
+pub mod rotation;
 pub mod sas;
 pub mod session;
 pub mod store;

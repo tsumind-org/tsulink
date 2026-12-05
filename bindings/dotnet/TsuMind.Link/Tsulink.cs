@@ -75,6 +75,12 @@ public sealed class TsulinkException(TsulinkError code, string message) : Except
 public sealed record PairedDevice(string Fingerprint, string Alias, ulong PairedAt, ulong LastSyncAt, DeviceAccess? Access = null);
 
 /// <summary>
+/// Một lần thiết bị đã ghép đôi đổi khoá (ADR-0010): <c>Fingerprint</c> cũ, <c>ReplacedBy</c> mới, <c>At</c> giây Unix. App hiện
+/// cho người dùng mỗi lần một thiết bị đổi khoá (<c>LOCAL_SYNC.md</c> mục 2).
+/// </summary>
+public sealed record KeyRotation(string Fingerprint, string ReplacedBy, string Alias, ulong At);
+
+/// <summary>
 /// Quyền GHI của một thiết bị ở máy này (ADR-0008), kiểm ở bên NHẬN. <c>Mode</c>: <c>read_write</c>, <c>read_only</c> hoặc
 /// <c>limited</c> (chỉ nhận bản ghi của <c>Tables</c> và thay đổi của tài liệu có mã trong <c>Docs</c>).
 /// </summary>
@@ -120,6 +126,7 @@ internal sealed record NodeConfigJson(string DataDir, string App, string Alias, 
 [JsonSerializable(typeof(PairedDevice))]
 [JsonSerializable(typeof(PairedDevice[]))]
 [JsonSerializable(typeof(DeviceAccess))]
+[JsonSerializable(typeof(KeyRotation[]))]
 [JsonSerializable(typeof(Change[]))]
 [JsonSerializable(typeof(SyncReport))]
 [JsonSerializable(typeof(ServedSync))]
@@ -137,6 +144,21 @@ public sealed record DeviceIdentity(byte[] CertDer, byte[] KeyPkcs8Der)
     {
         Native.Check(Native.tsulink_identity_generate(out var c, out var cl, out var k, out var kl));
         return new DeviceIdentity(Native.TakeBytes(c, cl)!, Native.TakeBytes(k, kl)!);
+    }
+
+    /// <summary>
+    /// Thay khoá (ADR-0010): trả danh tính MỚI, danh tính này không đổi. Lưu danh tính mới vào kho khoá hệ điều hành TRƯỚC khi
+    /// dùng; thiết bị đã ghép đôi chuyển sang vân tay mới ở lần nối kế (giữ tên, quyền, con trỏ).
+    /// </summary>
+    public unsafe DeviceIdentity Rotate()
+    {
+        fixed (byte* c = CertDer)
+        fixed (byte* k = KeyPkcs8Der)
+        {
+            Native.Check(Native.tsulink_identity_rotate(c, (nuint)CertDer.Length, k, (nuint)KeyPkcs8Der.Length,
+                out var oc, out var ocl, out var ok, out var okl));
+            return new DeviceIdentity(Native.TakeBytes(oc, ocl)!, Native.TakeBytes(ok, okl)!);
+        }
     }
 }
 
@@ -340,6 +362,23 @@ public sealed class TsulinkNode : NativeObject
     {
         Native.Check(Native.tsulink_node_devices(H, out var s));
         return JsonSerializer.Deserialize(Native.Take(s)!, Json.Default.PairedDeviceArray)!;
+    }
+
+    /// <summary>Nhật ký thiết bị đã ghép đôi đổi khoá, mới nhất trước.</summary>
+    public KeyRotation[] KeyRotations()
+    {
+        Native.Check(Native.tsulink_node_key_rotations(H, out var s));
+        return JsonSerializer.Deserialize(Native.Take(s)!, Json.Default.KeyRotationArray)!;
+    }
+
+    /// <summary>
+    /// Thay khoá CỦA MÁY NÀY (ADR-0010 mục 5): trả danh tính mới, nút đang mở KHÔNG đổi. Lưu danh tính mới TRƯỚC, rồi đóng nút
+    /// này và mở lại bằng nó.
+    /// </summary>
+    public DeviceIdentity RotateIdentity()
+    {
+        Native.Check(Native.tsulink_node_rotate_identity(H, out var c, out var cl, out var k, out var kl));
+        return new DeviceIdentity(Native.TakeBytes(c, cl)!, Native.TakeBytes(k, kl)!);
     }
 
     /// <summary>Gỡ thiết bị.</summary>

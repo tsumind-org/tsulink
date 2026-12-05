@@ -128,6 +128,60 @@ void main() {
     expect(acc.tables, ['chi']);
   });
 
+  test('thay khoá: máy kia chuyển sang vân tay mới, giữ tên + quyền (ADR-0010)', () async {
+    final id0 = await generateIdentity();
+    final id1 = await rotateIdentity(identity: id0);
+    expect(id1.certDer.length, greaterThan(id0.certDer.length));
+    await expectLater(
+      rotateIdentity(
+        identity: LinkIdentity(certDer: id1.certDer, keyPkcs8Der: id0.keyPkcs8Der),
+      ),
+      throwsA(isA<LinkError>().having((e) => e.code, 'code', LinkErrorCode.identity)),
+    );
+    final ip = localIps().where((i) => !i.contains(':')).firstOrNull;
+    if (ip == null) {
+      markTestSkipped('máy không có địa chỉ IPv4 mạng nội bộ');
+      return;
+    }
+    final a = await open('ra', 2);
+    Future<LinkNode> openB(LinkIdentity id) =>
+        LinkNode.open(dataDir: '${root.path}/rb', app: 'qulythuchi', alias: 'Máy rb', schemaVersion: 2, identity: id);
+    var b = await openB(id0);
+    final host = await a.openPairingHost(port: 0);
+    final uri = await host.qrUri(ips: [ip]);
+    final accepted = host.acceptQr(cancel: LinkCancel());
+    await b.joinQr(uri: uri, cancel: LinkCancel());
+    await accepted;
+    final oldFp = b.fingerprint;
+    expect(
+      await a.setDeviceAccess(
+        fingerprint: oldFp,
+        access: const LinkAccess(mode: LinkAccessMode.readOnly, tables: [], docs: []),
+      ),
+      isTrue,
+    );
+    final idNew = await b.rotateIdentity();
+    expect(b.fingerprint, oldFp, reason: 'nút đang mở không đổi');
+    b.dispose();
+    b = await openB(idNew);
+    expect(b.fingerprint, isNot(oldFp));
+    final l = await b.listen(port: 0);
+    final port = await l.port();
+    final served = l.serveOne(wanted: [], onProgress: (_, _, _) {}, cancel: LinkCancel());
+    await a.syncWith(peer: oldFp, addr: '$ip:$port', wanted: [], onProgress: (_, _, _) {}, cancel: LinkCancel());
+    await served;
+    final dev = (await a.devices()).single;
+    expect(dev.fingerprint, b.fingerprint);
+    expect(dev.alias, 'Máy rb');
+    expect(dev.access.mode, LinkAccessMode.readOnly);
+    final log = await a.keyRotations();
+    expect(log, hasLength(1));
+    expect(log.single.fingerprint, oldFp);
+    expect(log.single.replacedBy, b.fingerprint);
+    expect(log.single.at, greaterThan(0));
+    expect(await b.keyRotations(), isEmpty);
+  });
+
   test('kho mã hoá: tệp nhập/xuất, chặn mở không khoá và sai khoá (ADR-0007)', () async {
     final dir = '${root.path}/kho-ma';
     final id = await generateIdentity();

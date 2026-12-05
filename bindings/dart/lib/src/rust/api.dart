@@ -7,7 +7,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `addr`, `invalid`, `progress_of`, `tok`, `token`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
 
 /// Phiên bản lõi Rust.
 String tsulinkVersion() => RustLib.instance.api.crateApiTsulinkVersion();
@@ -18,6 +18,11 @@ Future<Uint8List> generateStorageKey() => RustLib.instance.api.crateApiGenerateS
 
 /// Tạo danh tính mới (ECDSA P-256).
 Future<LinkIdentity> generateIdentity() => RustLib.instance.api.crateApiGenerateIdentity();
+
+/// Thay khoá (ADR-0010): trả danh tính MỚI, `identity` không đổi. Lưu danh tính mới vào kho khoá hệ điều hành TRƯỚC khi dùng;
+/// thiết bị đã ghép đôi chuyển sang vân tay mới ở lần nối kế (giữ tên, quyền, con trỏ). Danh tính vào sai ⇒ mã `Identity`.
+Future<LinkIdentity> rotateIdentity({required LinkIdentity identity}) =>
+    RustLib.instance.api.crateApiRotateIdentity(identity: identity);
 
 /// Địa chỉ mạng nội bộ của máy này (để đưa vào QR).
 List<String> localIps() => RustLib.instance.api.crateApiLocalIps();
@@ -100,6 +105,9 @@ abstract class LinkNode implements RustOpaqueInterface {
   /// Nối tới cổng ghép đôi `addr` (`ip:cổng`) để so mã số.
   Future<LinkSas> joinSas({required String addr, required LinkCancel cancel});
 
+  /// Nhật ký thiết bị đã ghép đôi đổi khoá, mới nhất trước.
+  Future<List<LinkKeyRotation>> keyRotations();
+
   /// Mở cổng đồng bộ (tự hết hạn sau 10 phút không có kết nối).
   Future<LinkListener> listen({required int port});
 
@@ -151,6 +159,10 @@ abstract class LinkNode implements RustOpaqueInterface {
 
   /// Gỡ thiết bị.
   Future<bool> removeDevice({required String fingerprint});
+
+  /// Thay khoá CỦA MÁY NÀY (ADR-0010 mục 5): trả danh tính mới, nút đang mở KHÔNG đổi. Lưu danh tính mới TRƯỚC, rồi đóng nút
+  /// này và mở lại bằng nó.
+  Future<LinkIdentity> rotateIdentity();
 
   /// Đặt quyền GHI của thiết bị ở máy này (ADR-0008); `false` nếu không có thiết bị đó. Đổi quyền ⇒ phiên kế tiếp tải
   /// lại nhật ký của thiết bị đó từ đầu.
@@ -354,6 +366,37 @@ class LinkIdentity {
           runtimeType == other.runtimeType &&
           certDer == other.certDer &&
           keyPkcs8Der == other.keyPkcs8Der;
+}
+
+/// Một lần thiết bị đã ghép đôi đổi khoá (ADR-0010). App hiện cho người dùng mỗi lần một thiết bị đổi khoá (`LOCAL_SYNC.md`
+/// mục 2).
+class LinkKeyRotation {
+  /// Vân tay cũ.
+  final String fingerprint;
+
+  /// Vân tay mới.
+  final String replacedBy;
+
+  /// Tên hiển thị lúc đó.
+  final String alias;
+
+  /// Lúc đổi (giây Unix).
+  final PlatformInt64 at;
+
+  const LinkKeyRotation({required this.fingerprint, required this.replacedBy, required this.alias, required this.at});
+
+  @override
+  int get hashCode => fingerprint.hashCode ^ replacedBy.hashCode ^ alias.hashCode ^ at.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LinkKeyRotation &&
+          runtimeType == other.runtimeType &&
+          fingerprint == other.fingerprint &&
+          replacedBy == other.replacedBy &&
+          alias == other.alias &&
+          at == other.at;
 }
 
 /// Thiết bị nghe thấy qua khám phá.

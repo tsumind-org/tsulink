@@ -64,6 +64,7 @@ jobs:
           bad="$(cargo tree --locked -p tsubak -e normal --prefix none | grep -Ei '^(tokio|rustls|tokio-rustls|automerge|socket2|if-addrs|rcgen|tsulink) ' || true)"
           if [ -n "$bad" ]; then echo "tsubak kéo phụ thuộc mạng: $bad"; exit 1; fi
       - run: python3 conformance/check_sas_vector.py
+      - run: python3 conformance/check_rotation_vector.py
       - name: Header C biên dịch được (C99 + C++)
         run: |
           cc -std=c99 -Wall -Wextra -Werror -fsyntax-only -x c crates/tsulink-capi/include/tsulink.h

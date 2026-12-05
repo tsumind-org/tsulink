@@ -20,6 +20,9 @@ abstract final class LinkErrorCode {
   /// Cổng nghe hết 10 phút chờ (L4) - đóng màn đồng bộ.
   static const idleTimeout = 10;
 
+  /// Danh tính thiết bị hỏng hoặc khoá không khớp chứng thư (vd. [rotateIdentity] với khối đã lưu sai).
+  static const identity = 6;
+
   /// Tạm khoá ghép đôi (5 lần sai/10 phút).
   static const locked = 14;
 
