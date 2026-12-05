@@ -6,8 +6,9 @@
 ## Hàng đợi task (làm từ trên xuống)
 
 - [ ] DP-0007 nâng cấp toàn diện: N1b → N1c → N2 → N3 → N4 (xong) → N5 → N6 (`docs/PLAN.md`), một ngữ cảnh một Phase
-- [ ] Phiếu XD-0014 (tsuscan, ưu tiên vừa, hạn trước P12 của TsuScan): `tsubak` thêm `Source::Reader` + `Sink` công khai
-  (`logs/handover/20261205_XD-0014_tsubak-nguon-dich-luong.md`) - sau N4, không chặn tsuscan (tạm trần RAM v0.12.0)
+- [ ] Phiếu HD-0058 (bộ quy ước, ADR-0024): sync `v13.47.0`, gỡ ghi chú "chờ chủ dự án" đã mở, đổi dòng bản quyền TsuDEV → TsuMIND
+  (làn C) - PR riêng (`logs/handover/20261206_HD-0058_toan-quyen-agent-adr-0024.md`)
+- [ ] Phát hành 0.13.0 (N2, N2b, N3, N4, XD-0014) rồi điền mục 7 phiếu XD-0014 (thẻ + commit) và nhắn tsuscan
 - [ ] TL1 phase P6 (bước 6: test mục 10 LOCAL_SYNC + thử thật Android ↔ Windows); `tsumind-ui-flutter` màn "Đồng bộ thiết bị" dùng `bindings/dart` v0.6.0 (`logs/handover/20261125-TL1_khoi-tao-tsulink.md`) - kế hoạch phase ở mục "Phase" của phiếu
 
 ## Đang thực hiện
@@ -16,7 +17,7 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: phiếu XD-0014 (tsubak `Source::Reader` + `Sink`), rồi N5.
+> **Bước tiếp (phiên sau)**: phát hành 0.13.0 (đóng XD-0014), rồi N5.
 > Phase P6 chờ 👤 thử thật hai máy (kèm đo Wi-Fi + quyết QUIC chuyển từ N4).
 
 ## Chờ chủ dự án
@@ -27,6 +28,11 @@
   lần chạy CI mới nhất trên `main` (artifact 14 ngày), dán nhật ký hai máy vào phiếu TL1.
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 06/12/2026 - Phiếu XD-0014 (tsuscan) phần mã (nhánh `feat/xd-0014-tsubak-input-sink`): `tsubak` trait `Input` +
+  `write_file_from`, trait `Sink` công khai + `read_file_into`; `begin` sau khi bản kê đã kiểm, mỗi tệp kiểm kích thước +
+  SHA-256 trước `end`; zip trong bắt buộc bản kê đứng đầu. Chỉ THÊM API (semver), khuôn/mã lỗi giữ. ADR-0006 sửa đổi 1,
+  4 test mới (36 test tsubak đạt, mẫu v0.8.1 vẫn đọc được).
 
 - 05/12/2026 - Sync bộ quy ước v13.40.0 → v13.45.0 (nhánh `chore/sync-standards-v13.45.0`): ADR-0022 mục 2.5 (XD-0008: agent tự
   duyệt + gộp mọi làn qua `duyet-pr.py`, đóng Dependabot, xử lý cảnh báo bảo mật), ADR-0023 (làn bản quyền - repo không có cổng bản

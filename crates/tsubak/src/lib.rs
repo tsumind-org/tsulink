@@ -351,6 +351,32 @@ fn map_crypto(e: crypto::Error) -> Error {
 enum Src<'a> {
     Mem(&'a [u8]),
     File(&'a std::path::Path),
+    Dyn(&'a dyn Input),
+}
+
+/// Nạp `r` từng khối [`CHUNK`] (khối cuối có thể ngắn hơn). Quá `cap` byte ⇒ `over`.
+fn each_read(
+    r: &mut dyn Read,
+    buf: &mut [u8],
+    cap: u64,
+    over: Fault,
+    f: &mut dyn FnMut(&[u8]) -> Result<(), Error>,
+) -> Result<(), Error> {
+    let mut seen = 0u64;
+    loop {
+        let n = crypto::read_full(r, buf).map_err(io_err)?;
+        if n == 0 {
+            return Ok(());
+        }
+        seen += n as u64;
+        if seen > cap {
+            return Err(bad(over));
+        }
+        f(&buf[..n])?;
+        if n < CHUNK {
+            return Ok(());
+        }
+    }
 }
 
 impl Src<'_> {
@@ -358,6 +384,7 @@ impl Src<'_> {
         match self {
             Src::Mem(b) => b.len() as u64,
             Src::File(p) => std::fs::metadata(p).map_or(0, |m| m.len()),
+            Src::Dyn(i) => i.len_hint(),
         }
     }
 
@@ -378,21 +405,11 @@ impl Src<'_> {
             }
             Src::File(p) => {
                 let mut file = std::fs::File::open(p).map_err(io_err)?;
-                let mut seen = 0u64;
-                loop {
-                    let n = crypto::read_full(&mut file, buf).map_err(io_err)?;
-                    if n == 0 {
-                        return Ok(());
-                    }
-                    seen += n as u64;
-                    if seen > cap {
-                        return Err(bad(over));
-                    }
-                    f(&buf[..n])?;
-                    if n < CHUNK {
-                        return Ok(());
-                    }
-                }
+                each_read(&mut file, buf, cap, over, &mut f)
+            }
+            Src::Dyn(i) => {
+                let mut r = i.open().map_err(io_err)?;
+                each_read(&mut r, buf, cap, over, &mut f)
             }
         }
     }
@@ -658,6 +675,55 @@ pub enum Source {
     File(std::path::PathBuf),
 }
 
+/// Nguồn nội dung mở lại được (phiếu XD-0014): app tự cấp bộ đọc - ví dụ giải mã dần một ảnh trong kho mã hoá của app
+/// - để bản rõ chỉ đi qua bộ nhớ theo khối 64 KiB, không nạp trọn vào RAM, không ra tệp tạm.
+///
+/// Ghi hai lượt (ADR-0006 mục 2): [`Input::open`] được gọi đúng một lần mỗi lượt và PHẢI trả bộ đọc từ đầu, cùng nội
+/// dung. Hai lượt khác nhau (kích thước, CRC-32 hoặc SHA-256) ⇒ [`Fault::SourceChanged`]; lỗi của `open`/`read` ⇒
+/// [`Error::Io`].
+///
+/// Đã có sẵn cho [`Source`] và cho closure `Fn() -> std::io::Result<Box<dyn Read>>`.
+pub trait Input {
+    /// Mở bộ đọc mới, đọc từ byte đầu.
+    fn open(&self) -> std::io::Result<Box<dyn Read + '_>>;
+
+    /// Ước lượng kích thước (byte) - chỉ để báo tiến độ ở lượt 1; sai không ảnh hưởng kết quả. Mặc định `0`.
+    fn len_hint(&self) -> u64 {
+        0
+    }
+}
+
+impl Input for Source {
+    fn open(&self) -> std::io::Result<Box<dyn Read + '_>> {
+        Ok(match self {
+            Source::Bytes(b) => Box::new(b.as_slice()),
+            Source::File(p) => Box::new(std::fs::File::open(p)?),
+        })
+    }
+
+    fn len_hint(&self) -> u64 {
+        Src::from(self).hint_len()
+    }
+}
+
+impl<F> Input for F
+where
+    F: Fn() -> std::io::Result<Box<dyn Read>>,
+{
+    fn open(&self) -> std::io::Result<Box<dyn Read + '_>> {
+        self()
+    }
+}
+
+impl<'a> From<&'a Source> for Src<'a> {
+    fn from(s: &'a Source) -> Self {
+        match s {
+            Source::Bytes(b) => Src::Mem(b),
+            Source::File(f) => Src::File(f),
+        }
+    }
+}
+
 /// Tạo `.tsubak` rồi ghi nguyên tử ra `out`; trả bản kê (đường dẫn, kích thước, SHA-256 từng tệp).
 pub fn write_file(
     out: &std::path::Path,
@@ -714,15 +780,51 @@ fn write_file_cost(
 ) -> Result<Manifest, Error> {
     let srcs: Vec<_> = sources
         .iter()
-        .map(|(p, s)| {
-            (
-                p.as_str(),
-                match s {
-                    Source::Bytes(b) => Src::Mem(b),
-                    Source::File(f) => Src::File(f),
-                },
-            )
-        })
+        .map(|(p, s)| (p.as_str(), Src::from(s)))
+        .collect();
+    atomic_file(out, |f| {
+        export_to(f, app, schema_version, &srcs, password, now, cost, ctl)
+    })
+}
+
+/// [`write_file_with`] với nguồn do app cấp ([`Input`], phiếu XD-0014): bộ nhớ không tỉ lệ kích thước tệp, bản rõ
+/// không ra đĩa ngoài tệp `.tsubak` đích (đã mã hoá khi có `password`). Mỗi nguồn được mở hai lần (băm, rồi ghi);
+/// hai lần khác nội dung ⇒ [`Fault::SourceChanged`]; lỗi/huỷ ⇒ không để lại tệp dở.
+pub fn write_file_from(
+    out: &std::path::Path,
+    app: &str,
+    schema_version: u32,
+    sources: &[(String, &dyn Input)],
+    password: Option<&str>,
+    now: u64,
+    ctl: &mut Control<'_>,
+) -> Result<Manifest, Error> {
+    write_from_cost(
+        out,
+        app,
+        schema_version,
+        sources,
+        password,
+        now,
+        crypto::KDF_DEFAULT,
+        ctl,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn write_from_cost(
+    out: &std::path::Path,
+    app: &str,
+    schema_version: u32,
+    sources: &[(String, &dyn Input)],
+    password: Option<&str>,
+    now: u64,
+    cost: crypto::KdfCost,
+    ctl: &mut Control<'_>,
+) -> Result<Manifest, Error> {
+    let srcs: Vec<_> = sources
+        .iter()
+        .map(|(p, s)| (p.as_str(), Src::Dyn(*s)))
         .collect();
     atomic_file(out, |f| {
         export_to(f, app, schema_version, &srcs, password, now, cost, ctl)
@@ -805,10 +907,25 @@ fn read_fail(why: &Flag, otherwise: Fault) -> Error {
     }
 }
 
-/// Nơi nhận các tệp đọc ra (bộ nhớ hoặc thư mục tạm). Lỗi của nơi nhận là lỗi đĩa.
-trait Sink {
-    fn begin(&mut self, path: &str) -> std::io::Result<()>;
+/// Nơi nhận các tệp đọc ra từ `.tsubak` ([`read_file_into`], phiếu XD-0014) - app tự giữ bản rõ (ví dụ mã hoá lại
+/// từng khối vào kho của app), không phải nạp trọn vào RAM hay bung ra thư mục.
+///
+/// Thứ tự gọi: với mỗi tệp `begin` → `data` (từng khối ≤ 64 KiB) → `end`. Bảo đảm:
+///
+/// - `begin` chỉ được gọi sau khi bản kê (app, khuôn, danh sách tệp) đã kiểm, và chỉ với tệp có trong bản kê; đường dẫn
+///   đã qua kiểm an toàn (tương đối, không `..`).
+/// - `end` chỉ được gọi khi kích thước + SHA-256 của tệp vừa nhận khớp bản kê; sai ⇒ hàm đọc trả lỗi, KHÔNG gọi `end`.
+/// - Từng khối bản mã đã được xác thực trước khi tới `data` (tráo/sửa ⇒ lỗi ngay), nhưng tệp có thể bị cắt cụt hoặc
+///   thiếu tệp ở cuối: dữ liệu đã nhận CHỈ đáng tin khi hàm đọc trả `Ok`. Lỗi/huỷ giữa chừng ⇒ app tự bỏ mọi thứ đã nhận
+///   (nhập trong một giao dịch) - thư viện không gọi thêm hàm nào để báo.
+///
+/// Lỗi trả từ `Sink` kết thúc thao tác với [`Error::Io`] cùng `ErrorKind`.
+pub trait Sink {
+    /// Bắt đầu một tệp (mục trong bản kê: đường dẫn, kích thước, SHA-256).
+    fn begin(&mut self, entry: &EntryInfo) -> std::io::Result<()>;
+    /// Một khối nội dung của tệp đang mở.
     fn data(&mut self, b: &[u8]) -> std::io::Result<()>;
+    /// Tệp đang mở đã nhận đủ và khớp bản kê.
     fn end(&mut self) -> std::io::Result<()>;
 }
 
@@ -816,8 +933,8 @@ trait Sink {
 struct MemSink(Vec<(String, Vec<u8>)>);
 
 impl Sink for MemSink {
-    fn begin(&mut self, path: &str) -> std::io::Result<()> {
-        self.0.push((path.to_owned(), Vec::new()));
+    fn begin(&mut self, entry: &EntryInfo) -> std::io::Result<()> {
+        self.0.push((entry.path.clone(), Vec::new()));
         Ok(())
     }
     fn data(&mut self, b: &[u8]) -> std::io::Result<()> {
@@ -838,8 +955,9 @@ struct DirSink {
 }
 
 impl Sink for DirSink {
-    fn begin(&mut self, path: &str) -> std::io::Result<()> {
-        let p = path
+    fn begin(&mut self, entry: &EntryInfo) -> std::io::Result<()> {
+        let p = entry
+            .path
             .split('/')
             .fold(self.root.clone(), |acc, s| acc.join(s));
         if let Some(d) = p.parent() {
@@ -887,34 +1005,73 @@ fn check_name(
     Ok(true)
 }
 
-/// Chép một mục ra `sink` theo khối, cộng vào `total` (trần [`MAX_TOTAL_BYTES`]); trả (kích thước, SHA-256).
-fn copy_entry(
-    buf: &mut [u8],
-    r: &mut dyn Read,
-    sink: &mut dyn Sink,
-    total: &mut u64,
-    tick: &mut dyn FnMut() -> Result<(), Error>,
-    rd: &dyn Fn() -> Error,
-) -> Result<(u64, String), Error> {
-    let mut sha = Sha256::new();
-    let mut size = 0u64;
-    loop {
-        let n = match r.read(buf) {
-            Ok(0) => break,
-            Ok(n) => n,
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(_) => return Err(rd()),
-        };
-        size += n as u64;
-        *total += n as u64;
-        if *total > MAX_TOTAL_BYTES {
-            return Err(bad(Fault::TooLarge));
+/// Vị trí các mục của bản kê theo đường dẫn.
+type Index = std::collections::HashMap<String, usize>;
+
+fn index_of(manifest: &Manifest) -> Index {
+    manifest
+        .entries
+        .iter()
+        .enumerate()
+        .map(|(i, e)| (e.path.clone(), i))
+        .collect()
+}
+
+/// Trạng thái chung khi đổ các tệp ra `sink`.
+struct Feed<'s, 't> {
+    buf: Zeroizing<Vec<u8>>,
+    sink: &'s mut dyn Sink,
+    /// Tổng byte đã giải nén (trần [`MAX_TOTAL_BYTES`]).
+    total: u64,
+    /// Số tệp đã giao trọn.
+    done: usize,
+    tick: &'t mut dyn FnMut() -> Result<(), Error>,
+}
+
+impl Feed<'_, '_> {
+    /// Giao một tệp có trong bản kê: `begin` → từng khối → kiểm kích thước + SHA-256 → `end` (trait [`Sink`]). Tệp
+    /// ngoài bản kê, dài hơn hoặc sai băm ⇒ [`Fault::ChecksumMismatch`] (không gọi `end`).
+    fn entry(
+        &mut self,
+        manifest: &Manifest,
+        index: &Index,
+        name: &str,
+        r: &mut dyn Read,
+        rd: &dyn Fn() -> Error,
+    ) -> Result<(), Error> {
+        let info = index
+            .get(name)
+            .and_then(|&i| manifest.entries.get(i))
+            .ok_or(bad(Fault::ChecksumMismatch))?;
+        self.sink.begin(info).map_err(io_err)?;
+        let mut sha = Sha256::new();
+        let mut size = 0u64;
+        loop {
+            let n = match r.read(&mut self.buf) {
+                Ok(0) => break,
+                Ok(n) => n,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(_) => return Err(rd()),
+            };
+            size += n as u64;
+            self.total += n as u64;
+            if self.total > MAX_TOTAL_BYTES {
+                return Err(bad(Fault::TooLarge));
+            }
+            if size > info.size {
+                return Err(bad(Fault::ChecksumMismatch));
+            }
+            sha.update(&self.buf[..n]);
+            self.sink.data(&self.buf[..n]).map_err(io_err)?;
+            (self.tick)()?;
         }
-        sha.update(&buf[..n]);
-        sink.data(&buf[..n]).map_err(io_err)?;
-        tick()?;
+        if size != info.size || hex(&sha.finalize()) != info.sha256 {
+            return Err(bad(Fault::ChecksumMismatch));
+        }
+        self.sink.end().map_err(io_err)?;
+        self.done += 1;
+        Ok(())
     }
-    Ok((size, hex(&sha.finalize())))
 }
 
 fn read_manifest_bytes(
@@ -960,18 +1117,10 @@ fn parse_inner(v: serde_json::Value, app: &str) -> Result<Manifest, Error> {
     Ok(manifest)
 }
 
-/// Đối chiếu các tệp đọc được với bản kê: đủ, không thừa, đúng kích thước + SHA-256.
-fn verify(manifest: &Manifest, got: Vec<(String, u64, String)>) -> Result<(), Error> {
-    if got.len() != manifest.entries.len() {
+/// Mọi tệp của bản kê đã giao (tên trong zip không trùng, mỗi tệp đã giao đều có trong bản kê ⇒ đủ khi bằng số mục).
+fn verify_count(manifest: &Manifest, done: usize) -> Result<(), Error> {
+    if done != manifest.entries.len() {
         return Err(bad(Fault::ChecksumMismatch));
-    }
-    let mut got: std::collections::HashMap<String, (u64, String)> =
-        got.into_iter().map(|(p, s, h)| (p, (s, h))).collect();
-    for info in &manifest.entries {
-        match got.remove(&info.path) {
-            Some((size, sha)) if size == info.size && sha == info.sha256 => {}
-            _ => return Err(bad(Fault::ChecksumMismatch)),
-        }
     }
     Ok(())
 }
@@ -1006,13 +1155,18 @@ fn read_sequential<S: Seq>(
     why: &Flag,
 ) -> Result<Manifest, Error> {
     let mut seen = BTreeSet::new();
-    let mut total = 0u64;
     let mut count = 0usize;
-    let mut manifest = None;
-    let mut got = Vec::new();
-    let mut buf = Zeroizing::new(vec![0u8; CHUNK]);
+    let mut manifest: Option<Manifest> = None;
+    let mut index = Index::new();
+    let mut feed = Feed {
+        buf: Zeroizing::new(vec![0u8; CHUNK]),
+        sink,
+        total: 0,
+        done: 0,
+        tick,
+    };
     loop {
-        tick()?;
+        (feed.tick)()?;
         // Lỗi nằm trong bản mã ⇒ ChecksumMismatch; trong khuôn zip đã xác thực ⇒ Corrupt.
         let file = zip::read::read_zipfile_from_stream(s);
         let mut f = match file {
@@ -1030,12 +1184,17 @@ fn read_sequential<S: Seq>(
         }
         let rd = || read_fail(why, Fault::Corrupt);
         if name == MANIFEST {
-            manifest = Some(read_manifest_bytes(&mut f, &mut total, &rd)?);
+            // Bản kê đứng đầu zip trong (ADR-0006 mục 3): kiểm xong mới giao tệp nào ra `sink`.
+            let m = read_manifest_bytes(&mut f, &mut feed.total, &rd)?;
+            let m = parse_inner(parse_outer(&m)?, app)?;
+            index = index_of(&m);
+            manifest = Some(m);
+        } else if name == PAYLOAD {
+            return Err(bad(Fault::ChecksumMismatch));
+        } else if let Some(m) = &manifest {
+            feed.entry(m, &index, &name, &mut f, &rd)?;
         } else {
-            sink.begin(&name).map_err(io_err)?;
-            let (size, sha) = copy_entry(&mut buf, &mut f, sink, &mut total, tick, &rd)?;
-            sink.end().map_err(io_err)?;
-            got.push((name, size, sha));
+            return Err(bad(Fault::Corrupt));
         }
     }
     // Đọc nốt thư mục trung tâm tới khối TAG_FINAL (chống cắt cụt).
@@ -1050,12 +1209,8 @@ fn read_sequential<S: Seq>(
     if !s.finished() {
         return Err(bad(Fault::ChecksumMismatch));
     }
-    let v = parse_outer(&manifest.ok_or(bad(Fault::NotTsubak))?)?;
-    let manifest = parse_inner(v, app)?;
-    if got.iter().any(|(n, _, _)| n == PAYLOAD) {
-        return Err(bad(Fault::ChecksumMismatch));
-    }
-    verify(&manifest, got)?;
+    let manifest = manifest.ok_or(bad(Fault::NotTsubak))?;
+    verify_count(&manifest, feed.done)?;
     Ok(manifest)
 }
 
@@ -1125,21 +1280,23 @@ fn open_with<R: Read + Seek>(
         if files.len() != manifest.entries.len() {
             return Err(bad(Fault::ChecksumMismatch));
         }
-        let mut total = 0u64;
-        let mut got = Vec::with_capacity(files.len());
-        let mut buf = Zeroizing::new(vec![0u8; CHUNK]);
+        let index = index_of(&manifest);
+        let mut feed = Feed {
+            buf: Zeroizing::new(vec![0u8; CHUNK]),
+            sink,
+            total: 0,
+            done: 0,
+            tick: &mut tick,
+        };
         for (name, idx) in files {
             let mut f = z
                 .by_index(*idx)
                 .map_err(|_| read_fail(&why, Fault::Corrupt))?;
-            sink.begin(name).map_err(io_err)?;
             // Zip nằm trên đĩa: lỗi đọc là lỗi đĩa (theo cờ) hoặc nội dung hỏng (deflate/CRC sai).
             let rd = || read_fail(&why, Fault::Corrupt);
-            let (size, sha) = copy_entry(&mut buf, &mut f, sink, &mut total, &mut tick, &rd)?;
-            sink.end().map_err(io_err)?;
-            got.push((name.clone(), size, sha));
+            feed.entry(&manifest, &index, name, &mut f, &rd)?;
         }
-        verify(&manifest, got)?;
+        verify_count(&manifest, feed.done)?;
         manifest
     };
     ctl.end();
@@ -1261,6 +1418,20 @@ pub fn read_file_with(
     let mut sink = MemSink::default();
     let m = open_with(std::io::BufReader::new(f), app, password, &mut sink, ctl)?;
     Ok(into_backup(m, sink))
+}
+
+/// Đọc tệp `.tsubak` theo luồng, giao từng tệp cho `sink` do app cấp (phiếu XD-0014): bộ nhớ không tỉ lệ kích thước
+/// tệp, bản rõ không ra đĩa. Bản kê đã kiểm trước tệp đầu tiên; mỗi tệp kiểm kích thước + SHA-256 trước `Sink::end`.
+/// Dữ liệu đã giao CHỈ đáng tin khi trả `Ok` (xem [`Sink`]); lỗi/huỷ ⇒ app bỏ phần đã nhận. Trả bản kê.
+pub fn read_file_into(
+    path: &std::path::Path,
+    app: &str,
+    password: Option<&str>,
+    sink: &mut dyn Sink,
+    ctl: &mut Control<'_>,
+) -> Result<Manifest, Error> {
+    let f = std::fs::File::open(path).map_err(io_err)?;
+    open_with(std::io::BufReader::new(f), app, password, sink, ctl)
 }
 
 /// Mở `.tsubak` và bung các tệp ra thư mục MỚI `dest` (chưa tồn tại): bung vào thư mục tạm cạnh `dest`, `fsync`, rồi

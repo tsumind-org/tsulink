@@ -767,3 +767,262 @@ fn bo_nho_dinh_tep_1gib() {
     }
     std::fs::remove_dir_all(d).unwrap();
 }
+
+// ---------------------------------------------------------------- nguồn/đích do app cấp (phiếu XD-0014)
+
+/// Ghi lại thứ tự gọi `Sink` để kiểm hợp đồng: `begin` → `data`* → `end`.
+#[derive(Default)]
+struct Ghi {
+    su_kien: Vec<String>,
+    tep: Vec<(String, Vec<u8>)>,
+    /// Lỗi trả ở `data` thứ n (đếm từ 1) - mô phỏng kho của app đầy.
+    loi_o: Option<usize>,
+    so_data: usize,
+}
+
+impl Sink for Ghi {
+    fn begin(&mut self, e: &EntryInfo) -> std::io::Result<()> {
+        self.su_kien.push(format!("begin {} {}", e.path, e.size));
+        self.tep.push((e.path.clone(), Vec::new()));
+        Ok(())
+    }
+    fn data(&mut self, b: &[u8]) -> std::io::Result<()> {
+        self.so_data += 1;
+        if self.loi_o == Some(self.so_data) {
+            return Err(std::io::ErrorKind::StorageFull.into());
+        }
+        assert!(b.len() <= CHUNK);
+        self.tep.last_mut().unwrap().1.extend_from_slice(b);
+        Ok(())
+    }
+    fn end(&mut self) -> std::io::Result<()> {
+        let p = &self.tep.last().unwrap().0;
+        self.su_kien.push(format!("end {p}"));
+        Ok(())
+    }
+}
+
+/// Nguồn đếm số lần mở (ghi hai lượt ⇒ đúng 2 lần).
+struct Dem {
+    data: Vec<u8>,
+    mo: Cell<u32>,
+}
+
+impl Input for Dem {
+    fn open(&self) -> std::io::Result<Box<dyn Read + '_>> {
+        self.mo.set(self.mo.get() + 1);
+        Ok(Box::new(self.data.as_slice()))
+    }
+    fn len_hint(&self) -> u64 {
+        self.data.len() as u64
+    }
+}
+
+#[test]
+fn nguon_input_khop_tung_byte_va_sink_nhan_dung_thu_tu() {
+    let d = tmp_dir("input");
+    let e = entries();
+    let dem: Vec<Dem> = e
+        .iter()
+        .map(|x| Dem {
+            data: x.data.clone(),
+            mo: Cell::new(0),
+        })
+        .collect();
+    let sources: Vec<(String, &dyn Input)> = e
+        .iter()
+        .zip(&dem)
+        .map(|(x, s)| (x.path.clone(), s as &dyn Input))
+        .collect();
+    // Không mã hoá: cùng byte với bản trong bộ nhớ (một đường ghi, tất định).
+    let out = d.join("a.tsubak");
+    let m = write_from_cost(
+        &out,
+        APP,
+        3,
+        &sources,
+        None,
+        NOW,
+        crypto::KDF_MIN,
+        &mut Control::default(),
+    )
+    .unwrap();
+    assert!(dem.iter().all(|s| s.mo.get() == 2));
+    assert_eq!(
+        std::fs::read(&out).unwrap(),
+        export(APP, 3, &e, None, NOW).unwrap()
+    );
+    // Có mã hoá, nguồn là closure + `Source` lẫn lộn.
+    let anh = e[2].data.clone();
+    let closure =
+        move || -> std::io::Result<Box<dyn Read>> { Ok(Box::new(Cursor::new(anh.clone()))) };
+    let src0 = Source::Bytes(e[0].data.clone());
+    let src1 = Source::Bytes(e[1].data.clone());
+    let src3 = Source::Bytes(Vec::new());
+    let mixed: Vec<(String, &dyn Input)> = vec![
+        (e[0].path.clone(), &src0),
+        (e[1].path.clone(), &src1),
+        (e[2].path.clone(), &closure),
+        (e[3].path.clone(), &src3),
+    ];
+    let out2 = d.join("b.tsubak");
+    let m2 = write_from_cost(
+        &out2,
+        APP,
+        3,
+        &mixed,
+        Some(pw()),
+        NOW,
+        crypto::KDF_MIN,
+        &mut Control::default(),
+    )
+    .unwrap();
+    assert!(m2.encrypted);
+    assert_eq!(m2.entries, m.entries);
+    for (f, p) in [(&out, None), (&out2, Some(pw()))] {
+        let mut g = Ghi::default();
+        let got = read_file_into(f, APP, p, &mut g, &mut Control::default()).unwrap();
+        assert_eq!(got.entries, m.entries);
+        let want: Vec<_> = e.iter().map(|x| (x.path.clone(), x.data.clone())).collect();
+        assert_eq!(g.tep, want);
+        let su_kien: Vec<_> = e
+            .iter()
+            .flat_map(|x| {
+                [
+                    format!("begin {} {}", x.path, x.data.len()),
+                    format!("end {}", x.path),
+                ]
+            })
+            .collect();
+        assert_eq!(g.su_kien, su_kien);
+    }
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn nguon_input_hai_luot_khac_nhau_hoac_loi_mo_bi_tu_choi() {
+    let d = tmp_dir("input-sai");
+    let out = d.join("x.tsubak");
+    for pw in [None, Some(pw())] {
+        // Cùng cỡ khác nội dung, rồi khác cỡ.
+        for doi_co in [false, true] {
+            let lan = Cell::new(0u32);
+            let src = move || -> std::io::Result<Box<dyn Read>> {
+                lan.set(lan.get() + 1);
+                let n = if doi_co && lan.get() == 2 {
+                    300_001
+                } else {
+                    300_000
+                };
+                Ok(Box::new(Cursor::new(noise(n, u64::from(lan.get())))))
+            };
+            let r = write_from_cost(
+                &out,
+                APP,
+                1,
+                &[("a.bin".into(), &src as &dyn Input)],
+                pw,
+                NOW,
+                crypto::KDF_MIN,
+                &mut Control::default(),
+            );
+            assert_eq!(r, Err(Error::Backup(Fault::SourceChanged)), "{doi_co}");
+            assert!(!out.exists());
+        }
+    }
+    let hong =
+        || -> std::io::Result<Box<dyn Read>> { Err(std::io::ErrorKind::PermissionDenied.into()) };
+    let r = write_file_from(
+        &out,
+        APP,
+        1,
+        &[("a.bin".into(), &hong as &dyn Input)],
+        None,
+        NOW,
+        &mut Control::default(),
+    );
+    assert_eq!(r, Err(Error::Io(std::io::ErrorKind::PermissionDenied)));
+    assert!(!out.exists());
+    assert!(ls(&d).is_empty(), "{:?}", ls(&d));
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn sink_khong_nhan_end_cho_tep_sai_va_loi_sink_la_io() {
+    let d = tmp_dir("sink-sai");
+    let bytes = export(APP, 1, &entries(), None, NOW).unwrap();
+    // Sửa tệp thứ hai: tệp đầu được giao trọn, tệp sai có `begin` nhưng KHÔNG có `end`.
+    let bad = rewrite(&bytes, |n, d| {
+        if n == "data/cai-dat.json" {
+            d[2] ^= 1;
+        }
+    });
+    let f = d.join("sai.tsubak");
+    std::fs::write(&f, &bad).unwrap();
+    let mut g = Ghi::default();
+    assert_eq!(
+        read_file_into(&f, APP, None, &mut g, &mut Control::default()).unwrap_err(),
+        Error::Backup(Fault::ChecksumMismatch)
+    );
+    assert_eq!(
+        g.su_kien,
+        [
+            "begin data/thu-chi.csv 48",
+            "end data/thu-chi.csv",
+            "begin data/cai-dat.json 17"
+        ]
+    );
+    // Lỗi của `Sink` ⇒ Error::Io cùng loại; dừng ngay.
+    let ok = d.join("ok.tsubak");
+    std::fs::write(&ok, &bytes).unwrap();
+    let mut g = Ghi {
+        loi_o: Some(2),
+        ..Ghi::default()
+    };
+    assert_eq!(
+        read_file_into(&ok, APP, None, &mut g, &mut Control::default()).unwrap_err(),
+        Error::Io(std::io::ErrorKind::StorageFull)
+    );
+    assert_eq!(g.su_kien.last().unwrap(), "begin data/cai-dat.json 17");
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn zip_trong_tep_dung_truoc_ban_ke_bi_tu_choi_truoc_khi_giao() {
+    let good = export(APP, 3, &entries(), None, NOW).unwrap();
+    let mut files = read_zip(&good).unwrap();
+    assert_eq!(files[0].0, MANIFEST);
+    files.rotate_left(1);
+    let refs: Vec<(&str, &[u8])> = files
+        .iter()
+        .map(|(n, d)| (n.as_str(), d.as_slice()))
+        .collect();
+    let z = write_zip(&refs).unwrap();
+    let mut g = Ghi::default();
+    assert_eq!(
+        read_sequential(
+            &mut z.as_slice(),
+            APP,
+            &mut g,
+            &mut || Ok(()),
+            &Rc::default()
+        )
+        .unwrap_err(),
+        Error::Backup(Fault::Corrupt)
+    );
+    assert!(g.su_kien.is_empty());
+    // Bản kê sai app ⇒ từ chối trước tệp đầu tiên.
+    let mut g = Ghi::default();
+    assert_eq!(
+        read_sequential(
+            &mut good.as_slice(),
+            "sound-db",
+            &mut g,
+            &mut || Ok(()),
+            &Rc::default()
+        )
+        .unwrap_err(),
+        Error::Backup(Fault::Corrupt)
+    );
+    assert!(g.su_kien.is_empty());
+}

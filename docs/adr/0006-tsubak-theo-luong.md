@@ -52,3 +52,22 @@ Không. Ba điểm của bản 1 vốn đọc/ghi tuần tự được:
 - Fuzz thêm đích bộ đọc zip tuần tự (đường mã hoá không fuzz xuyên được AEAD).
 - Mã lỗi chỉ THÊM: `Fault::SourceChanged` = 10.
 - Ràng buộc (ADR-0005): C ABI thêm hàm `_ex` nhận callback tiến độ + thẻ huỷ; Dart callback `onProgress` + `LinkCancel` (không `Stream`: app tự đẩy vào `StreamController` nếu cần); .NET bọc `tsubak`.
+
+## Sửa đổi 1 - nguồn/đích do app cấp (05/12/2026, phiếu XD-0014 từ tsuscan)
+
+**Bối cảnh**: app giữ dữ liệu D3 đã mã hoá trong kho riêng (TsuScan: ảnh CCCD, hợp đồng) chỉ có `Source::Bytes` (nạp trọn
+vào RAM) hoặc `Source::File` (bản rõ ra đĩa) khi xuất, và `read_file` (RAM) hoặc `extract` (bản rõ ra thư mục) khi nhập.
+
+**Quyết định** (chỉ THÊM API, khuôn + mã lỗi không đổi):
+
+1. **Ghi**: trait `tsubak::Input` (`open()` mở bộ đọc mới từ đầu, `len_hint()` cho tiến độ) + `write_file_from`. Mục 2
+   giữ nguyên: `open` gọi đúng một lần mỗi lượt; hai lượt khác nhau ⇒ `Fault::SourceChanged`. Có sẵn cho `Source` và closure.
+2. **Đọc**: trait `tsubak::Sink` công khai (`begin(&EntryInfo)`, `data`, `end`) + `read_file_into`. Đây là ngoại lệ có chủ
+   đích của mục 6: app nhận bản rõ (từng khối đã xác thực AEAD) TRƯỚC khi biết tệp không bị cắt cụt. Bù lại:
+   - `begin` chỉ sau khi bản kê đã kiểm (app, khuôn) và chỉ với tệp có trong bản kê;
+   - mỗi tệp kiểm kích thước + SHA-256 TRƯỚC `end` (sai/dài hơn ⇒ lỗi, không gọi `end`);
+   - hợp đồng: dữ liệu chỉ đáng tin khi hàm trả `Ok`; app nhập trong một giao dịch và bỏ hết khi lỗi/huỷ.
+3. **Zip trong (bản mã hoá) bắt buộc bản kê đứng đầu** (mục 3 vốn đúng với mọi tệp do bản 0.3 trở đi ghi, mẫu
+   `conformance/tsubak-v1-mau-*` vẫn đọc được): tệp đứng trước bản kê ⇒ `Fault::Corrupt`. Áp cho MỌI đường đọc để một
+   đường duy nhất được kiểm; các API cũ nhận lỗi sớm hơn (cùng mã) thay vì sau khi đọc hết.
+4. Chưa đưa ra C ABI/.NET/Dart (callback từng khối qua FFI chưa ai cần); app Rust liên kết thẳng `tsubak` dùng được ngay.
