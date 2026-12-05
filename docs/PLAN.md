@@ -180,7 +180,7 @@ Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, .NET smoke + Dart
       sửa kèm `Replica::merge` kẹt `ClockSkew` với phiên bản đã có sau khi chỉnh giờ)
 - [x] Fuzz B4 (tin ghép đôi), B8 (kho rõ + kho mã hoá trên đĩa), B9 (biên C ABI); fuzz dài theo lịch (workflow hằng tuần)
       (05/12/2026: `pairing_session`, `disk_store`, `capi_boundary`, `fuzz-dai.yml`; sửa kèm tràn số `Clock::tick` từ kho hỏng)
-- [ ] `cargo deny` (giấy phép, nguồn, trùng, cảnh báo) + job CI
+- [x] `cargo deny` (giấy phép, nguồn, trùng, cảnh báo) + job CI (05/12/2026: `deny.toml`, job `deny`, cargo-deny 0.20.2)
 - [ ] Độ phủ test có ngưỡng (`cargo-llvm-cov`, ghim phiên bản) + job CI
 - [ ] `cargo-semver-checks` so thẻ phát hành gần nhất + job CI
 - [ ] Miri cho phần thuần (HLC, LWW, khung, SAS, ghép đôi, `tsubak` không mật mã nặng) + job CI

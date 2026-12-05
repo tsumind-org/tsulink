@@ -1,0 +1,37 @@
+# cargo-deny (phiếu DP-0007 N3; SECURITY_BASELINE.md mục 5): giấy phép hợp Apache-2.0, chỉ nguồn crates.io, cảnh báo
+# bảo mật RustSec, theo dõi phụ thuộc trùng. Chạy: `cargo deny --locked check`.
+
+[graph]
+all-features = true
+
+[advisories]
+# RustSec: lỗ hổng luôn chặn; crate bị bỏ bảo trì/yank cũng chặn (cargo audit --deny warnings cũng vậy).
+yanked = "deny"
+ignore = []
+
+[licenses]
+# Chỉ giấy phép dễ dãi tương thích Apache-2.0 khi phân phối dạng thư viện liên kết vào app.
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "MIT",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    "CC0-1.0",
+]
+confidence-threshold = 0.9
+# `allo-isolate` (qua flutter_rust_bridge) không khai trường `license` nhưng có tệp LICENSE Apache-2.0 - cargo-deny
+# nhận ra từ tệp (cảnh báo `no-license-field` là bình thường).
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

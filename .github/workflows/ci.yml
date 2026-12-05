@@ -115,6 +115,20 @@ jobs:
       - run: cargo audit --deny warnings --file Cargo.lock
       - run: cargo audit --deny warnings --file fuzz/Cargo.lock
 
+  deny:
+    name: Giấy phép, nguồn, phụ thuộc (cargo deny)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CARGO_DENY_VERSION: '0.20.2'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Cài toolchain ghim trong rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo install cargo-deny --locked --version "$CARGO_DENY_VERSION"
+      - run: cargo deny --locked check
+
   dotnet:
     name: .NET (C ABI, TsuMind.Link)
     runs-on: ubuntu-24.04

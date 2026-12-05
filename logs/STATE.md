@@ -12,7 +12,7 @@
 
 | Task | Agent | Bắt đầu |
 | --- | --- | --- |
-| (trống) | | |
+| Phase N3 (DP-0007) - nhánh `feat/n3-kiem-chung`: xong proptest, mạng xấu, fuzz B4/B8/B9, cargo deny; còn độ phủ, semver, Miri | Claude | 05/12/2026 |
 
 > **Bước tiếp (phiên sau)**: Phase N3 (`proptest`, mạng xấu, fuzz B4/B8/B9, `cargo deny`, độ phủ, semver, Miri). Phase N2b (thay khoá
 > thiết bị, ADR-0010) chờ bộ quy ước nhận phiếu `HD-0022`. Phase P6 chờ 👤 thử thật hai máy (ghi thêm số đo bắt tay lai trên Android thật).
