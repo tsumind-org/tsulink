@@ -14,8 +14,11 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase N4 (bộ đo trước khi tối ưu: bắt tay, 100 000 bản ghi, tệp 1 GiB, RAM đỉnh). Phase N2b (thay khoá
-> thiết bị, ADR-0010) chờ bộ quy ước nhận phiếu `HD-0022`. Phase P6 chờ 👤 thử thật hai máy (ghi thêm số đo bắt tay lai trên Android thật).
+> **Bước tiếp (phiên sau)**: Phase N2b (thay khoá thiết bị, ADR-0010) - HẾT bị chặn: phiếu `HD-0022` đóng 05/12/2026, bộ quy ước
+> v13.39.0 (`LOCAL_SYNC.md` v1.1.0), OID chốt `2.25.104718960851444369875132782593149105057`, chuẩn siết thêm 4 điểm (khoá đích không trùng
+> vân tay đã thay/đã gỡ/thiết bị khác; không hạ thuật toán; phần mở rộng > 8 KiB từ chối trước phân tích; thông báo thay khoá là MUST) -
+> đọc mục 7 phiếu `tsumind-standards/logs/handover/20261205_HD-0022_*.md`, sync `.standards` v13.39.0, khớp ADR-0010 TRƯỚC khi viết mã.
+> Sau đó Phase N4 (bộ đo). Phase P6 chờ 👤 thử thật hai máy (ghi thêm số đo bắt tay lai trên Android thật).
 
 ## Chờ chủ dự án
 

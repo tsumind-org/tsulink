@@ -166,7 +166,9 @@ giải mã từng khối). Đo (`bo_nho_dinh_tep_1gib`, release): ghi/bung 1 GiB
 
 Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, .NET smoke + Dart test xanh; CI xanh (Android APK, Windows).
 
-## Phase N2b - thay khoá thiết bị (ADR-0010) - chờ bộ quy ước nhận phiếu HD-0022
+## Phase N2b - thay khoá thiết bị (ADR-0010) - phiếu HD-0022 đóng 05/12/2026 (bộ quy ước v13.39.0, `LOCAL_SYNC.md` v1.1.0)
+
+- [ ] Sync `.standards` v13.39.0; khớp ADR-0010 với 4 điểm chuẩn siết thêm (mục 7 phiếu HD-0022) + OID `2.25.104718960851444369875132782593149105057`
 
 - [ ] `Node::rotate_identity`, phần mở rộng `TsuLinkRotation`, kiểm chuỗi ở hai verifier, chuyển trạng thái nguyên tử
 - [ ] Vector `conformance/rotation-vector-1`, fuzz bộ đọc phần mở rộng, ràng buộc C ABI/.NET/Dart, mã lỗi chỉ thêm
