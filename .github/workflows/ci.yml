@@ -164,6 +164,27 @@ jobs:
       - run: cargo +"$MIRI_TOOLCHAIN" miri test --locked -p tsulink --lib -- sync::hlc sync::table sas:: pairing:: frame::
       - run: cargo +"$MIRI_TOOLCHAIN" miri test --locked -p tsulink-capi --lib miri_tests
 
+  semver:
+    name: API công khai so thẻ phát hành (cargo-semver-checks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_SEMVER_CHECKS_VERSION: '0.52.0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Cài toolchain ghim trong rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo install cargo-semver-checks --locked --version "$CARGO_SEMVER_CHECKS_VERSION"
+      # Crate `publish = false` bị `--workspace` bỏ qua ⇒ chỉ định `-p`. Đổi API phá vỡ ⇒ nâng phiên bản (0.x: số giữa) trong
+      # cùng PR. C ABI có test `header_khop_ham_xuat` riêng.
+      - name: So với thẻ v* gần nhất
+        run: |
+          set -euo pipefail
+          base="$(git describe --tags --abbrev=0 --match 'v*')"
+          echo "Mốc so: $base"
+          cargo semver-checks -p tsulink -p tsubak --baseline-rev "$base"
+
   dotnet:
     name: .NET (C ABI, TsuMind.Link)
     runs-on: ubuntu-24.04

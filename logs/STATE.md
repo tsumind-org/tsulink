@@ -12,9 +12,9 @@
 
 | Task | Agent | Bắt đầu |
 | --- | --- | --- |
-| Phase N3 (DP-0007) - nhánh `feat/n3-kiem-chung`: xong proptest, mạng xấu, fuzz B4/B8/B9, cargo deny; còn độ phủ, semver, Miri | Claude | 05/12/2026 |
+| (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase N3 (`proptest`, mạng xấu, fuzz B4/B8/B9, `cargo deny`, độ phủ, semver, Miri). Phase N2b (thay khoá
+> **Bước tiếp (phiên sau)**: Phase N4 (bộ đo trước khi tối ưu: bắt tay, 100 000 bản ghi, tệp 1 GiB, RAM đỉnh). Phase N2b (thay khoá
 > thiết bị, ADR-0010) chờ bộ quy ước nhận phiếu `HD-0022`. Phase P6 chờ 👤 thử thật hai máy (ghi thêm số đo bắt tay lai trên Android thật).
 
 ## Chờ chủ dự án
@@ -25,6 +25,12 @@
   lần chạy CI mới nhất trên `main` (artifact 14 ngày), dán nhật ký hai máy vào phiếu TL1.
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 05/12/2026 - Phase N3 (DP-0007): `proptest` HLC/LWW/kho đĩa (cắt nhật ký ở byte bất kỳ), test mạng xấu (~110 điểm cắt, gói vụn,
+  đầy đĩa, đồng hồ lệch), fuzz `pairing_session`/`disk_store`/`capi_boundary` (feature `fuzzing`) + `fuzz-dai.yml` hằng tuần, CI
+  `deny`/`coverage` (dòng 90,4%, ngưỡng 85%)/`semver`/`miri`. Sửa 2 lỗi thật: `Replica::merge` kẹt `ClockSkew` với phiên bản đã có
+  sau khi chỉnh giờ; `Clock::tick` tràn số từ mốc cực đại trong kho hỏng (thêm `Clock::try_tick`). TL3 bên tsumind-ui-flutter xong
+  (`tsumind_ui` v0.15.0).
 
 - 05/12/2026 - Phase N2 (DP-0007): TLS `ring` → `aws-lc-rs`, nhóm khoá ghim `[X25519MLKEM768, X25519]` (ADR-0009, số đo Windows thật +
   Android dựng chéo 3 ABI); test thương lượng lai thật + nối bản cũ hai chiều + nạp danh tính ring cũ. ADR-0010 thay khoá thiết bị (đề

@@ -30,6 +30,8 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
   liệu cục bộ, không treo, lượt sau đồng bộ đủ.
 - Fuzz thêm ba đích: `pairing_session` (tin ghép đôi, B4), `disk_store` (tệp kho trên đĩa, B8), `capi_boundary` (biên C ABI,
   B9); fuzz dài 30 phút mỗi đích hằng tuần (`fuzz-dai.yml`).
+- CI thêm: `cargo deny` (giấy phép, nguồn, RustSec), độ phủ dòng ≥ 85% (`cargo llvm-cov`, hiện 90,4%), `cargo-semver-checks`
+  so thẻ phát hành gần nhất, Miri cho phần thuần và biên C ABI.
 
 ## [0.12.0] - 04/12/2026
 
