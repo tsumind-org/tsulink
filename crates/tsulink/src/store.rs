@@ -12,10 +12,13 @@ use crate::Error;
 use crate::devices::{DeviceState, DeviceStore, PairedDevice, RetiredDevice};
 use crate::sync::automerge::AutoCommit;
 use crate::sync::hlc::Hlc;
-use crate::sync::table::{Cursor, Row, RowStore};
+#[cfg(test)]
+use crate::sync::table::MAX_JSON_DEPTH;
+use crate::sync::table::{Cursor, Row, RowStore, check_depth};
 use crate::vault::{self, LogChain, Vault};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use serde_json::value::RawValue;
+use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File, OpenOptions};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -60,10 +63,176 @@ fn random_hex16() -> Result<String, Error> {
     Ok(rnd.iter().map(|b| format!("{b:02x}")).collect())
 }
 
-#[derive(Serialize, Deserialize)]
+/// Một dòng nhật ký khi đọc: phát lại đọc nội dung thành `serde_json::Value` (giữ nguyên mức kiểm chặt của khuôn đĩa)
+/// rồi chuyển sang dạng gọn của [`Index`].
+#[derive(Deserialize)]
 struct Line {
     seq: u64,
     row: Row,
+}
+
+/// Một dòng nhật ký khi ghi: cùng khuôn với [`Line`] (`{"seq":..,"row":{"table","key","hlc":{"ms","c","node"},"value"}}`)
+/// nhưng mượn dữ liệu của [`Index`], không dựng lại cây JSON (test `dong_ghi_trung_khuon_cu`).
+#[derive(Serialize)]
+struct LineOut<'a> {
+    seq: u64,
+    row: RowOut<'a>,
+}
+
+#[derive(Serialize)]
+struct RowOut<'a> {
+    table: &'a str,
+    key: &'a str,
+    hlc: HlcOut<'a>,
+    value: Option<&'a RawValue>,
+}
+
+#[derive(Serialize)]
+struct HlcOut<'a> {
+    ms: u64,
+    c: u32,
+    node: &'a str,
+}
+
+/// Nội dung bản ghi ở dạng JSON gọn (N4 mốc 3: cây `serde_json::Value` của một đối tượng nhỏ tốn vài trăm byte).
+fn to_raw(v: &serde_json::Value) -> Result<Box<RawValue>, Error> {
+    check_depth(v)?;
+    serde_json::value::to_raw_value(v).map_err(|_| Error::InvalidInput("nội dung bản ghi"))
+}
+
+/// Khoá `(bảng, khoá)`, dùng chung giữa chỉ mục bản ghi và nhật ký (một bản trong bộ nhớ thay cho ba).
+type Key = Arc<(Box<str>, Box<str>)>;
+
+/// Phiên bản giữ trong bộ nhớ: mốc HLC tách trường, vân tay dùng chung, nội dung dạng JSON gọn.
+#[derive(Debug)]
+struct Slot {
+    seq: u64,
+    ms: u64,
+    c: u32,
+    node: Arc<str>,
+    value: Option<Box<RawValue>>,
+}
+
+impl Slot {
+    fn hlc(&self) -> Hlc {
+        Hlc {
+            ms: self.ms,
+            c: self.c,
+            node: self.node.to_string(),
+        }
+    }
+
+    fn out<'a>(&'a self, k: &'a Key) -> LineOut<'a> {
+        LineOut {
+            seq: self.seq,
+            row: RowOut {
+                table: &k.0,
+                key: &k.1,
+                hlc: HlcOut {
+                    ms: self.ms,
+                    c: self.c,
+                    node: &self.node,
+                },
+                value: self.value.as_deref(),
+            },
+        }
+    }
+
+    fn row(&self, k: &Key) -> Row {
+        Row {
+            table: k.0.to_string(),
+            key: k.1.to_string(),
+            hlc: self.hlc(),
+            // Mọi nội dung đã qua `to_raw` (sinh từ một `Value` không lồng quá trần) nên đọc lại luôn được.
+            value: self
+                .value
+                .as_ref()
+                .map(|r| serde_json::from_str(r.get()).unwrap_or(serde_json::Value::Null)),
+        }
+    }
+}
+
+/// Chỉ mục bản ghi trong bộ nhớ (N4 mốc 3; khuôn đĩa không đổi): phiên bản sống theo khoá + nhật ký theo `seq`.
+#[derive(Debug, Default)]
+struct Index {
+    rows: BTreeMap<Key, Slot>,
+    log: BTreeMap<u64, Key>,
+    /// Vân tay đã gặp - mỗi thiết bị một bản dùng chung cho mọi mốc của nó. Dọn khi viết gọn.
+    nodes: HashSet<Arc<str>>,
+}
+
+impl Index {
+    fn len(&self) -> usize {
+        self.rows.len()
+    }
+
+    fn get(&self, table: &str, key: &str) -> Option<(&Key, &Slot)> {
+        let k: (Box<str>, Box<str>) = (table.into(), key.into());
+        self.rows.get_key_value(&k)
+    }
+
+    fn node(&mut self, n: String) -> Arc<str> {
+        if let Some(a) = self.nodes.get(n.as_str()) {
+            return a.clone();
+        }
+        let a: Arc<str> = n.into();
+        self.nodes.insert(a.clone());
+        a
+    }
+
+    /// Đặt phiên bản `seq` cho `(table, key)`, thay phiên bản cũ (bỏ `seq` cũ khỏi nhật ký).
+    fn insert(
+        &mut self,
+        seq: u64,
+        table: String,
+        key: String,
+        hlc: Hlc,
+        value: Option<Box<RawValue>>,
+    ) {
+        let probe = (table.into_boxed_str(), key.into_boxed_str());
+        let k = match self.rows.get_key_value(&probe) {
+            Some((k, _)) => k.clone(),
+            None => Arc::new(probe),
+        };
+        let slot = Slot {
+            seq,
+            ms: hlc.ms,
+            c: hlc.c,
+            node: self.node(hlc.node),
+            value,
+        };
+        if let Some(old) = self.rows.insert(k.clone(), slot) {
+            self.log.remove(&old.seq);
+        }
+        self.log.insert(seq, k);
+    }
+
+    fn remove(&mut self, k: &Key) {
+        if let Some(old) = self.rows.remove(k) {
+            self.log.remove(&old.seq);
+        }
+    }
+
+    /// Bỏ vân tay không còn mốc nào dùng.
+    fn prune_nodes(&mut self) {
+        self.nodes.retain(|a| Arc::strong_count(a) > 1);
+    }
+
+    /// Mã toàn bộ phiên bản sống theo `seq` thành nhật ký mới (viết gọn, chuyển sang kho mã hoá).
+    fn encode_all(
+        &self,
+        mut chain: Option<LogChain>,
+        mut out: Vec<u8>,
+    ) -> Result<(Vec<u8>, Option<LogChain>), Error> {
+        for k in self.log.values() {
+            let (b, next) = encode(chain.as_ref(), &self.rows[k].out(k))?;
+            out.extend_from_slice(&b);
+            if let (Some(c), Some(n)) = (chain.as_mut(), next) {
+                c.commit(n);
+            }
+        }
+        Ok((out, chain))
+    }
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -86,8 +255,7 @@ enum Codec {
 
 #[derive(Debug)]
 struct State {
-    rows: BTreeMap<(String, String), (u64, Row)>,
-    log: BTreeMap<u64, (String, String)>,
+    idx: Index,
     next: u64,
     lines: u64,
     cursors: BTreeMap<String, Cursor>,
@@ -116,8 +284,7 @@ const DEVICES_SEALED: &str = "devices.tlk";
 
 /// Kết quả phát lại nhật ký.
 struct Replay {
-    rows: BTreeMap<(String, String), (u64, Row)>,
-    log: BTreeMap<u64, (String, String)>,
+    idx: Index,
     next: u64,
     lines: u64,
     good_len: u64,
@@ -128,8 +295,7 @@ struct Replay {
 impl Replay {
     fn new() -> Self {
         Self {
-            rows: BTreeMap::new(),
-            log: BTreeMap::new(),
+            idx: Index::default(),
             next: 0,
             lines: 0,
             good_len: 0,
@@ -138,15 +304,19 @@ impl Replay {
         }
     }
 
-    fn apply(&mut self, l: Line, n: u64) {
-        let k = (l.row.table.clone(), l.row.key.clone());
-        if let Some((old, _)) = self.rows.insert(k.clone(), (l.seq, l.row)) {
-            self.log.remove(&old);
-        }
-        self.log.insert(l.seq, k);
+    fn apply(&mut self, l: Line, n: u64) -> Result<(), Error> {
+        let Row {
+            table,
+            key,
+            hlc,
+            value,
+        } = l.row;
+        let value = value.as_ref().map(to_raw).transpose()?;
+        self.idx.insert(l.seq, table, key, hlc, value);
         self.next = self.next.max(l.seq);
         self.lines += 1;
         self.good_len += n;
+        Ok(())
     }
 }
 
@@ -165,7 +335,10 @@ fn read_full(r: &mut impl Read, buf: &mut [u8]) -> Result<usize, Error> {
 }
 
 /// Mã một dòng nhật ký: byte ghi ra + mắt xích kế (nhật ký mã hoá, chỉ nhận khi đã ghi xong).
-fn encode(chain: Option<&LogChain>, line: &Line) -> Result<(Vec<u8>, Option<[u8; 32]>), Error> {
+fn encode(
+    chain: Option<&LogChain>,
+    line: &LineOut<'_>,
+) -> Result<(Vec<u8>, Option<[u8; 32]>), Error> {
     let mut b = serde_json::to_vec(line).map_err(|_| Error::Corrupt("ghi nhật ký"))?;
     match chain {
         None => {
@@ -266,8 +439,7 @@ impl FileRowStore {
             id: meta.log,
             codec,
             st: Mutex::new(State {
-                rows: rp.rows,
-                log: rp.log,
+                idx: rp.idx,
                 next: rp.next.max(meta.next),
                 lines: rp.lines,
                 cursors: meta.cursors,
@@ -278,7 +450,7 @@ impl FileRowStore {
         };
         {
             let mut st = me.lock();
-            if st.lines > 2 * st.rows.len() as u64 + 1024 {
+            if st.lines > 2 * st.idx.len() as u64 + 1024 {
                 me.compact(&mut st)?;
             }
         }
@@ -300,7 +472,7 @@ impl FileRowStore {
             }
             let complete = buf.last() == Some(&b'\n');
             match serde_json::from_slice::<Line>(&buf) {
-                Ok(l) if complete => rp.apply(l, n as u64),
+                Ok(l) if complete => rp.apply(l, n as u64)?,
                 // Dòng cuối chưa ghi xong (mất điện) - cắt bỏ.
                 _ if !complete => {
                     rp.torn = true;
@@ -344,7 +516,7 @@ impl FileRowStore {
             }
             let pt = chain.open(&body)?;
             let l: Line = serde_json::from_slice(&pt).map_err(|_| Error::Corrupt(ROWS_SEALED))?;
-            rp.apply(l, (4 + want) as u64);
+            rp.apply(l, (4 + want) as u64)?;
         }
         rp.chain = Some(chain);
         Ok(rp)
@@ -358,25 +530,19 @@ impl FileRowStore {
     fn compact(&self, st: &mut State) -> Result<(), Error> {
         // Lưu `next` TRƯỚC: dòng mang `seq` lớn nhất có thể biến mất khỏi nhật ký.
         self.save_meta(st)?;
-        let (mut out, mut chain) = match &self.codec {
+        let (out, chain) = match &self.codec {
             Codec::Plain => (Vec::new(), None),
             Codec::Sealed(v) => {
                 let (head, c) = v.log_new()?;
                 (head, Some(c))
             }
         };
-        for (seq, k) in &st.log {
-            let row = st.rows[k].1.clone();
-            let (b, next) = encode(chain.as_ref(), &Line { seq: *seq, row })?;
-            out.extend_from_slice(&b);
-            if let (Some(c), Some(n)) = (chain.as_mut(), next) {
-                c.commit(n);
-            }
-        }
+        let (out, chain) = st.idx.encode_all(chain, out)?;
+        st.idx.prune_nodes();
         let path = self.rows_path();
         write_atomic(&path, &out)?;
         st.file = OpenOptions::new().append(true).open(&path).map_err(io)?;
-        st.lines = st.log.len() as u64;
+        st.lines = st.idx.log.len() as u64;
         st.len = out.len() as u64;
         st.chain = chain;
         Ok(())
@@ -398,10 +564,8 @@ impl RowStore for FileRowStore {
     }
 
     fn get(&self, table: &str, key: &str) -> Option<Row> {
-        self.lock()
-            .rows
-            .get(&(table.to_owned(), key.to_owned()))
-            .map(|(_, r)| r.clone())
+        let st = self.lock();
+        st.idx.get(table, key).map(|(k, s)| s.row(k))
     }
 
     fn put(&self, row: Row) -> Result<u64, Error> {
@@ -410,20 +574,32 @@ impl RowStore for FileRowStore {
     }
 
     fn put_many(&self, rows: Vec<Row>) -> Result<Vec<u64>, Error> {
+        // Chuyển nội dung sang dạng gọn TRƯỚC khi khoá: nội dung không hợp lệ ⇒ không ghi gì.
+        let raws = rows
+            .iter()
+            .map(|r| r.value.as_ref().map(to_raw).transpose())
+            .collect::<Result<Vec<_>, _>>()?;
         let mut st = self.lock();
         // Mã hoá cả lô trên bản sao mắt xích; chỉ nhận mắt xích mới khi cả lô đã ghi bền vững.
         let mut chain = st.chain.clone();
         let mut bytes = Vec::new();
         let mut seqs = Vec::with_capacity(rows.len());
-        for (i, row) in rows.iter().enumerate() {
+        for (i, (row, raw)) in rows.iter().zip(&raws).enumerate() {
             let seq = st.next + 1 + i as u64;
-            let (b, next) = encode(
-                chain.as_ref(),
-                &Line {
-                    seq,
-                    row: row.clone(),
+            let line = LineOut {
+                seq,
+                row: RowOut {
+                    table: &row.table,
+                    key: &row.key,
+                    hlc: HlcOut {
+                        ms: row.hlc.ms,
+                        c: row.hlc.c,
+                        node: &row.hlc.node,
+                    },
+                    value: raw.as_deref(),
                 },
-            )?;
+            };
+            let (b, next) = encode(chain.as_ref(), &line)?;
             bytes.extend_from_slice(&b);
             if let (Some(c), Some(n)) = (chain.as_mut(), next) {
                 c.commit(n);
@@ -441,29 +617,31 @@ impl RowStore for FileRowStore {
         }
         st.len += bytes.len() as u64;
         st.chain = chain;
-        for (seq, row) in seqs.iter().copied().zip(rows) {
+        for ((seq, row), raw) in seqs.iter().copied().zip(rows).zip(raws) {
             st.next = seq;
             st.lines += 1;
-            let k = (row.table.clone(), row.key.clone());
-            if let Some((old, _)) = st.rows.insert(k.clone(), (seq, row)) {
-                st.log.remove(&old);
-            }
-            st.log.insert(seq, k);
+            st.idx.insert(seq, row.table, row.key, row.hlc, raw);
         }
         Ok(seqs)
     }
 
     fn changes_after(&self, after: u64, limit: usize) -> Vec<(u64, Row)> {
         let st = self.lock();
-        st.log
+        st.idx
+            .log
             .range(after.saturating_add(1)..)
             .take(limit)
-            .map(|(s, k)| (*s, st.rows[k].1.clone()))
+            .map(|(s, k)| (*s, st.idx.rows[k].row(k)))
             .collect()
     }
 
     fn max_hlc(&self) -> Option<Hlc> {
-        self.lock().rows.values().map(|(_, r)| r.hlc.clone()).max()
+        let st = self.lock();
+        st.idx
+            .rows
+            .values()
+            .max_by(|a, b| (a.ms, a.c, &*a.node).cmp(&(b.ms, b.c, &*b.node)))
+            .map(Slot::hlc)
     }
 
     fn cursor(&self, peer: &str) -> Option<Cursor> {
@@ -478,18 +656,18 @@ impl RowStore for FileRowStore {
 
     fn purge_tombstones(&self, before_ms: u64) -> Result<usize, Error> {
         let mut st = self.lock();
-        let dead: Vec<_> = st
+        let dead: Vec<Key> = st
+            .idx
             .rows
             .iter()
-            .filter(|(_, (_, r))| r.value.is_none() && r.hlc.ms < before_ms)
-            .map(|(k, (s, _))| (k.clone(), *s))
+            .filter(|(_, s)| s.value.is_none() && s.ms < before_ms)
+            .map(|(k, _)| k.clone())
             .collect();
         if dead.is_empty() {
             return Ok(0);
         }
-        for (k, s) in &dead {
-            st.rows.remove(k);
-            st.log.remove(s);
+        for k in &dead {
+            st.idx.remove(k);
         }
         // Bia mộ đã xoá phải biến mất khỏi đĩa ⇒ viết gọn ngay.
         self.compact(&mut st)?;
@@ -759,20 +937,8 @@ pub(crate) fn migrate_plain(dir: &Path, v: &Arc<Vault>, rows: bool) -> Result<()
             };
             let plain = FileRowStore::open_with(dir, Codec::Plain)?;
             let st = plain.lock();
-            let (mut out, mut chain) = v.log_new()?;
-            for (seq, k) in &st.log {
-                let (b, next) = encode(
-                    Some(&chain),
-                    &Line {
-                        seq: *seq,
-                        row: st.rows[k].1.clone(),
-                    },
-                )?;
-                out.extend_from_slice(&b);
-                if let Some(n) = next {
-                    chain.commit(n);
-                }
-            }
+            let (head, chain) = v.log_new()?;
+            let (out, _) = st.idx.encode_all(Some(chain), head)?;
             let meta = match prior {
                 Some(m) => Meta {
                     next: m.next.max(st.next),
@@ -834,6 +1000,139 @@ mod tests {
             std::env::temp_dir().join(format!("tsulink-store-{name}-{}", random_hex16().unwrap()));
         fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    fn hang(table: &str, key: &str, ms: u64, node: &str, value: Option<serde_json::Value>) -> Row {
+        Row {
+            table: table.into(),
+            key: key.into(),
+            hlc: Hlc {
+                ms,
+                c: 7,
+                node: node.into(),
+            },
+            value,
+        }
+    }
+
+    /// Chỉ mục gọn (N4 mốc 3) ghi đúng khuôn dòng cũ từng byte: khuôn đĩa không đổi.
+    #[test]
+    fn dong_ghi_trung_khuon_cu() {
+        #[derive(Serialize)]
+        struct Cu {
+            seq: u64,
+            row: Row,
+        }
+        for v in [
+            Some(
+                json!({"so_tien": 1000, "ghi_chu": "khoản \"chi\" \u{1F600}", "lo": [1.5, null, {"a": true}]}),
+            ),
+            Some(json!(null)),
+            None,
+        ] {
+            let row = hang("chi", "k\n1", 42, "ab:cd", v);
+            let raw = row.value.as_ref().map(|v| to_raw(v).unwrap());
+            let moi = LineOut {
+                seq: 9,
+                row: RowOut {
+                    table: &row.table,
+                    key: &row.key,
+                    hlc: HlcOut {
+                        ms: row.hlc.ms,
+                        c: row.hlc.c,
+                        node: &row.hlc.node,
+                    },
+                    value: raw.as_deref(),
+                },
+            };
+            let moi = serde_json::to_vec(&moi).unwrap();
+            assert_eq!(moi, serde_json::to_vec(&Cu { seq: 9, row }).unwrap());
+        }
+    }
+
+    /// Nội dung lồng quá sâu bị từ chối khi ghi (mã cũ ghi được rồi mở lại kho báo hỏng); kho vẫn dùng tiếp được.
+    #[test]
+    fn noi_dung_long_qua_sau_bi_tu_choi() {
+        let d = tmp("sau");
+        let long = |n: usize| {
+            let mut v = json!(1);
+            for _ in 0..n {
+                v = json!([v]);
+            }
+            v
+        };
+        {
+            let s = FileRowStore::open(&d).unwrap();
+            s.put(hang("t", "vua", 1, "n", Some(long(MAX_JSON_DEPTH))))
+                .unwrap();
+            let e = s
+                .put_many(vec![
+                    hang("t", "a", 2, "n", Some(json!(1))),
+                    hang("t", "b", 3, "n", Some(json!({"x": long(MAX_JSON_DEPTH)}))),
+                ])
+                .unwrap_err();
+            assert!(matches!(e, Error::InvalidInput(_)), "{e:?}");
+            assert!(s.get("t", "a").is_none(), "lỗi ⇒ không ghi phần nào của lô");
+        }
+        let s = FileRowStore::open(&d).unwrap();
+        let row = s.get("t", "vua").unwrap();
+        assert_eq!(row.value, Some(long(MAX_JSON_DEPTH)));
+        // Nội dung sâu nhất được nhận vẫn đọc lại được khi nằm trong khung đồng bộ.
+        let khung = serde_json::to_vec(&json!({"t": "rows", "rows": [[1, row]]})).unwrap();
+        serde_json::from_slice::<serde_json::Value>(&khung).unwrap();
+        assert_eq!(s.changes_after(0, 10).len(), 1);
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// Nội dung đọc lại đúng như đã ghi (số thực từng bit, số nguyên biên), trước và sau khi mở lại, kho rõ và mã hoá.
+    #[test]
+    fn noi_dung_doc_lai_dung_tung_bit() {
+        let v = json!({"f": 0.1 + 0.2, "nho": 5e-324, "lon": 1.7976931348623157e308, "u": u64::MAX, "i": i64::MIN,
+                       "s": "Tiếng Việt", "o": {"z": [], "a": {}}});
+        let d = tmp("bit");
+        let key = vault::StorageKey::generate().unwrap();
+        for ma_hoa in [false, true] {
+            let mo = || {
+                if ma_hoa {
+                    let dir = d.join("kin");
+                    let v = Vault::open_or_create(&dir, &key).unwrap().0;
+                    FileRowStore::open_sealed(&dir, v).unwrap()
+                } else {
+                    FileRowStore::open(&d.join("ro")).unwrap()
+                }
+            };
+            {
+                let s = mo();
+                s.put(hang("t", "k", 1, "n", Some(v.clone()))).unwrap();
+                assert_eq!(s.get("t", "k").unwrap().value.as_ref(), Some(&v));
+            }
+            let s = mo();
+            assert_eq!(s.get("t", "k").unwrap().value.as_ref(), Some(&v));
+            assert_eq!(s.changes_after(0, 1)[0].1.value.as_ref(), Some(&v));
+        }
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// Vân tay HLC dùng chung giữa các phiên bản; bản không còn mốc nào dùng được dọn khi viết gọn.
+    #[test]
+    fn van_tay_dung_chung_va_duoc_don() {
+        let d = tmp("vt");
+        let s = FileRowStore::open(&d).unwrap();
+        s.put_many(
+            (0..50)
+                .map(|i| hang("t", &format!("{i}"), 10, "may-a", Some(json!(i))))
+                .collect(),
+        )
+        .unwrap();
+        s.put(hang("t", "xoa", 10, "may-b", None)).unwrap();
+        assert_eq!(s.lock().idx.nodes.len(), 2);
+        assert_eq!(s.purge_tombstones(11).unwrap(), 1);
+        let st = s.lock();
+        assert_eq!(st.idx.nodes.len(), 1);
+        assert_eq!(Arc::strong_count(st.idx.nodes.iter().next().unwrap()), 51);
+        drop(st);
+        assert_eq!(s.max_hlc().unwrap().node, "may-a");
+        fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

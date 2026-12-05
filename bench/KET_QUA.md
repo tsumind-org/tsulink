@@ -51,6 +51,32 @@ băm vào BLAKE3 toàn tệp theo đúng thứ tự. Vì vậy bảng khối gi�
 `bang_khoi_gia_khop_tung_khoi_sai_bam_toan_tep_bi_tu_choi`). Không còn bắt được tệp dở bị sửa ngay trên đĩa trong khoảng giữa lúc
 ghi và lúc đổi tên. Muốn làm vậy thì kẻ tấn công phải có quyền ghi vào `data_dir`, mà khi đó họ sửa được cả tệp đích.
 
+## Mốc 3 - bộ nhớ chỉ mục bản ghi
+
+Trước: `FileRowStore` giữ mỗi phiên bản là một `Row` đầy đủ, nội dung là cây `serde_json::Value` (đối tượng 3 trường của bộ
+đo nằm trong một nút `BTreeMap` cố định 11 chỗ, vài trăm byte), khoá `(bảng, khoá)` chép ba lần (chỉ mục, trong `Row`, nhật
+ký), vân tay HLC 64 ký tự chép theo từng bản ghi. Sau: nội dung giữ dạng JSON gọn (`RawValue`), khoá một bản `Arc` dùng
+chung giữa chỉ mục và nhật ký, vân tay mỗi thiết bị một bản (dọn khi viết gọn). Khuôn tệp trên đĩa không đổi từng byte (test
+`dong_ghi_trung_khuon_cu`); phát lại vẫn đọc qua `Value` nên mức kiểm chặt của khuôn đĩa giữ nguyên.
+
+Mốc 2 (`7a88a78`) và mốc 3 đo liền nhau, 100 000 bản ghi trên ổ đĩa. Tệp `moc-3-truoc-100k.json` / `moc-3-sau-100k.json`.
+
+| Chỉ số | Trước | Sau | Ghi chú |
+| --- | ---: | ---: | --- |
+| Heap đỉnh nạp 100 000 bản ghi (một kho) | 114 MiB | 27 MiB | Khoảng 1 200 → 280 byte mỗi bản ghi |
+| Heap đỉnh đồng bộ 100 000 bản ghi | 116 MiB | 28 MiB | |
+| RAM thường trú đỉnh của tiến trình (hai kho) | 293 MiB | 83 MiB | |
+| Đồng bộ bản ghi | 6 920 bản ghi/s | 5 414 bản ghi/s | Nhiễu: xem dưới |
+| Nạp lô `put_many` | 30 773 bản ghi/s | 33 780 bản ghi/s | |
+
+Tốc độ đồng bộ nằm trong nhiễu của máy. Đo thêm xen kẽ trước/sau, mỗi bản hai lần: ổ đĩa trước 5 168 và 6 465, sau 5 185 và
+7 109 bản ghi/s; tmpfs trước 16 132 và 23 598, sau 21 217 và 12 176 bản ghi/s. Không thấy chậm đi có hệ thống, dù mỗi lần
+đọc phiên bản để gửi giờ phải đọc lại JSON gọn thành `Value`.
+
+Sửa kèm: nội dung lồng quá 127 tầng (tính cả phần bọc) trước đây ghi được nhưng mở lại kho thì báo hỏng, còn máy kia không
+đọc được khung đồng bộ chứa nó. Nay `Replica::write` và kho trên đĩa từ chối nội dung lồng quá 123 tầng (khung đồng bộ bọc
+thêm 4 tầng).
+
 ## Ứng viên tiếp theo (theo số đo)
 
 | Ứng viên | Số đo dẫn tới | Trạng thái |
@@ -58,5 +84,5 @@ ghi và lúc đổi tên. Muốn làm vậy thì kẻ tấn công phải có quy
 | `Manifest::of_file` dùng `std::fs` trong `spawn_blocking` | 512 MiB tmpfs: `of_file` 4,2 s, trong khi đọc `std` + BLAKE3 chỉ khoảng 2 s | xong (mốc 2) |
 | Nhập tệp một lượt đọc (băm + chép cùng lúc), thay cho ba lượt | nhập 93 MiB/s trên tmpfs | xong (mốc 2) |
 | Bên nhận băm toàn tệp dần theo khối, không đọc lại khi xong | đọc lại 1 GiB mỗi tệp | xong (mốc 2) |
-| Bộ nhớ chỉ mục bản ghi | 1,2 KB/bản ghi | chưa làm |
+| Bộ nhớ chỉ mục bản ghi | 1,2 KB/bản ghi | xong (mốc 3): khoảng 280 byte/bản ghi |
 | QUIC thay TCP | chỉ khi số đo Wi-Fi thật hơn rõ rệt (cần hai máy) | chưa đo |

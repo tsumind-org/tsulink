@@ -8,6 +8,8 @@
 - [ ] DP-0007 nâng cấp toàn diện: N1b → N1c → N2 → N3 → N4 → N5 → N6 (`docs/PLAN.md`), một ngữ cảnh một Phase
 - [ ] Sync bộ quy ước v13.40.0 → v13.45.0 (PR riêng, sau khi gộp N4): mang ADR-0022 mục 2.5 (XD-0008, ủy quyền tự duyệt + gộp mọi
   làn, đóng Dependabot, xử lý cảnh báo) vào `.standards/`; máy đã áp mẫu quyền (đối chiếu `ap-mau-quyen.py` 05/12: không thiếu luật)
+- [ ] Phiếu XD-0014 (tsuscan, ưu tiên vừa, hạn trước P12 của TsuScan): `tsubak` thêm `Source::Reader` + `Sink` công khai
+  (`logs/handover/20261205_XD-0014_tsubak-nguon-dich-luong.md`) - sau N4, không chặn tsuscan (tạm trần RAM v0.12.0)
 - [ ] TL1 phase P6 (bước 6: test mục 10 LOCAL_SYNC + thử thật Android ↔ Windows); `tsumind-ui-flutter` màn "Đồng bộ thiết bị" dùng `bindings/dart` v0.6.0 (`logs/handover/20261125-TL1_khoi-tao-tsulink.md`) - kế hoạch phase ở mục "Phase" của phiếu
 
 ## Đang thực hiện
@@ -16,8 +18,8 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase N4 đang làm trên nhánh `perf/n4-do-hieu-nang` - mốc 1 + 2 xong (đã commit); tiếp mốc 3
-> (bộ nhớ chỉ mục bản ghi - đo trước) theo `docs/PLAN.md` Phase N4 + `bench/KET_QUA.md`. Phase P6 chờ 👤 thử thật hai máy.
+> **Bước tiếp (phiên sau)**: Phase N4 trên nhánh `perf/n4-do-hieu-nang` - mốc 1-3 xong (đã commit); tiếp phiếu `HD` cho
+> tsutmylink (cài đè `put_many`), rồi PR + gộp N4 (QUIC hoãn tới khi có hai máy, gộp với P6). Phase P6 chờ 👤 thử thật hai máy.
 
 ## Chờ chủ dự án
 
@@ -27,6 +29,10 @@
   lần chạy CI mới nhất trên `main` (artifact 14 ngày), dán nhật ký hai máy vào phiếu TL1.
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 05/12/2026 - Phase N4 mốc 3 (dở, nhánh `perf/n4-do-hieu-nang`): chỉ mục `FileRowStore` gọn (nội dung `RawValue`, khoá `Arc` dùng
+  chung, vân tay HLC dùng chung), khuôn đĩa không đổi từng byte; 100 000 bản ghi heap 114 → 27 MiB, RAM 293 → 83 MiB. Sửa kèm:
+  nội dung lồng > 123 tầng bị từ chối (trước ghi được rồi mở lại kho báo hỏng); `serde_json` bật `float_roundtrip`. 5 test mới.
 
 - 05/12/2026 - Phase N4 mốc 2 (dở, nhánh `perf/n4-do-hieu-nang`): đường tệp - `Manifest::of_file` dùng `std::fs`, `file_import`
   kho rõ một lượt đọc (tệp tạm tên ngẫu nhiên, dọn tàn dư lúc mở kho), `Receiver` băm dần không đọc lại; tmpfs kho rõ nhập

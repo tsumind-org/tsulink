@@ -207,6 +207,28 @@ impl RowStore for InMemoryRowStore {
     }
 }
 
+/// Trần lồng mảng/đối tượng của nội dung bản ghi. `serde_json` đọc được tối đa 127 tầng cho cả văn bản; nội dung nằm sâu
+/// nhất trong khung đồng bộ `{"t":"rows","rows":[[seq,{"value":..}]]}` (4 tầng bọc; dòng nhật ký chỉ 2) ⇒ còn 123. Sâu hơn
+/// mà vẫn ghi thì mở lại kho báo hỏng và máy kia không đọc được khung chứa phiên bản đó.
+pub(crate) const MAX_JSON_DEPTH: usize = 123;
+
+fn too_deep(v: &serde_json::Value, left: usize) -> bool {
+    use serde_json::Value as V;
+    match v {
+        V::Array(a) => left == 0 || a.iter().any(|x| too_deep(x, left - 1)),
+        V::Object(o) => left == 0 || o.values().any(|x| too_deep(x, left - 1)),
+        _ => false,
+    }
+}
+
+/// Từ chối nội dung lồng quá [`MAX_JSON_DEPTH`] tầng.
+pub(crate) fn check_depth(v: &serde_json::Value) -> Result<(), Error> {
+    if too_deep(v, MAX_JSON_DEPTH) {
+        return Err(Error::InvalidInput("nội dung bản ghi lồng quá 123 tầng"));
+    }
+    Ok(())
+}
+
 /// Bản sao dữ liệu bảng của một thiết bị: kho + đồng hồ HLC.
 #[derive(Debug)]
 pub struct Replica<S: RowStore> {
@@ -233,7 +255,8 @@ impl<S: RowStore> Replica<S> {
         self.clock.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Ghi `value` vào `(table, key)` tại máy này; trả mốc của lần sửa.
+    /// Ghi `value` vào `(table, key)` tại máy này; trả mốc của lần sửa. `value` lồng quá 123 tầng mảng/đối tượng ⇒
+    /// [`Error::InvalidInput`] (máy kia không đọc được khung chứa nó).
     pub fn write(
         &self,
         table: &str,
@@ -258,6 +281,9 @@ impl<S: RowStore> Replica<S> {
     ) -> Result<Hlc, Error> {
         // App có thể ghi thẳng vào kho của mình (`Node::open_with_store`) với HLC riêng: vượt phiên bản đang có của
         // bản ghi này để lần sửa tại máy luôn thắng nó.
+        if let Some(v) = &value {
+            check_depth(v)?;
+        }
         let cur = self.store.get(table, key).map(|r| r.hlc);
         let hlc = {
             let mut clock = self.clock();

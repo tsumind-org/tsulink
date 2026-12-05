@@ -874,3 +874,17 @@ async fn noi_lai_tep_do_van_bam_toan_tep_dung() {
     assert_eq!(rx.finish().await, Ok(dest.clone()));
     assert_eq!(std::fs::read(&dest).unwrap(), body);
 }
+
+/// Nội dung lồng quá trần bị từ chối ở `Replica::write` với mọi kho (kể cả kho app tự cấp), không ghi gì.
+#[test]
+fn ghi_noi_dung_long_qua_sau_bi_tu_choi() {
+    let r = replica("a");
+    let long = |n: usize| (0..n).fold(json!(1), |v, _| json!([v]));
+    r.write("t", "vua", long(super::table::MAX_JSON_DEPTH), 1)
+        .unwrap();
+    let e = r
+        .write("t", "sau", long(super::table::MAX_JSON_DEPTH + 1), 2)
+        .unwrap_err();
+    assert!(matches!(e, crate::Error::InvalidInput(_)), "{e:?}");
+    assert!(r.store().get("t", "sau").is_none());
+}

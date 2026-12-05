@@ -224,7 +224,8 @@ Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, `cargo deny check
       `Replica::merge_many` (đồng bộ bản ghi 20 → 3 727/s; sửa lỗi hỏng khi đồng bộ 20 000 bản ghi trên ổ `fsync` chậm)
 - [x] Mốc 2: đường tệp - `Manifest::of_file` dùng `std::fs`, nhập tệp một lượt đọc, bên nhận băm dần không đọc lại (tmpfs kho rõ:
       nhập 95 → 266 MiB/s, đồng bộ 44 → 103 MiB/s; `bench/KET_QUA.md` mốc 2)
-- [ ] Mốc 3: bộ nhớ chỉ mục bản ghi (100 000 bản ghi: heap 116 MiB) - đo trước, chỉ làm nếu không đổi khuôn đĩa
+- [x] Mốc 3: bộ nhớ chỉ mục bản ghi, khuôn đĩa không đổi (100 000 bản ghi: heap 114 → 27 MiB, RAM 293 → 83 MiB; đồng bộ
+      không chậm đi ngoài nhiễu; chặn nội dung lồng quá 123 tầng; `bench/KET_QUA.md` mốc 3)
 - [ ] Phiếu `HD` cho tsutmylink (kho tự cấp nên cài đè `put_many`)
 - [ ] QUIC thay TCP chỉ khi số đo Wi-Fi thật hơn rõ rệt; quyết bằng ADR (cần hai máy - gộp với P6)
 
