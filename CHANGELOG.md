@@ -22,8 +22,20 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 - Nhà cung cấp mật mã TLS đổi từ `ring` sang `aws-lc-rs` (`ring` ra khỏi cây phụ thuộc). Thư viện gốc nặng thêm 0,8-2,2 MiB
   tuỳ đích (Android `arm64-v8a` +1,4 MiB, Windows x64 +1,0 MiB); dựng từ mã nguồn lâu hơn ~1-2 phút.
 
+### Hiệu năng (phiếu DP-0007 N4, số đo `bench/KET_QUA.md`)
+
+- Bộ đo `crates/tsulink/examples/do_hieu_nang.rs`: bắt tay, ghi/đồng bộ bản ghi, nhập/đồng bộ tệp, heap đỉnh, RAM đỉnh.
+- Bản ghi nhận về được ghi theo lô: `RowStore::put_many` (mặc định gọi `put` lần lượt, kho cũ không phải sửa) +
+  `Replica::merge_many`; kho trên đĩa (rõ và mã hoá) ghi cả lô rồi `fsync` một lần. Kho do app tự cấp
+  (`Node::open_with_store`) nên cài đè `put_many` để có cùng tốc độ.
+- Cổng nghe bật `TCP_NODELAY` cho kết nối nhận vào (phía gọi đã bật từ trước): hết khựng khoảng 40 ms mỗi lượt hỏi-đáp
+  do Nagle cộng ACK trễ.
+
 ### Sửa lỗi
 
+- Đồng bộ nhiều bản ghi trên ổ có `fsync` chậm có thể hỏng giữa chừng (`BrokenPipe` ở phía gọi): máy gọi gộp từng bản
+  ghi một (mỗi bản ghi một `fsync`) chậm tới mức máy nghe chờ quá `MSG_TIMEOUT` (60 giây). Tái hiện bằng bộ đo: 20 000
+  bản ghi trên WSL (`fsync` khoảng 11 ms). Nay mỗi lô chỉ cần một `fsync`.
 - Máy vừa chỉnh đồng hồ lùi lại (trước đó chạy nhanh quá 1 giờ) không còn bị kẹt `ClockSkew` khi máy kia gửi trả chính các
   phiên bản nó đã ghi lúc giờ còn sai: phiên bản không mới hơn bản đang có được bỏ qua trước khi kiểm lệch giờ.
 - Mốc HLC cực đại trong kho bị sửa (`ms = u64::MAX`, `c = u32::MAX`) làm `Clock::tick` tràn số: bản debug panic, bản

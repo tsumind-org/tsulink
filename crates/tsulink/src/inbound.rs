@@ -58,6 +58,9 @@ impl<T: Send + 'static> Inbound<T> {
                 }
                 conn = tcp.accept() => match conn {
                     Ok((s, addr)) if check_addr(addr, allow_loopback).is_ok() => {
+                        // Như phía gọi (`transport::connect_with`): thiếu ⇒ Nagle + ACK trễ dừng ~40 ms mỗi lượt hỏi-đáp
+                        // (đo N4: bắt tay 180 ms). Lỗi đặt cờ không làm hỏng kết nối - chỉ chậm hơn.
+                        let _ = s.set_nodelay(true);
                         self.make_room(addr.ip());
                         let job = self.jobs.spawn(prelude(s, addr));
                         self.pending.push_back((addr.ip(), job));

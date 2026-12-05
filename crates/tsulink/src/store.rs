@@ -405,15 +405,34 @@ impl RowStore for FileRowStore {
     }
 
     fn put(&self, row: Row) -> Result<u64, Error> {
+        let seqs = self.put_many(vec![row])?;
+        Ok(seqs[0])
+    }
+
+    fn put_many(&self, rows: Vec<Row>) -> Result<Vec<u64>, Error> {
         let mut st = self.lock();
-        let seq = st.next + 1;
-        let (bytes, next) = encode(
-            st.chain.as_ref(),
-            &Line {
-                seq,
-                row: row.clone(),
-            },
-        )?;
+        // Mã hoá cả lô trên bản sao mắt xích; chỉ nhận mắt xích mới khi cả lô đã ghi bền vững.
+        let mut chain = st.chain.clone();
+        let mut bytes = Vec::new();
+        let mut seqs = Vec::with_capacity(rows.len());
+        for (i, row) in rows.iter().enumerate() {
+            let seq = st.next + 1 + i as u64;
+            let (b, next) = encode(
+                chain.as_ref(),
+                &Line {
+                    seq,
+                    row: row.clone(),
+                },
+            )?;
+            bytes.extend_from_slice(&b);
+            if let (Some(c), Some(n)) = (chain.as_mut(), next) {
+                c.commit(n);
+            }
+            seqs.push(seq);
+        }
+        if seqs.is_empty() {
+            return Ok(seqs);
+        }
         let written = st.file.write_all(&bytes).and_then(|()| st.file.sync_data());
         if let Err(e) = written {
             // Không để bản ghi dở nằm giữa nhật ký (bản ghi sau sẽ nối vào sau nó ⇒ mở lại báo hỏng).
@@ -421,17 +440,17 @@ impl RowStore for FileRowStore {
             return Err(io(e));
         }
         st.len += bytes.len() as u64;
-        if let (Some(c), Some(n)) = (st.chain.as_mut(), next) {
-            c.commit(n);
+        st.chain = chain;
+        for (seq, row) in seqs.iter().copied().zip(rows) {
+            st.next = seq;
+            st.lines += 1;
+            let k = (row.table.clone(), row.key.clone());
+            if let Some((old, _)) = st.rows.insert(k.clone(), (seq, row)) {
+                st.log.remove(&old);
+            }
+            st.log.insert(seq, k);
         }
-        st.next = seq;
-        st.lines += 1;
-        let k = (row.table.clone(), row.key.clone());
-        if let Some((old, _)) = st.rows.insert(k.clone(), (seq, row)) {
-            st.log.remove(&old);
-        }
-        st.log.insert(seq, k);
-        Ok(seq)
+        Ok(seqs)
     }
 
     fn changes_after(&self, after: u64, limit: usize) -> Vec<(u64, Row)> {
@@ -973,6 +992,49 @@ mod tests {
             rest = &rest[n..];
         }
         (head.to_vec(), out)
+    }
+
+    #[test]
+    fn ghi_ca_lo_mo_lai_du_ro_va_ma_hoa() {
+        for ma_hoa in [false, true] {
+            let d = tmp("ca-lo");
+            let v = ma_hoa.then(|| vault_in(&d).0);
+            let open = || match &v {
+                Some(v) => FileRowStore::open_sealed(&d, v.clone()).unwrap(),
+                None => FileRowStore::open(&d).unwrap(),
+            };
+            let row = |k: usize| Row {
+                table: "t".into(),
+                key: k.to_string(),
+                hlc: Hlc {
+                    ms: 100 + k as u64,
+                    c: 0,
+                    node: "A".into(),
+                },
+                value: Some(json!(k)),
+            };
+            {
+                let s = open();
+                s.put(row(0)).unwrap();
+                assert_eq!(
+                    s.put_many((1..300).map(row).collect()).unwrap(),
+                    (2..=300).collect::<Vec<u64>>()
+                );
+                assert!(s.put_many(vec![]).unwrap().is_empty());
+                // Lô có khoá lặp: phiên bản sau thay phiên bản trước, nhật ký chỉ giữ bản mới nhất.
+                let mut r = row(5);
+                r.value = Some(json!("sửa"));
+                r.hlc.ms = 1000;
+                assert_eq!(s.put_many(vec![row(5), r]).unwrap(), vec![301, 302]);
+                s.put(row(301)).unwrap();
+            }
+            let s = open();
+            let ch = s.changes_after(0, 1000);
+            assert_eq!(ch.len(), 301, "300 khoá + khoá 301 (mã hoá: {ma_hoa})");
+            assert_eq!(ch.last().unwrap().0, 303);
+            assert_eq!(s.get("t", "5").unwrap().value, Some(json!("sửa")));
+            fs::remove_dir_all(d).unwrap();
+        }
     }
 
     #[test]

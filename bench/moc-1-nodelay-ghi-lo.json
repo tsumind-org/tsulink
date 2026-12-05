@@ -1,0 +1,29 @@
+{
+  "bat_tay_heap_dinh_mib": 0.10142993927001953,
+  "bat_tay_p90_ms": 63.956202000000005,
+  "bat_tay_trung_vi_ms": 42.831501,
+  "cau_hinh": {
+    "arch": "x86_64",
+    "ban_ghi": 3000,
+    "ghi_le": 500,
+    "lan_bat_tay": 20,
+    "luong": 3,
+    "ma_hoa": false,
+    "os": "linux",
+    "tep_mib": 1024
+  },
+  "dong_bo_ban_ghi_heap_dinh_mib": 4.148967742919922,
+  "dong_bo_ban_ghi_moi_giay": 3727.0,
+  "dong_bo_ban_ghi_s": 0.804945147,
+  "dong_bo_tep_heap_dinh_mib": 4.278144836425781,
+  "dong_bo_tep_mib_moi_giay": 16.0,
+  "dong_bo_tep_s": 63.935058376,
+  "ghi_le_heap_dinh_mib": 0.5420312881469727,
+  "ghi_le_moi_giay": 76.0,
+  "nap_lo_heap_dinh_mib": 3.036022186279297,
+  "nap_lo_moi_giay": 8913.0,
+  "nhap_tep_heap_dinh_mib": 2.173192024230957,
+  "nhap_tep_mib_moi_giay": 22.0,
+  "nhap_tep_s": 46.0324483,
+  "ram_thuong_tru_dinh_mib": 29.0
+}

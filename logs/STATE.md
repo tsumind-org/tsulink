@@ -14,8 +14,8 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: Phase N4 (bộ đo rồi tối ưu theo số đo - chép chi tiết từ phiếu DP-0007 vào PLAN khi mở). Phase P6
-> chờ 👤 thử thật hai máy.
+> **Bước tiếp (phiên sau)**: Phase N4 đang làm trên nhánh `perf/n4-do-hieu-nang` - mốc 1 xong (đã commit); tiếp mốc 2 (đường
+> tệp) theo `docs/PLAN.md` Phase N4 + `bench/KET_QUA.md`. Phase P6 chờ 👤 thử thật hai máy.
 
 ## Chờ chủ dự án
 
@@ -25,6 +25,10 @@
   lần chạy CI mới nhất trên `main` (artifact 14 ngày), dán nhật ký hai máy vào phiếu TL1.
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 05/12/2026 - Phase N4 mốc 1 (dở, nhánh `perf/n4-do-hieu-nang`): bộ đo `do_hieu_nang` + `bench/`; `TCP_NODELAY` cổng nghe
+  (bắt tay 266 → 43 ms); ghi lô `put_many`/`merge_many` (bản ghi 20 → 3 727/s), sửa lỗi hỏng `BrokenPipe` khi đồng bộ 20 000
+  bản ghi trên ổ `fsync` chậm; ghim actor Automerge trong `bad_net_tests` (test chập chờn lệch vài byte).
 
 - 05/12/2026 - Phase N2b XONG (PR #50 gộp, làn B): sync bộ quy ước v13.40.0 (`LOCAL_SYNC.md` v1.2.0, HD-0031 đóng); khớp 6 điểm siết
   (trần 10 KiB chứng thư thay khoá, kiểm tự ký, bước chỉ nhúng chứng thư trơn, đã ghim bỏ qua chứng thư thứ hai hỏng); vector

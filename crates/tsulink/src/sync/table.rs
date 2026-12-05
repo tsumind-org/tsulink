@@ -59,6 +59,13 @@ pub trait RowStore: Send + Sync + std::fmt::Debug {
     /// bền vững TRƯỚC khi trả về: phiên bản có thể đã được gửi cho máy khác, mất nó rồi dùng lại `seq` là máy kia bỏ
     /// sót phiên bản mới mang `seq` đó.
     fn put(&self, row: Row) -> Result<u64, Error>;
+    /// Ghi nhiều phiên bản như gọi [`RowStore::put`] lần lượt theo thứ tự; trả `seq` từng cái. Kho bền vững nên ghi cả
+    /// lô một lần rồi `fsync` một lần (đo N4: `fsync` mỗi bản ghi giới hạn đồng bộ ở ~70 bản ghi/giây). Lỗi ⇒ không
+    /// phiên bản nào của lô được ghi nhận, hoặc (mặc định gọi `put` từng cái) chỉ phần đầu lô - bên gọi không tiến con
+    /// trỏ và nhận lại cả lô, `put` lại phiên bản đã có là vô hại.
+    fn put_many(&self, rows: Vec<Row>) -> Result<Vec<u64>, Error> {
+        rows.into_iter().map(|r| self.put(r)).collect()
+    }
     /// Tối đa `limit` phiên bản có `seq > after`, theo `seq` tăng dần.
     fn changes_after(&self, after: u64, limit: usize) -> Vec<(u64, Row)>;
     /// Mốc HLC lớn nhất trong kho (để [`Clock::resume`]).
@@ -82,6 +89,9 @@ macro_rules! forward_row_store {
             }
             fn put(&self, row: Row) -> Result<u64, Error> {
                 (**self).put(row)
+            }
+            fn put_many(&self, rows: Vec<Row>) -> Result<Vec<u64>, Error> {
+                (**self).put_many(rows)
             }
             fn changes_after(&self, after: u64, limit: usize) -> Vec<(u64, Row)> {
                 (**self).changes_after(after, limit)
@@ -287,6 +297,40 @@ impl<S: RowStore> Replica<S> {
         Ok(true)
     }
 
+    /// Gộp cả lô như gọi [`Replica::merge`] lần lượt, nhưng ghi các phiên bản thắng bằng MỘT lần
+    /// [`RowStore::put_many`]. Trả số phiên bản đã thắng và được ghi. Lỗi lệch giờ ở phiên bản thứ `i` ⇒ phần thắng
+    /// trước `i` vẫn được ghi (như gọi `merge` từng cái) rồi mới trả lỗi.
+    pub fn merge_many(&self, rows: Vec<Row>, now_ms: u64) -> Result<usize, Error> {
+        let mut win: Vec<Row> = Vec::new();
+        // Cùng khoá xuất hiện hai lần trong lô: so với bản thắng trước đó trong lô, không chỉ với kho.
+        let mut in_batch: std::collections::HashMap<(String, String), usize> = Default::default();
+        let mut err = None;
+        for row in rows {
+            let k = (row.table.clone(), row.key.clone());
+            let cur = match in_batch.get(&k) {
+                Some(&i) => Some(win[i].hlc.clone()),
+                None => self.store.get(&row.table, &row.key).map(|r| r.hlc),
+            };
+            if cur.is_some_and(|c| c >= row.hlc) {
+                continue;
+            }
+            if let Err(e) = self.clock().observe(&row.hlc, now_ms) {
+                err = Some(e);
+                break;
+            }
+            in_batch.insert(k, win.len());
+            win.push(row);
+        }
+        let n = win.len();
+        if n > 0 {
+            self.store.put_many(win)?;
+        }
+        match err {
+            Some(e) => Err(e),
+            None => Ok(n),
+        }
+    }
+
     /// Xoá hẳn bia mộ quá [`TOMBSTONE_TTL_MS`]; trả số bản ghi đã xoá.
     pub fn purge_tombstones(&self, now_ms: u64) -> Result<usize, Error> {
         self.store
@@ -405,6 +449,82 @@ mod tests {
         let h = r.write("t", "k", json!("node"), 1).unwrap();
         assert!(h > app_hlc);
         assert_eq!(r.read("t", "k"), Some(json!("node")));
+    }
+
+    #[test]
+    fn gop_ca_lo_giong_gop_tung_cai() {
+        let a = replica("A");
+        for i in 0..5 {
+            a.write("t", &i.to_string(), json!(i), 10 + i).unwrap();
+        }
+        a.delete("t", "3", 20).unwrap();
+        let rows: Vec<Row> = a
+            .store()
+            .changes_after(0, 100)
+            .into_iter()
+            .map(|(_, r)| r)
+            .collect();
+        let (b, c) = (replica("B"), replica("C"));
+        b.write("t", "1", json!("mới hơn ở B"), 1000).unwrap();
+        c.write("t", "1", json!("mới hơn ở B"), 1000).unwrap();
+        let mut tung_cai = 0;
+        for r in rows.clone() {
+            tung_cai += usize::from(b.merge(r, 30).unwrap());
+        }
+        assert_eq!(c.merge_many(rows.clone(), 30).unwrap(), tung_cai);
+        assert_eq!(tung_cai, 4, "bản ghi \"1\" ở B mới hơn - không bị đè");
+        for k in 0..5 {
+            assert_eq!(b.read("t", &k.to_string()), c.read("t", &k.to_string()));
+        }
+        assert_eq!(
+            c.merge_many(rows, 30).unwrap(),
+            0,
+            "gộp lặp lại không đổi gì"
+        );
+
+        // Cùng khoá hai lần trong lô: phiên bản sau chỉ thắng nếu mới hơn phiên bản trước trong lô.
+        let row = |ms: u64, v: i32| Row {
+            table: "t".into(),
+            key: "k".into(),
+            hlc: Hlc {
+                ms,
+                c: 0,
+                node: "X".into(),
+            },
+            value: Some(json!(v)),
+        };
+        let d = replica("D");
+        assert_eq!(
+            d.merge_many(vec![row(5, 5), row(3, 3), row(7, 7)], 10)
+                .unwrap(),
+            2
+        );
+        assert_eq!(d.read("t", "k"), Some(json!(7)));
+    }
+
+    #[test]
+    fn gop_ca_lo_lech_gio_ghi_phan_truoc_roi_bao_loi() {
+        let row = |k: &str, ms: u64| Row {
+            table: "t".into(),
+            key: k.into(),
+            hlc: Hlc {
+                ms,
+                c: 0,
+                node: "X".into(),
+            },
+            value: Some(json!(1)),
+        };
+        let a = replica("A");
+        let far = 10 + super::super::hlc::MAX_DRIFT_MS + 1;
+        let e = a
+            .merge_many(vec![row("1", 5), row("2", far), row("3", 6)], 10)
+            .unwrap_err();
+        assert!(matches!(e, Error::ClockSkew), "{e:?}");
+        assert!(
+            a.read("t", "1").is_some(),
+            "phần trước lỗi đã ghi như gộp từng cái"
+        );
+        assert!(a.read("t", "2").is_none() && a.read("t", "3").is_none());
     }
 
     #[test]

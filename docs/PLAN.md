@@ -217,9 +217,20 @@ Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, `check_rotation_v
 Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, `cargo deny check`, độ phủ ≥ ngưỡng, semver-checks, Miri, fuzz 45 giây mỗi
 đích mới sạch; CI xanh.
 
-## Phase N4-N6 (phiếu DP-0007 mục 2 - chi tiết ở phiếu, chép vào đây khi mở từng Phase)
+## Phase N4 - tốc độ, có số đo (phiếu DP-0007 N4)
 
-- [ ] N4 bộ đo rồi tối ưu theo số đo
+- [x] Bộ đo `crates/tsulink/examples/do_hieu_nang.rs` (bắt tay, bản ghi, tệp 1 GiB, heap/RAM đỉnh), mốc lưu ở `bench/`
+- [x] Mốc 1: `TCP_NODELAY` ở cổng nghe (bắt tay 266 → 43 ms, tệp tmpfs 26 → 89 MiB/s); ghi lô `RowStore::put_many` +
+      `Replica::merge_many` (đồng bộ bản ghi 20 → 3 727/s; sửa lỗi hỏng khi đồng bộ 20 000 bản ghi trên ổ `fsync` chậm)
+- [ ] Mốc 2: đường tệp - `Manifest::of_file` dùng `std::fs`, nhập tệp một lượt đọc, bên nhận băm dần không đọc lại (`bench/KET_QUA.md`)
+- [ ] Mốc 3: bộ nhớ chỉ mục bản ghi (100 000 bản ghi: heap 116 MiB) - đo trước, chỉ làm nếu không đổi khuôn đĩa
+- [ ] Phiếu `HD` cho tsutmylink (kho tự cấp nên cài đè `put_many`)
+- [ ] QUIC thay TCP chỉ khi số đo Wi-Fi thật hơn rõ rệt; quyết bằng ADR (cần hai máy - gộp với P6)
+
+Nghiệm thu: `cargo test`, clippy/fmt, test mới cho `put_many`/`merge_many`, mốc trước/sau trong `bench/`, CI xanh.
+
+## Phase N5-N6 (phiếu DP-0007 mục 2 - chi tiết ở phiếu, chép vào đây khi mở từng Phase)
+
 - [ ] N5 tính năng app cần (hỏi `sound-db`, `tsutmylink` trước)
 - [ ] N6 tài liệu tích hợp, điều kiện `1.0.0`
 
