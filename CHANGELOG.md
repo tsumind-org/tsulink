@@ -17,7 +17,17 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
   `conformance/rotation-vector-1.json` + bộ kiểm Python độc lập `check_rotation_vector.py`, đích fuzz `rotation_ext`.
   `devices.json` thêm danh sách `retired` (180 ngày); khi rỗng tệp giữ khuôn mảng cũ nên hạ cấp không hỏng.
 
+### Thêm
+
+- `tsubak`: nguồn/đích do app cấp, bản rõ không nạp trọn vào RAM và không ra đĩa (phiếu XD-0014, ADR-0006 sửa đổi 1).
+  Ghi: trait `Input` (có sẵn cho `Source` và closure) + `write_file_from` - mỗi nguồn mở hai lần, khác nhau ⇒
+  `SourceChanged`. Đọc: trait `Sink` (`begin`/`data`/`end`) + `read_file_into` - `begin` sau khi bản kê đã kiểm, mỗi tệp
+  kiểm kích thước + SHA-256 trước `end`; dữ liệu chỉ đáng tin khi trả `Ok`.
+
 ### Thay đổi
+
+- `tsubak`: zip trong của bản mã hoá phải có bản kê đứng đầu (mọi bản đã phát hành đều ghi vậy); tệp sai băm, ngoài bản kê
+  hoặc sai app bị từ chối ngay khi gặp thay vì sau khi đọc hết - cùng mã lỗi.
 
 - Nhà cung cấp mật mã TLS đổi từ `ring` sang `aws-lc-rs` (`ring` ra khỏi cây phụ thuộc). Thư viện gốc nặng thêm 0,8-2,2 MiB
   tuỳ đích (Android `arm64-v8a` +1,4 MiB, Windows x64 +1,0 MiB); dựng từ mã nguồn lâu hơn ~1-2 phút.
