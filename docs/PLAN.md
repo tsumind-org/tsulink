@@ -232,6 +232,12 @@ Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, `cargo deny check
 
 Nghiệm thu: `cargo test`, clippy/fmt, test mới cho `put_many`/`merge_many`, mốc trước/sau trong `bench/`, CI xanh.
 
+## Phase ⏰ Play Console (sau 25/12/2026) - không áp dụng (phiếu DP-0010.tsulink)
+
+- [x] Không phát hành lên Google Play: tsulink là thư viện (crate Rust, C ABI, .NET, plugin Flutter), không có app Android riêng; app
+      thử `bindings/dart/example` chỉ là artifact CI cho thử thật, không lên cửa hàng. Không có `docs/store/google-play.md`. Hồ sơ Play
+      (An toàn dữ liệu, quyền riêng tư) thuộc từng app dùng thư viện, theo `STORE_SUBMISSION.md` 4.1.1 của repo app đó (06/12/2026)
+
 ## Phase N5-N6 (phiếu DP-0007 mục 2 - chi tiết ở phiếu, chép vào đây khi mở từng Phase)
 
 - [ ] N5 tính năng app cần (hỏi `sound-db`, `tsutmylink` trước)

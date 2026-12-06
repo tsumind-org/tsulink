@@ -27,6 +27,9 @@
 
 ## Đã hoàn thành (mới nhất trên cùng)
 
+- 06/12/2026 - Phiếu DP-0010.tsulink: sync bộ quy ước v13.47.0 → v13.50.0 (`STORE_SUBMISSION.md` 4.1.1 lịch Play Console sau
+  25/12/2026); thư viện không phát hành Play ⇒ Phase `⏰ Play Console` ghi không áp dụng. Cổng kiểm đạt.
+
 - 06/12/2026 - Phiếu HD-0058 (ADR-0024): sync bộ quy ước v13.45.0 → v13.47.0; `AGENTS.md` B.5 quy trình gộp theo ADR-0024 (giữ 4
   rào chắn, `duyet-pr.py` đứng riêng - KN-0028, thoát 3 ⇒ 👤 cài lại hook). Dòng bản quyền đã là TsuMIND (`NOTICE`), không PR treo
   chờ chủ dự án, STATE không có dòng "lệnh gộp bị chặn". Cổng kiểm đạt.
