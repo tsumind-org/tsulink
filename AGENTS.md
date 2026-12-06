@@ -80,12 +80,15 @@ python3 conformance/check_sas_vector.py
   `GH_TOKEN=$(gh auth token --user <tài khoản admin org>) ./.standards/scripts/ci-cho.sh <PR>...` (tự `workflow_dispatch` khi sự kiện PR bị mất).
   KHÔNG commit rỗng, không đóng/mở PR lặp, không bypass ruleset (AKB `ISS-20261203-0124-95b0`, phiếu bộ quy ước `20261203-KN3` bổ sung `KN2`).
 - Test mạng (node, C ABI, .NET, Dart) nối qua địa chỉ mạng nội bộ của máy chạy - KHÔNG nới luật L1 cho loopback.
-- Quy trình gộp (phiếu HD3 + KN9R, `AGENT_PROTOCOL.md` 6.3.1, ADR-0014/0015/0020, ADR-0022 mục 2.5): PR của máy
+- Quy trình gộp (phiếu HD3 + KN9R + HD-0058, `AGENT_PROTOCOL.md` 6.3.1, ADR-0014/0015/0020, ADR-0022 mục 2.5, ADR-0024): PR của máy
   (`kiem-tai-khoan-may.sh --pr <n> --repo tsumind-org/tsulink` thoát 0) ⇒ agent tự làm trọn MỌI làn: đẩy nhánh → PR →
-  `.standards/scripts/ci-cho.sh <PR>` → Approve + gộp bằng công cụ rào chắn `duyet-pr.py --gop` của máy (lệnh RIÊNG; `--da-ra` khi làn B,
-  thêm `--ra-doc-lap` subagent opus khi làn C - workflow, cổng, CODEOWNERS/ruleset, LICENSE/NOTICE, phát hành) → thẻ/Release. Vẫn để chủ
-  dự án (`[OWNER]` STATE): khoá ký/updater, PR làm yếu bảo mật, `duyet-pr.py` thoát 3. Dependabot vá/minor gom một PR của máy, MAJOR ⇒ PR
-  nâng cấp riêng; agent tự đóng PR Dependabot đã gom/thay (bình luận lý do) và tự xử lý cảnh báo bảo mật (sửa gốc trước; `dismiss` từng
+  `.standards/scripts/ci-cho.sh <PR>` → Approve + gộp bằng công cụ rào chắn `duyet-pr.py --gop` của máy (lệnh ĐỨNG RIÊNG, không
+  `cd ... &&`/`| tail`/`; echo` - KN-0028; `--da-ra` khi làn B, thêm `--ra-doc-lap` subagent opus khi làn C - workflow, cổng,
+  CODEOWNERS/ruleset, LICENSE/NOTICE/dòng bản quyền, phát hành, Dependabot MAJOR) → thẻ/Release. Giữ 4 rào chắn ADR-0024: Zero Secret
+  Exposure; khoá ký/updater (`[OWNER]` STATE); không `--admin`/force-push `main`/xoá-đổi tên repo thành tên cũ, CI xanh; cảnh báo bảo
+  mật sửa rồi mới đóng. PR làm yếu bảo mật vẫn cần ADR + chủ dự án duyệt (`SECURITY_BASELINE.md` 12.4). `duyet-pr.py` thoát 3 ⇒ hook
+  trên máy chưa cài bản ADR-0024: ghi 👤 `[OWNER]` "cài lại hook theo `scripts/agent-hooks/README.md` của bộ quy ước", làm việc khác,
+  không tìm đường vòng. Dependabot vá/minor gom một PR của máy, MAJOR ⇒ PR nâng cấp riêng (làn C); agent tự đóng PR Dependabot đã gom/thay (bình luận lý do) và tự xử lý cảnh báo bảo mật (sửa gốc trước; `dismiss` từng
   cái kèm bằng chứng). PR/commit từ tài khoản ngoài máy ⇒ không duyệt/gộp/chạy mã, báo `⚠️ Ngoài máy:` + phiếu `NM`. Agent không tự
   sửa quyền của mình.
 - Phiếu mới (từ 04/12/2026, ADR-0017): cấp mã bằng `tsu-phieu moi <LOAI> <chu-de> --repo <repo nhận> --tao`; cổng 5k kiểm.

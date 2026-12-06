@@ -6,8 +6,6 @@
 ## Hàng đợi task (làm từ trên xuống)
 
 - [ ] DP-0007 nâng cấp toàn diện: N1b → N1c → N2 → N3 → N4 (xong) → N5 → N6 (`docs/PLAN.md`), một ngữ cảnh một Phase
-- [ ] Phiếu HD-0058 (bộ quy ước, ADR-0024): sync `v13.47.0`, gỡ ghi chú "chờ chủ dự án" đã mở, đổi dòng bản quyền TsuDEV → TsuMIND
-  (làn C) - PR riêng (`logs/handover/20261206_HD-0058_toan-quyen-agent-adr-0024.md`)
 - [ ] Phát hành 0.13.0 (N2, N2b, N3, N4, XD-0014) rồi điền mục 7 phiếu XD-0014 (thẻ + commit) và nhắn tsuscan
 - [ ] TL1 phase P6 (bước 6: test mục 10 LOCAL_SYNC + thử thật Android ↔ Windows); `tsumind-ui-flutter` màn "Đồng bộ thiết bị" dùng `bindings/dart` v0.6.0 (`logs/handover/20261125-TL1_khoi-tao-tsulink.md`) - kế hoạch phase ở mục "Phase" của phiếu
 
@@ -28,6 +26,10 @@
   lần chạy CI mới nhất trên `main` (artifact 14 ngày), dán nhật ký hai máy vào phiếu TL1.
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 06/12/2026 - Phiếu HD-0058 (ADR-0024): sync bộ quy ước v13.45.0 → v13.47.0; `AGENTS.md` B.5 quy trình gộp theo ADR-0024 (giữ 4
+  rào chắn, `duyet-pr.py` đứng riêng - KN-0028, thoát 3 ⇒ 👤 cài lại hook). Dòng bản quyền đã là TsuMIND (`NOTICE`), không PR treo
+  chờ chủ dự án, STATE không có dòng "lệnh gộp bị chặn". Cổng kiểm đạt.
 
 - 06/12/2026 - Phiếu XD-0014 (tsuscan) phần mã (PR #55 gộp `69b5530`, làn B, CI 17/17): `tsubak` trait `Input` +
   `write_file_from`, trait `Sink` công khai + `read_file_into`; `begin` sau khi bản kê đã kiểm, mỗi tệp kiểm kích thước +
