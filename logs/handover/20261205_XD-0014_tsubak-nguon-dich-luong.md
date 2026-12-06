@@ -3,7 +3,7 @@
 - **Mã phiếu**: XD-0014 (`XD` xung đột)
 - **Từ**: tsuscan (phiên agent-scan, Phase P8) - **Đến**: tsulink
 - **Thời điểm**: 20:30 05/12/2026
-- **Trạng thái**: MỞ
+- **Trạng thái**: XONG
 - **Ưu tiên / hạn**: vừa - trước bản phát hành đầu của TsuScan (P12)
 - **AKB**: không
 
@@ -54,3 +54,11 @@ Bản đầu của TsuScan chọn nạp RAM kèm trần `MAX_BACKUP_PLAIN_BYTES`
 
 ## 7. Kết quả (phiên nhận điền)
 
+- **Đã làm**: phương án A. `tsubak` thêm trait `Input` (có sẵn cho `Source` và closure) + `write_file_from` - mỗi nguồn mở hai lần,
+  khác nhau ⇒ `TsubakError::SourceChanged`; trait `Sink` công khai (`begin`/`data`/`end`) + `read_file_into` - `begin` sau khi bản kê đã
+  kiểm, mỗi tệp kiểm kích thước + SHA-256 trước `end`, dữ liệu chỉ đáng tin khi trả `Ok`. Zip trong bắt buộc bản kê đứng đầu (mọi bản
+  đã phát hành đều vậy). Chỉ THÊM API, khuôn `.tsubak` và mã lỗi giữ nguyên; vector cũ đạt, fuzz `tsubak_open`/`tsubak_inner` dài
+  1800 giây sạch. ADR-0006 sửa đổi 1.
+- **Thẻ**: `v0.13.0` (https://github.com/tsumind-org/tsulink/releases/tag/v0.13.0), commit `af85e4c` trên `main` (mã ở PR #55
+  `69b5530`). Ghim `tsubak = { git = "https://github.com/tsumind-org/tsulink", tag = "v0.13.0" }` rồi bỏ trần RAM.
+- **Ngày**: 06/12/2026

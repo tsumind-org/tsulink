@@ -6,7 +6,6 @@
 ## Hàng đợi task (làm từ trên xuống)
 
 - [ ] DP-0007 nâng cấp toàn diện: N1b → N1c → N2 → N3 → N4 (xong) → N5 → N6 (`docs/PLAN.md`), một ngữ cảnh một Phase
-- [ ] Phát hành 0.13.0 (N2, N2b, N3, N4, XD-0014) rồi điền mục 7 phiếu XD-0014 (thẻ + commit) và nhắn tsuscan
 - [ ] TL1 phase P6 (bước 6: test mục 10 LOCAL_SYNC + thử thật Android ↔ Windows); `tsumind-ui-flutter` màn "Đồng bộ thiết bị" dùng `bindings/dart` v0.6.0 (`logs/handover/20261125-TL1_khoi-tao-tsulink.md`) - kế hoạch phase ở mục "Phase" của phiếu
 
 ## Đang thực hiện
@@ -15,7 +14,7 @@
 | --- | --- | --- |
 | (trống) | | |
 
-> **Bước tiếp (phiên sau)**: phát hành 0.13.0 (đóng XD-0014), rồi N5.
+> **Bước tiếp (phiên sau)**: Phase N5 (hỏi `sound-db`, `tsutmylink` trước).
 > Phase P6 chờ 👤 thử thật hai máy (kèm đo Wi-Fi + quyết QUIC chuyển từ N4).
 
 ## Chờ chủ dự án
@@ -26,6 +25,12 @@
   lần chạy CI mới nhất trên `main` (artifact 14 ngày), dán nhật ký hai máy vào phiếu TL1.
 
 ## Đã hoàn thành (mới nhất trên cùng)
+
+- 06/12/2026 - Phát hành 0.13.0 (PR #57 gộp `af85e4c`, CI 17/17, thẻ + Release `v0.13.0`): N2, N2b, N3, N4, XD-0014. Fuzz dài
+  `./fuzz/run.sh 1800` 10 đích sạch (~279 triệu lượt). Phiếu XD-0014 đóng (mục 7 điền thẻ + commit), đã nhắn tsuscan.
+
+- 06/12/2026 - Phiếu khẩn XD-0021 (ổ C đầy): dọn `target` 11,3 GiB + `fuzz/target` 5,9 GiB + build Flutter 0,9 GB, repo 17 GB → 203 MB;
+  profile dev đã giới hạn debug sẵn.
 
 - 06/12/2026 - Phiếu DP-0010.tsulink: sync bộ quy ước v13.47.0 → v13.50.0 (`STORE_SUBMISSION.md` 4.1.1 lịch Play Console sau
   25/12/2026); thư viện không phát hành Play ⇒ Phase `⏰ Play Console` ghi không áp dụng. Cổng kiểm đạt.
