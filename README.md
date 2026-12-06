@@ -27,7 +27,7 @@ Chuẩn: tsumind-standards [`docs/LOCAL_SYNC.md`](https://github.com/tsumind-org
 | Tauri: dùng thẳng crate `tsulink` (`node`) | ✅ 0.6.0 |
 | `.tsubak` qua ràng buộc: Dart `tsubakWrite`/`tsubakRead`/`tsubakExtract`/`tsubakInspect` (`TsubakException` có kiểu), C ABI `tsulink_tsubak_*` (phiếu TB1) | ✅ 0.7.0 |
 | Kho mã hoá trên đĩa (XChaCha20-Poly1305, ADR-0007), quyền theo thiết bị kiểm ở bên nhận (ADR-0008), panic không làm sập app, cổng nghe chịu kết nối treo | ✅ 0.12.0 |
-| Trao đổi khoá lai hậu lượng tử `X25519MLKEM768` (ADR-0009); thay khoá thiết bị không ghép đôi lại, giữ tên/quyền/con trỏ (ADR-0010, `LOCAL_SYNC.md` v1.2.0) | 🔶 chưa phát hành |
+| Trao đổi khoá lai hậu lượng tử `X25519MLKEM768` (ADR-0009); thay khoá thiết bị không ghép đôi lại, giữ tên/quyền/con trỏ (ADR-0010, `LOCAL_SYNC.md` v1.2.0); `tsubak` nguồn/đích do app cấp (`Input`/`Sink`) | ✅ 0.13.0 |
 | Gói TS `@tsumind/link` (WebRTC host-only) | ⬜ thử nghiệm riêng |
 
 Lộ trình: [`logs/handover/20261125-TL1_khoi-tao-tsulink.md`](logs/handover/20261125-TL1_khoi-tao-tsulink.md).
@@ -78,7 +78,9 @@ Automerge, resumable BLAKE3-chunked files); 0.6.0 adds bindings: a C ABI (`inclu
 a Flutter plugin (flutter_rust_bridge), both over one safe `node` facade with durable on-disk stores; 0.7.0 exposes `.tsubak` backup files to Dart and the C
 ABI with typed errors; 0.9.0 streams `.tsubak` files with progress and cancellation; 0.10.0 lets apps plug in their own
 encrypted record store; 0.11.0 splits the network-free `tsubak` crate; 0.12.0 adds an encrypted on-disk
-store, per-device access (read-only or limited) checked by the receiver, and survives panics and stalled connections. Apache-2.0.
+store, per-device access (read-only or limited) checked by the receiver, and survives panics and stalled connections; 0.13.0
+adds hybrid post-quantum key exchange (`X25519MLKEM768`), device key rotation without re-pairing, batched sync writes and
+app-supplied `.tsubak` sources and sinks. Apache-2.0.
 
 - **Build and test**: `cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test` (Rust 1.97,
   pinned in `rust-toolchain.toml`); the bindings are built and tested as shown in *Phát triển* above.

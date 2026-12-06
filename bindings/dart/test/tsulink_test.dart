@@ -35,7 +35,7 @@ void main() {
   );
 
   test('phiên bản lõi', () {
-    expect(tsulinkVersion(), '0.12.0');
+    expect(tsulinkVersion(), '0.13.0');
   });
 
   test('lỗi mang mã ổn định, huỷ được lệnh đang chờ', () async {
