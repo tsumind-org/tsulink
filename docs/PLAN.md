@@ -232,6 +232,12 @@ Nghiệm thu: `cargo test`, clippy/fmt, `check_sas_vector.py`, `cargo deny check
 
 Nghiệm thu: `cargo test`, clippy/fmt, test mới cho `put_many`/`merge_many`, mốc trước/sau trong `bench/`, CI xanh.
 
+## Phát hành 0.13.0 (N2, N2b, N3, N4, phiếu XD-0014)
+
+- [x] Fuzz dài `./fuzz/run.sh 1800` 10 đích sạch; đổi phiên bản ở 4 crate + .NET + Dart + smoke; CHANGELOG, README
+      (06/12/2026: 10 đích × 1800 giây sạch, ~279 triệu lượt; `cargo test`, clippy/fmt, vector SAS đạt; CI PR #57 17/17)
+- [ ] PR gộp, CI xanh, thẻ + Release `v0.13.0`; điền mục 7 phiếu XD-0014 (thẻ + commit) và nhắn tsuscan
+
 ## Phase ⏰ Play Console (sau 25/12/2026) - không áp dụng (phiếu DP-0010.tsulink)
 
 - [x] Không phát hành lên Google Play: tsulink là thư viện (crate Rust, C ABI, .NET, plugin Flutter), không có app Android riêng; app

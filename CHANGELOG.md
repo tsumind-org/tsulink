@@ -4,6 +4,8 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ## [Chưa phát hành]
 
+## [0.13.0] - 06/12/2026
+
 ### Bảo mật
 
 - Trao đổi khoá lai hậu lượng tử `X25519MLKEM768` cho TLS 1.3 (ADR-0009): phiên ghi lại hôm nay không giải mã được về sau bằng
