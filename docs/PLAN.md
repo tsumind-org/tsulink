@@ -236,7 +236,8 @@ Nghiệm thu: `cargo test`, clippy/fmt, test mới cho `put_many`/`merge_many`, 
 
 - [x] Fuzz dài `./fuzz/run.sh 1800` 10 đích sạch; đổi phiên bản ở 4 crate + .NET + Dart + smoke; CHANGELOG, README
       (06/12/2026: 10 đích × 1800 giây sạch, ~279 triệu lượt; `cargo test`, clippy/fmt, vector SAS đạt; CI PR #57 17/17)
-- [ ] PR gộp, CI xanh, thẻ + Release `v0.13.0`; điền mục 7 phiếu XD-0014 (thẻ + commit) và nhắn tsuscan
+- [x] PR gộp, CI xanh, thẻ + Release `v0.13.0`; điền mục 7 phiếu XD-0014 (thẻ + commit) và nhắn tsuscan
+      (06/12/2026: PR #57 `af85e4c`, CI 17/17, Release `v0.13.0`)
 
 ## Phase ⏰ Play Console (sau 25/12/2026) - không áp dụng (phiếu DP-0010.tsulink)
 
