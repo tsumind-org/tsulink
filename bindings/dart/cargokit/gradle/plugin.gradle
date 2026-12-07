@@ -93,6 +93,14 @@ class CargoKitPlugin implements Plugin<Project> {
 
     static String file;
 
+    /// tsulink (phiếu LO-0021): AGP 9 / API >= 36.1 sinh chuỗi có phần phụ (`android-37.0`, `android-36.1`,
+    /// `android-36-ext19`) ⇒ chỉ lấy số API chính, không ép cả phần đuôi sang số. Chuỗi preview (`android-Baklava`)
+    /// không có số ⇒ 0 (giá trị chỉ được chuyển vào biến môi trường CARGOKIT_COMPILE_SDK_VERSION, build_tool không đọc).
+    static int parseCompileSdk(String hash) {
+        def m = (hash ?: "") =~ /^android-(\d+)/
+        return m.find() ? (m.group(1) as int) : 0
+    }
+
     private Plugin findFlutterPlugin(Project rootProject) {
         _findFlutterPlugin(rootProject.childProjects)
     }
@@ -170,7 +178,7 @@ class CargoKitPlugin implements Plugin<Project> {
                     ndkVersion = plugin.project.android.ndkVersion
                     sdkDirectory = plugin.project.android.sdkDirectory
                     minSdkVersion = plugin.project.android.defaultConfig.minSdkVersion.apiLevel as int
-                    compileSdkVersion = plugin.project.android.compileSdkVersion.substring(8) as int
+                    compileSdkVersion = CargoKitPlugin.parseCompileSdk(plugin.project.android.compileSdkVersion)
                     targetPlatforms = platforms
                     pluginFile = CargoKitPlugin.file
                 }

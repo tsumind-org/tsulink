@@ -26,6 +26,10 @@
 
 ## Đã hoàn thành (mới nhất trên cùng)
 
+- 07/12/2026 - Phiếu LO-0021 (qulythuchi): cargokit vỡ khi app đặt `compileSdk = 37` + AGP 9.1.1 (`For input string: "37.0"`).
+  Tái hiện ở app mẫu, sửa `bindings/dart/cargokit/gradle/plugin.gradle` (chỉ lấy số API chính); app mẫu ghim `compileSdk = 37` + AGP
+  9.1.1 để CI bắt lại. Phát hành bản vá 0.13.1 (PR + thẻ `v0.13.1`).
+
 - 06/12/2026 - Phát hành 0.13.0 (PR #57 gộp `af85e4c`, CI 17/17, thẻ + Release `v0.13.0`): N2, N2b, N3, N4, XD-0014. Fuzz dài
   `./fuzz/run.sh 1800` 10 đích sạch (~279 triệu lượt). Phiếu XD-0014 đóng (mục 7 điền thẻ + commit), đã nhắn tsuscan.
 

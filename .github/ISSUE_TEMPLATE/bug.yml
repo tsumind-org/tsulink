@@ -15,7 +15,7 @@ body:
     attributes:
       label: Phiên bản / Version
       description: Thẻ git hoặc commit / git tag or commit
-      placeholder: v0.13.0
+      placeholder: v0.13.1
     validations:
       required: true
 

@@ -1,6 +1,6 @@
 [package]
 name = "tsubak"
-version = "0.13.0"
+version = "0.13.1"
 description = "Khuôn sao lưu .tsubak bản 1 (tsumind-standards LOCAL_SYNC.md mục 9) - không mạng, không async"
 edition.workspace = true
 license.workspace = true
@@ -16,7 +16,7 @@ dryoc = { version = "=2.0.1", default-features = false, features = ["std"] }
 flate2 = { version = "1.1.11", default-features = false, features = ["zlib-rs"] }
 getrandom = "0.4"
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 sha2 = "0.11"
 unicode-normalization = "0.1.26"
 zeroize = "1.9.2"

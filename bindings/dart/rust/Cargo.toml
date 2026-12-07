@@ -1,6 +1,6 @@
 [package]
 name = "tsulink_dart"
-version = "0.13.0"
+version = "0.13.1"
 description = "TsuLink - cầu Rust ↔ Dart (flutter_rust_bridge) bọc tsulink::node (ADR-0005)"
 edition.workspace = true
 license.workspace = true
@@ -19,7 +19,7 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 # PHẢI khớp `flutter_rust_bridge` trong ../pubspec.yaml và codegen (scripts/gen-dart-bridge.sh).
 flutter_rust_bridge = "=2.13.0"
 tsulink = { path = "../../../crates/tsulink" }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 tokio = { version = "1.54.1", features = ["rt", "sync"] }
 
 [dev-dependencies]
