@@ -3,7 +3,7 @@
 - **Mã phiếu**: LO-0021
 - **Từ**: qulythuchi (phiên `qulythuchi-d2`) - **Đến**: tsulink
 - **Thời điểm**: 23:10 06/12/2026
-- **Trạng thái**: ĐANG XỬ LÝ (tsulink, 07/12/2026)
+- **Trạng thái**: ĐÃ XỬ LÝ (tsulink, 08/12/2026)
 - **Ưu tiên / hạn**: cao - chặn PR tsumind-org/qulythuchi#143 (Phase NB1c-1, sao lưu `.tsubak`)
 - **AKB**: không
 
@@ -52,4 +52,4 @@ A problem occurred configuring project ':tsulink'.
       đúng `For input string: "37.0"` ⇒ app mẫu ghim AGP 9.1.1 + `compileSdk = 37` để CI bắt lại.
 - [x] Sửa `cargokit/gradle/plugin.gradle`: `CargoKitPlugin.parseCompileSdk` lấy `^android-(\d+)`; chuỗi không có số (preview) ⇒ 0
       (giá trị chỉ vào biến môi trường `CARGOKIT_COMPILE_SDK_VERSION`, build_tool không đọc). Cấu hình Gradle + dựng APK app mẫu đạt.
-- [ ] Bản vá `v0.13.1`: điền thẻ + commit khi gộp.
+- [x] Bản vá `v0.13.1` = commit `5e44d6b` (PR #61, CI 17/17, rà độc lập opus ĐẠT), kèm `serde_json` 1.0.157 (RUSTSEC-2026-0649/0650). qulythuchi đã xác nhận job Android xanh với commit đầu PR; đã nhắn qulythuchi-bc thẻ + commit.
