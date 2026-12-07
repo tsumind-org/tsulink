@@ -6,6 +6,11 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ## [0.13.1] - 07/12/2026
 
+### Bảo mật
+
+- Nâng `serde_json` 1.0.154 → 1.0.157 (RUSTSEC-2026-0650: JSON không tin cậy lồng quá sâu làm tràn ngăn xếp; RUSTSEC-2026-0649:
+  `RawValue` từ `Map` bỏ qua kiểm tra JSON).
+
 ### Sửa
 
 - Plugin Flutter (`bindings/dart`): cargokit không còn vỡ ở bước cấu hình Gradle khi app đặt `compileSdk = 37` với AGP 9.1.1

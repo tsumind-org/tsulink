@@ -242,7 +242,7 @@ Nghiệm thu: `cargo test`, clippy/fmt, test mới cho `put_many`/`merge_many`, 
 ## Phát hành 0.13.1 (phiếu LO-0021 - cargokit vỡ với compileSdk 37 + AGP 9.1.1)
 
 - [x] Tái hiện ở app mẫu (`compileSdk = 37`, AGP 9.1.1 ⇒ `For input string: "37.0"`), sửa `cargokit/gradle/plugin.gradle`
-      (chỉ lấy số API chính), cấu hình + dựng APK app mẫu đạt; đổi phiên bản 0.13.1, CHANGELOG
+      (chỉ lấy số API chính), cấu hình + dựng APK app mẫu đạt; nâng `serde_json` 1.0.157 (RUSTSEC-2026-0649/0650); đổi phiên bản 0.13.1, CHANGELOG
 - [ ] PR gộp, CI xanh, thẻ + Release `v0.13.1`; điền phiếu LO-0021 (thẻ + commit) và nhắn qulythuchi
 
 ## Phase ⏰ Play Console (sau 25/12/2026) - không áp dụng (phiếu DP-0010.tsulink)
