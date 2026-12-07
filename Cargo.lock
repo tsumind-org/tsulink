@@ -1607,7 +1607,7 @@ dependencies = [
 
 [[package]]
 name = "tsubak"
-version = "0.13.0"
+version = "0.13.1"
 dependencies = [
  "crc32fast",
  "dryoc",
@@ -1623,7 +1623,7 @@ dependencies = [
 
 [[package]]
 name = "tsulink"
-version = "0.13.0"
+version = "0.13.1"
 dependencies = [
  "automerge",
  "base64",
@@ -1648,7 +1648,7 @@ dependencies = [
 
 [[package]]
 name = "tsulink-capi"
-version = "0.13.0"
+version = "0.13.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -1657,7 +1657,7 @@ dependencies = [
 
 [[package]]
 name = "tsulink_dart"
-version = "0.13.0"
+version = "0.13.1"
 dependencies = [
  "flutter_rust_bridge",
  "serde_json",

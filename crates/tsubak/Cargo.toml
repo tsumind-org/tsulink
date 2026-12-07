@@ -1,6 +1,6 @@
 [package]
 name = "tsubak"
-version = "0.13.0"
+version = "0.13.1"
 description = "Khuôn sao lưu .tsubak bản 1 (tsumind-standards LOCAL_SYNC.md mục 9) - không mạng, không async"
 edition.workspace = true
 license.workspace = true

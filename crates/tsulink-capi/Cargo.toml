@@ -1,6 +1,6 @@
 [package]
 name = "tsulink-capi"
-version = "0.13.0"
+version = "0.13.1"
 description = "TsuLink - C ABI (cho .NET P/Invoke và ngôn ngữ khác) bọc tsulink::node (ADR-0005)"
 edition.workspace = true
 license.workspace = true

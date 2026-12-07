@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "com.tsumind.tsulink_thu"
-    compileSdk = flutter.compileSdkVersion
+    // Ghim API mới nhất mà app trong hệ dùng (phiếu LO-0021): AGP 9 sinh chuỗi `android-37.0` ⇒ bắt lỗi phân tích của cargokit.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

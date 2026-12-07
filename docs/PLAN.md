@@ -239,6 +239,12 @@ Nghiệm thu: `cargo test`, clippy/fmt, test mới cho `put_many`/`merge_many`, 
 - [x] PR gộp, CI xanh, thẻ + Release `v0.13.0`; điền mục 7 phiếu XD-0014 (thẻ + commit) và nhắn tsuscan
       (06/12/2026: PR #57 `af85e4c`, CI 17/17, Release `v0.13.0`)
 
+## Phát hành 0.13.1 (phiếu LO-0021 - cargokit vỡ với compileSdk 37 + AGP 9.1.1)
+
+- [x] Tái hiện ở app mẫu (`compileSdk = 37`, AGP 9.1.1 ⇒ `For input string: "37.0"`), sửa `cargokit/gradle/plugin.gradle`
+      (chỉ lấy số API chính), cấu hình + dựng APK app mẫu đạt; đổi phiên bản 0.13.1, CHANGELOG
+- [ ] PR gộp, CI xanh, thẻ + Release `v0.13.1`; điền phiếu LO-0021 (thẻ + commit) và nhắn qulythuchi
+
 ## Phase ⏰ Play Console (sau 25/12/2026) - không áp dụng (phiếu DP-0010.tsulink)
 
 - [x] Không phát hành lên Google Play: tsulink là thư viện (crate Rust, C ABI, .NET, plugin Flutter), không có app Android riêng; app

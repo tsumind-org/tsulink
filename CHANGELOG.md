@@ -4,6 +4,15 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ## [Chưa phát hành]
 
+## [0.13.1] - 07/12/2026
+
+### Sửa
+
+- Plugin Flutter (`bindings/dart`): cargokit không còn vỡ ở bước cấu hình Gradle khi app đặt `compileSdk = 37` với AGP 9.1.1
+  trở lên (`For input string: "37.0"`, phiếu LO-0021). Chuỗi `compileSdkVersion` có phần phụ (`android-37.0`, `android-36.1`,
+  `android-36-ext19`) nay chỉ lấy số API chính. App mẫu `bindings/dart/example` dựng với `compileSdk = 37` + AGP 9.1.1 để CI bắt
+  lại lỗi này. Thư viện Rust, C ABI, .NET không đổi hành vi.
+
 ## [0.13.0] - 06/12/2026
 
 ### Bảo mật
