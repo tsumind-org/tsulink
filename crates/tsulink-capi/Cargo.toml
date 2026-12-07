@@ -17,7 +17,7 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 # Lõi đổi tên khi dùng vì thư viện C xuất ra cũng tên `tsulink` (libtsulink.so / tsulink.dll).
 tsulink-core = { package = "tsulink", path = "../tsulink" }
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 
 # Crate DUY NHẤT (cùng mã sinh của flutter_rust_bridge) được dùng `unsafe`: biên C trao con trỏ thô. Mọi khối unsafe
 # nằm trong `src/lib.rs`, có chú thích SAFETY; lõi `tsulink` vẫn `forbid(unsafe_code)`.
