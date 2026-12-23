@@ -3,7 +3,7 @@
 - **Mã phiếu**: HD-0107
 - **Từ**: `tsumind-org/tsumind-standards` (phiên điều phối, HD-0090 + HD-0091) - **Đến**: `tsumind-org/tsulink`
 - **Thời điểm**: 02:30 10/12/2026
-- **Trạng thái**: MỞ
+- **Trạng thái**: ĐÓNG 24/12/2026 - không áp dụng
 - **Ưu tiên / hạn**: cao - gộp vào lần phát hành kế tiếp
 - **Phiếu liên quan**: HD-0090, HD-0091 (repo website chính gửi bộ quy ước), ADR-0030
 
@@ -59,3 +59,8 @@ app khác) qua modal xác nhận + danh sách trắng URL ghim trong mã. Không
 - **Đã làm**:
 - **Ngày**:
 - **Ghi chú cho phiên gửi**:
+
+## 5. Kết quả
+
+- 24/12/2026: đóng, không phải sửa mã. Đã tìm trong `main`: thư viện không có mã Pro, nút góp tiền hay lời gọi mở trình duyệt.
+- Nút Ủng hộ ở phần B không còn áp dụng: HD-0251 và ADR-0047 bỏ hẳn việc nhận tiền ủng hộ.
