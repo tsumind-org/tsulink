@@ -192,12 +192,12 @@ fn tao_tep(p: &Path, mib: usize) {
     let mut khoi = vec![0u8; 1 << 20];
     let mut x: u64 = 0x9E37_79B9_7F4A_7C15;
     for _ in 0..mib {
-        for c in khoi.chunks_exact_mut(8) {
+        for c in khoi.as_chunks_mut::<8>().0 {
             // xorshift64*: đủ ngẫu nhiên để không nén được, tất định để lần đo lặp lại được.
             x ^= x >> 12;
             x ^= x << 25;
             x ^= x >> 27;
-            c.copy_from_slice(&x.wrapping_mul(0x2545_F491_4F6C_DD1D).to_le_bytes());
+            *c = x.wrapping_mul(0x2545_F491_4F6C_DD1D).to_le_bytes();
         }
         f.write_all(&khoi).unwrap();
     }
