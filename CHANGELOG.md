@@ -4,6 +4,8 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ## [Chưa phát hành]
 
+- Dựng và kiểm bằng Rust 1.100.1, Flutter 3.50.3 (HD-0241). Mức Rust tối thiểu cho app dùng thư viện vẫn là 1.97.
+
 ## [0.13.1] - 07/12/2026
 
 ### Bảo mật

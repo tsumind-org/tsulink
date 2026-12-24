@@ -35,7 +35,7 @@ impl FullDisk {
     }
     fn take(&self) -> Result<(), Error> {
         self.left
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
             .map(|_| ())
             .map_err(|_| Error::Io(std::io::ErrorKind::StorageFull))
     }

@@ -1,5 +1,6 @@
 // TsuLink thử thật - app tối giản để chạy mục 10 `LOCAL_SYNC.md` trên hai máy thật (Android ↔ Windows cùng Wi-Fi).
 // Bảng kiểm từng bước: docs/THU_THAT.md. Không phải sản phẩm: giao diện thật là màn "Đồng bộ thiết bị" của tsumind_ui.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tsulink/tsulink.dart';
