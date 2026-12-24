@@ -324,7 +324,8 @@ def lenh_moi(a: argparse.Namespace) -> int:
             so.ghi(kieu="cap", ma=f"{ma}.{c}", ngay=dt.date.today().isoformat(), repo=c,
                    duong_dan=f"logs/handover/{ngay}_{ma}.{c}_{a.chu_de}.md", chu_de=a.chu_de, ghi_chu=f"con của {ma}")
     print(ma)
-    print(f"logs/handover/{ten}")
+    # In đường dẫn tuyệt đối (như --xem-truoc): bên gọi chạy ở repo khác không ghi nhầm vào thư mục hiện tại (HD-0090).
+    print(thu_muc_phieu(root) / ten)
     for c in con:
         print(f"{c}: logs/handover/{ngay}_{ma}.{c}_{a.chu_de}.md")
     if not a.tao:
@@ -507,7 +508,8 @@ def lenh_kiem(a: argparse.Namespace) -> int:
             if mm.group("so").startswith("T"):
                 luu_y.append(f"{rel}: mã tạm {ma} - chạy `tsu-phieu chinh-thuc {rel}` trên máy agent để cấp số chính")
             con = mm.group("con")
-            if con and con != repo:
+            # Repo `<org>/.github` có tên bắt đầu bằng dấu chấm nên hậu tố phiếu là `dotgithub` (KN-0015).
+            if con and con != repo and not (con == "dotgithub" and repo in (".github", "github")):
                 luu_y.append(f"{rel}: phiếu con '.{con}' nằm ở repo '{repo}' - kiểm lại repo nhận")
             for ld in kiem_chu_de(m.group("chude")):
                 truot.append(f"{rel}: {ld}")
