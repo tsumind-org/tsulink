@@ -32,6 +32,6 @@ sạch, không có thẻ/modal/nội dung của hệ điều hành đã dừng. 
 
 ## 7. Kết quả (phiên nhận điền)
 
-- **Đã làm**: Không áp dụng: không có website hay giao diện liệt kê nền tảng; CI không còn job macOS/iOS/Linux app.
+- **Đã làm**: Không áp dụng: không có website hay giao diện liệt kê nền tảng. Job dựng app Linux trong CI là phép thử plugin, không phải giao diện.
 - **Ngày**: 25/12/2026
 - **Ghi chú cho phiên gửi**:
