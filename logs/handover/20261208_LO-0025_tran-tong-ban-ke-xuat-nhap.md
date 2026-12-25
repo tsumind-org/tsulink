@@ -29,5 +29,5 @@ bị vỡ, người dùng không được báo lúc xuất.
 
 ## 5. Kết quả (phiên nhận điền)
 
-- **Đã làm**: Sửa ở v0.13.2: khi nhập không còn cộng bản kê vào trần tổng, nên cả bản sao lưu đã lỡ xuất ở bản cũ cũng nhập được; test biên `total_limit_is_symmetric`. Lỗi chỉ ở tệp có mật khẩu. App nâng ghim ở lần phát hành kế, tsuscan bỏ được phần chừa lề.
+- **Đã làm**: Sửa ở v0.13.2: khi nhập không còn cộng bản kê vào trần tổng, nên cả bản sao lưu đã lỡ xuất ở bản cũ cũng nhập được; test biên `total_limit_is_symmetric`. Lỗi chỉ ở tệp có mật khẩu. Đã phát hành thẻ v0.13.2 (`79f49a1`). tsuscan nâng ghim và bỏ phần chừa lề ở PR riêng cùng ngày. qulythuchi, sound-db (v0.13.1), tsutmylink (v0.13.1 và v0.12.0), tsuguard (v0.11.0) nâng ở lần phát hành kế: chỉ chạm lỗi khi bản sao lưu có mật khẩu gần 2 GiB.
 - **Ngày**: 25/12/2026
