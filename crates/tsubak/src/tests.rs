@@ -3,6 +3,35 @@
 use super::*;
 
 const APP: &str = "qulythuchi";
+
+thread_local! {
+    /// Trần tổng dùng trong test của luồng này (mặc định như bản phát hành).
+    pub(super) static TEST_MAX_TOTAL: Cell<u64> = const { Cell::new(MAX_TOTAL_BYTES) };
+}
+
+/// LO-0025: xuất được thì nhập lại được, đúng tới từng byte ở biên trần tổng, có và không mật khẩu.
+#[test]
+fn total_limit_is_symmetric() {
+    let es = entries();
+    let sum: u64 = es.iter().map(|e| e.data.len() as u64).sum();
+    for password in [None, Some(pw())] {
+        TEST_MAX_TOTAL.set(sum);
+        let bytes = export_with_cost(APP, 1, &es, password, NOW, crypto::KDF_MIN)
+            .expect("đúng trần thì xuất được");
+        let got = import(&bytes, APP, password).expect("xuất được thì nhập lại được");
+        assert!(got.entries == es);
+        TEST_MAX_TOTAL.set(sum - 1);
+        assert!(matches!(
+            import(&bytes, APP, password),
+            Err(Error::Backup(Fault::TooLarge))
+        ));
+        assert!(matches!(
+            export_with_cost(APP, 1, &es, password, NOW, crypto::KDF_MIN),
+            Err(Error::Backup(Fault::TooLarge))
+        ));
+    }
+    TEST_MAX_TOTAL.set(MAX_TOTAL_BYTES);
+}
 /// Mật khẩu thử công khai của tệp mẫu `conformance/tsubak-v1-mau.json` (đọc lúc chạy, không gõ cứng trong mã).
 static PW_BUF: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
     let path = concat!(

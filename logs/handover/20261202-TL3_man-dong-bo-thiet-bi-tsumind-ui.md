@@ -2,7 +2,7 @@
 
 - **Mã phiếu**: 20261202-TL3
 - **Từ**: phiên repo `tsulink` (02/12/2026, chủ dự án ủy quyền giao việc) - **Đến**: phiên repo `tsudev-ui-flutter` (gói `tsumind_ui`)
-- **Trạng thái**: MỞ
+- **Trạng thái**: ĐÓNG (25/12/2026)
 - **Gốc**: phiếu điều phối `20261125-SYN1` (dòng `tsudev-ui-flutter` STATE 26/11: "Còn SYN1: màn Đồng bộ thiết bị (chờ tsulink
   P2-P5)") - nay tsulink P2-P5 đã xong; `LOCAL_SYNC.md` mục 1 (L1-L7), 3, 8, 10; phiếu tsulink `20261125-TL1` Phase P6.
 
@@ -43,4 +43,4 @@ tsulink:
 
 ## 4. Kết quả (phiên `tsudev-ui-flutter` điền)
 
--
+- 25/12/2026 (phiên điều phối): `tsumind-ui-flutter` đã có màn đồng bộ (`lib/src/device_sync/tsu_link_sync_screen.dart`) và gói `packages/tsumind_ui_link`. Thử hai máy thật nằm ở Phase P6 của `docs/PLAN.md`.

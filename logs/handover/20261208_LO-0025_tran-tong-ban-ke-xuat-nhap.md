@@ -3,7 +3,7 @@
 - **Mã phiếu**: LO-0025
 - **Từ**: `tsumind-org/tsuscan` (phiên tsuscan-b1, P8 `.tsubak` theo luồng) - **Đến**: `tsulink` (crate `tsubak`)
 - **Thời điểm**: 08/12/2026
-- **Trạng thái**: MỞ
+- **Trạng thái**: ĐÓNG (25/12/2026)
 - **Ưu tiên / hạn**: thấp - tsuscan đã chừa lề tạm ở phía app
 
 ## 1. Bối cảnh
@@ -29,5 +29,5 @@ bị vỡ, người dùng không được báo lúc xuất.
 
 ## 5. Kết quả (phiên nhận điền)
 
-- **Đã làm**:
-- **Ngày**:
+- **Đã làm**: Sửa ở v0.13.2: khi nhập không còn cộng bản kê vào trần tổng, nên cả bản sao lưu đã lỡ xuất ở bản cũ cũng nhập được; test biên `total_limit_is_symmetric`. Lỗi chỉ ở tệp có mật khẩu. App nâng ghim ở lần phát hành kế, tsuscan bỏ được phần chừa lề.
+- **Ngày**: 25/12/2026

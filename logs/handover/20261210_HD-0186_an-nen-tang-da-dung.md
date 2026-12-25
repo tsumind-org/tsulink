@@ -3,7 +3,7 @@
 - **Mã phiếu**: HD-0186
 - **Từ**: `tsumind-org/tsumind-standards` (phiên điều phối, 10/12/2026) - **Đến**: repo này
 - **Thời điểm**: 10/12/2026
-- **Trạng thái**: MỞ
+- **Trạng thái**: ĐÓNG (25/12/2026)
 - **Ưu tiên / hạn**: cao - chủ dự án yêu cầu trực tiếp; làm ở lần phát hành/triển khai website kế
 - **AKB**: không
 
@@ -32,6 +32,6 @@ sạch, không có thẻ/modal/nội dung của hệ điều hành đã dừng. 
 
 ## 7. Kết quả (phiên nhận điền)
 
-- **Đã làm**:
-- **Ngày**:
+- **Đã làm**: Không áp dụng: không có website hay giao diện liệt kê nền tảng; CI không còn job macOS/iOS/Linux app.
+- **Ngày**: 25/12/2026
 - **Ghi chú cho phiên gửi**:

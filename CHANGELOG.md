@@ -4,6 +4,15 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và SemVer.
 
 ## [Chưa phát hành]
 
+## [0.13.2] - 25/12/2026
+
+### Sửa
+
+- `.tsubak` có mật khẩu và tổng tệp sát trần 2 GiB: xuất được nhưng nhập lại báo quá lớn, vì khi nhập cộng cả bản kê vào trần (phiếu
+  LO-0025). Nay trần tổng chỉ tính nội dung tệp ở cả hai chiều; bản sao lưu đã lỡ xuất ở bản cũ cũng nhập được. Khuôn tệp không đổi.
+
+### Khác
+
 - Dựng và kiểm bằng Rust 1.100.1, Flutter 3.50.3 (HD-0241). Mức Rust tối thiểu cho app dùng thư viện vẫn là 1.97.
 
 ## [0.13.1] - 07/12/2026

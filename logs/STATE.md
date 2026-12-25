@@ -14,6 +14,8 @@
 | --- | --- | --- |
 | (trống) | | |
 
+> **25/12/2026**: v0.13.2 sửa LO-0025 (`.tsubak` có mật khẩu sát trần 2 GiB không nhập lại được); đối chiếu và đóng 10 phiếu cũ; còn XD-0028 vào N5.
+>
 > **Bước tiếp (phiên sau)**: Phase N5 (hỏi `sound-db`, `tsutmylink` trước).
 > Phase P6 chờ 👤 thử thật hai máy (kèm đo Wi-Fi + quyết QUIC chuyển từ N4).
 
