@@ -92,7 +92,7 @@ cụ nhận ra repo để dời thay vì clone trùng.
 Bắt buộc ở gốc mọi repo đã chuyển. Schema [`templates/projects/project.schema.json`](../templates/projects/project.schema.json), mẫu
 [`project.example.json`](../templates/projects/project.example.json). Khuôn `"v": 2` (ADR-0049) bỏ `org`, `slug` của `"v": 1`. Quy tắc:
 
-- `id` dạng `PRJ-NNNN`, cấp tuần tự từ bản đồ máy `~/.local/share/tsumind/projects-map.tsv`, bất biến, không tái dùng, không mang nghĩa.
+- `id` dạng `PRJ-NNNN`, cấp bằng `tsu-phieu prj` (mỗi máy một dãy số, ADR-0017 mục 2.1; không tự đoán số), bất biến, không tái dùng, không mang nghĩa.
 - `repo.remote` PHẢI trùng `<owner>/<repo>` của đường dẫn.
 - `aliases`: mọi tên cũ (thư mục cũ, remote cũ, slug phân phối, tên AKB) - để tra ngược.
 - Không chứa bí mật, đường dẫn tuyệt đối của máy, email cá nhân. Chỉ trỏ TÊN nhóm bí mật (`secrets_group`, ADR-0007), không giá trị.

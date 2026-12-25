@@ -1177,7 +1177,7 @@ Mỗi tin nhắn một bước, chờ chủ dự án xác nhận. Việc thuộc
 - [x] Giai đoạn 0 (25/12/2026)
 - [ ] Giai đoạn 1
 - [ ] Giai đoạn 2
-- [ ] Giai đoạn 3
+- [x] Giai đoạn 3 (25/12/2026)
 - [ ] Giai đoạn 4
 - [ ] Giai đoạn 5
 - [ ] Giai đoạn 6
