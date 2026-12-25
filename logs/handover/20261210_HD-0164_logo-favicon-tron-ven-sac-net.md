@@ -3,7 +3,7 @@
 - **Mã phiếu**: HD-0164
 - **Từ**: `tsumind-org/tsumind-standards` (phiên điều phối, 10/12/2026) - **Đến**: repo sản phẩm này
 - **Thời điểm**: 21:30 10/12/2026
-- **Trạng thái**: MỞ
+- **Trạng thái**: ĐÓNG (25/12/2026)
 - **Ưu tiên / hạn**: cao - chủ dự án yêu cầu trực tiếp; làm ở lần phát hành kế hoặc trước khi đổi logo/website/icon
 - **AKB**: không
 
@@ -49,6 +49,6 @@ nét trên mọi hệ điều hành và thiết bị**. Bộ quy ước `13.78.0
 
 ## 7. Kết quả (phiên nhận điền)
 
-- **Đã làm**:
-- **Ngày**:
+- **Đã làm**: Không áp dụng: thư viện, không có logo, favicon hay icon sản phẩm.
+- **Ngày**: 25/12/2026
 - **Ghi chú cho phiên gửi**:

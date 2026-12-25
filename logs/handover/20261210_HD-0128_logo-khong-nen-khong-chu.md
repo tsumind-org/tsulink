@@ -5,7 +5,7 @@
 - **Mã phiếu**: (tsu-phieu điền)
 - **Từ**: `tsumind-org/tsumind-standards` (phiên điều phối, 10/12/2026) - **Đến**: repo sản phẩm này
 - **Thời điểm**: 12:50 10/12/2026
-- **Trạng thái**: MỞ
+- **Trạng thái**: ĐÓNG (25/12/2026)
 - **Ưu tiên / hạn**: vừa - lần phát hành kế (hoặc trước khi đổi logo/website)
 - **AKB**: không
 
@@ -45,6 +45,6 @@ và chữ không cần thiết trong ảnh, vẫn sắc nét, đồng bộ toàn
 
 ## 7. Kết quả (phiên nhận điền)
 
-- **Đã làm**:
-- **Ngày**:
+- **Đã làm**: Không áp dụng: thư viện, không có logo sản phẩm, website hay giao diện. Ảnh duy nhất là icon mặc định của app mẫu.
+- **Ngày**: 25/12/2026
 - **Ghi chú cho phiên gửi**:

@@ -3,7 +3,7 @@
 - **Mã phiếu**: 20261130-TM7-tsulink
 - **Từ**: phiên điều phối `tsudev-standards` (lane B `TM-B-phieu-repo`, phiếu gốc `20261130-TM7R`) - **Đến**: phiên agent của repo `tsulink`
 - **Thời điểm**: 02:41 30/11/2026
-- **Trạng thái**: MỞ
+- **Trạng thái**: ĐÓNG (25/12/2026)
 - **Phiên bản phiếu**: 3 (30/11/2026, theo D-14..D-18; thay bản 1-2 cùng ngày)
 - **Nhánh git**: tự tạo `chore/tm7-doi-ten-tsumind` từ `main` (một PR riêng, không trộn tính năng)
 
@@ -152,3 +152,4 @@ repo `tsudev` → `tsumind`, `tsudev-standards` → `tsumind-standards`, `tsudev
 - [ ] Nâng bộ quy ước: `./scripts/sync-standards.sh --ref v10.7.0` (mặc định mới `tsumind-org/tsumind-standards`).
 - [ ] Tên repo cũ BẤT KHẢ XÂM PHẠM (`~/.claude/CLAUDE.md`); KHÔNG tạo lại.
 - [ ] Xong: ghi mục 7, PR xanh. Bước 5 (tạo org trống `tsudev-org`) chỉ làm khi mọi repo về 0 dòng.
+- 25/12/2026 (phiên điều phối): Cổng `check-naming` (full, nghiêm) đạt ngày 25/12/2026, repo không còn URL `tsudev.com` hay `tsudev-org/`.

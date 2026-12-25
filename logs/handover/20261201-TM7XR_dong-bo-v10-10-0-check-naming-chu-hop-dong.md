@@ -1,7 +1,7 @@
 # PHIẾU - TM7XR: đồng bộ bộ quy ước v10.10.0 (cổng check-naming hết fail-open, chữ hợp đồng TsuMIND)
 
 - **Mã phiếu**: 20261201-TM7XR - **Từ**: phiên điều phối `tsumind-standards` (01/12/2026) - **Đến**: phiên repo `tsulink`
-- **Trạng thái**: MỞ - **Gốc**: phiếu `20261201-TM7X` ở `tsumind-standards`; CHANGELOG 10.10.0
+- **Trạng thái**: ĐÓNG (25/12/2026) - **Gốc**: phiếu `20261201-TM7X` ở `tsumind-standards`; CHANGELOG 10.10.0
 - **Điều kiện bắt đầu**: PR v10.10.0 của `tsumind-standards` đã merge + có tag (trước đó chỉ đọc, không đồng bộ)
 
 ## 1. Việc chung
@@ -25,3 +25,4 @@ Check bắt buộc: `Quy ước tsudev`.
 - 02/12/2026 (agent-tsulink): 1.1 sync v10.10.0 (commit c151f04); cổng `check-naming` nghiêm thoát 0, mẫu allowlist viết BRE (không
   có mẫu ERE cũ). 1.2: repo không hiển thị/so chuỗi `tsudev_ui`/`@tsudev/ui`. 1.3: PR riêng đổi tên job `Quy ước tsudev` → `Quy ước`
   + phiếu cho phiên điều phối đổi ruleset (xem STATE để biết số PR).
+- 25/12/2026 (phiên điều phối): Cổng `check-naming` đạt; tên check và ruleset đã đổi, `ruleset-mau.py --kiem` khớp mẫu.

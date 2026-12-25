@@ -3,7 +3,7 @@
 - **Mã phiếu**: 20261203-KN1 (`KN` kinh nghiệm)
 - **Từ**: `tsumind-org/tsumind-standards` (Phase CI1b, phiếu gốc `20261203-KN4`) - **Đến**: `tsumind-org/tsulink`
 - **Thời điểm**: 03:00 03/12/2026
-- **Trạng thái**: MỞ
+- **Trạng thái**: ĐÓNG (25/12/2026)
 - **Ưu tiên / hạn**: vừa - làm khi sync bộ quy ước `v12.3.0` (sau khi tag)
 - **AKB**: `LES-20261203-0217-580e`, `DEC-20261203-0217-e7c3`
 
@@ -38,6 +38,6 @@ cho run trễ của sự kiện PR (đo 03/12: trễ 8 phút 29 giây). Thêm: �
 
 ## 7. Kết quả (phiên nhận điền)
 
-- **Đã làm**:
-- **Ngày**:
+- **Đã làm**: Đã bỏ `scripts/ci-cho.sh` riêng (SYNC13, 04/12/2026), `network-egress.json` có `kind: library`, `ci.yml` có `workflow_dispatch`.
+- **Ngày**: 25/12/2026
 - **Ghi chú cho phiên gửi**:

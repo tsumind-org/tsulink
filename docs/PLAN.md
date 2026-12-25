@@ -255,6 +255,7 @@ Nghiệm thu: `cargo test`, clippy/fmt, test mới cho `put_many`/`merge_many`, 
 ## Phase N5-N6 (phiếu DP-0007 mục 2 - chi tiết ở phiếu, chép vào đây khi mở từng Phase)
 
 - [ ] N5 tính năng app cần (hỏi `sound-db`, `tsutmylink` trước)
+  - Đầu vào đã có: XD-0028 (qulythuchi) cần giới hạn dữ liệu máy này GỬI cho từng thiết bị ghép đôi, để làm ví chung
 - [ ] N6 tài liệu tích hợp, điều kiện `1.0.0`
 
 ## Kế hoạch huy hiệu

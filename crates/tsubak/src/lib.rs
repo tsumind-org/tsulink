@@ -44,8 +44,19 @@ pub const MANIFEST: &str = "tsubak.json";
 pub const PAYLOAD: &str = "payload.ts01";
 /// Trần số tệp khi nhập (chống zip bom).
 pub const MAX_ENTRIES: usize = 100_000;
-/// Trần tổng dung lượng sau giải nén (và tổng nguồn khi xuất): 2 GiB.
+/// Trần tổng dung lượng các tệp, cùng một công thức khi xuất và khi nhập: 2 GiB. Không tính bản kê (trần riêng
+/// [`MAX_MANIFEST_BYTES`]), nếu không bản sao lưu sát trần xuất được mà không nhập lại được.
 pub const MAX_TOTAL_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+
+#[cfg(not(test))]
+const fn max_total() -> u64 {
+    MAX_TOTAL_BYTES
+}
+/// Test hạ trần để thử đúng biên mà không phải ghi 2 GiB.
+#[cfg(test)]
+fn max_total() -> u64 {
+    tests::TEST_MAX_TOTAL.get()
+}
 /// Độ dài tối thiểu của mật khẩu sao lưu (ký tự sau NFKC).
 pub const MIN_PASSWORD_LENGTH: usize = crypto::MIN_PASSWORD_LENGTH;
 
@@ -497,7 +508,7 @@ fn export_to<F: Write + Seek>(
     let mut buf = Zeroizing::new(vec![0u8; CHUNK]);
     for (path, src) in sources {
         let mut sha = Sha256::new();
-        src.each(&mut buf, MAX_TOTAL_BYTES - total, Fault::TooLarge, |c| {
+        src.each(&mut buf, max_total() - total, Fault::TooLarge, |c| {
             sha.update(c);
             h.update(c).map_err(io_err)?;
             ctl.add(c.len() as u64)
@@ -1021,7 +1032,7 @@ fn index_of(manifest: &Manifest) -> Index {
 struct Feed<'s, 't> {
     buf: Zeroizing<Vec<u8>>,
     sink: &'s mut dyn Sink,
-    /// Tổng byte đã giải nén (trần [`MAX_TOTAL_BYTES`]).
+    /// Tổng byte các tệp đã giải nén, không tính bản kê (trần [`MAX_TOTAL_BYTES`]).
     total: u64,
     /// Số tệp đã giao trọn.
     done: usize,
@@ -1055,7 +1066,7 @@ impl Feed<'_, '_> {
             };
             size += n as u64;
             self.total += n as u64;
-            if self.total > MAX_TOTAL_BYTES {
+            if self.total > max_total() {
                 return Err(bad(Fault::TooLarge));
             }
             if size > info.size {
@@ -1074,20 +1085,12 @@ impl Feed<'_, '_> {
     }
 }
 
-fn read_manifest_bytes(
-    r: &mut dyn Read,
-    total: &mut u64,
-    rd: &dyn Fn() -> Error,
-) -> Result<Vec<u8>, Error> {
+fn read_manifest_bytes(r: &mut dyn Read, rd: &dyn Fn() -> Error) -> Result<Vec<u8>, Error> {
     let mut m = Vec::new();
     r.take(MAX_MANIFEST_BYTES + 1)
         .read_to_end(&mut m)
         .map_err(|_| rd())?;
     if m.len() as u64 > MAX_MANIFEST_BYTES {
-        return Err(bad(Fault::TooLarge));
-    }
-    *total += m.len() as u64;
-    if *total > MAX_TOTAL_BYTES {
         return Err(bad(Fault::TooLarge));
     }
     Ok(m)
@@ -1185,7 +1188,7 @@ fn read_sequential<S: Seq>(
         let rd = || read_fail(why, Fault::Corrupt);
         if name == MANIFEST {
             // Bản kê đứng đầu zip trong (ADR-0006 mục 3): kiểm xong mới giao tệp nào ra `sink`.
-            let m = read_manifest_bytes(&mut f, &mut feed.total, &rd)?;
+            let m = read_manifest_bytes(&mut f, &rd)?;
             let m = parse_inner(parse_outer(&m)?, app)?;
             index = index_of(&m);
             manifest = Some(m);
@@ -1325,12 +1328,11 @@ fn open_outer<R: Read + Seek>(r: R, why: &Flag) -> Result<Outer<R>, Error> {
     let Some(&(_, mi)) = names.iter().find(|(n, _)| n == MANIFEST) else {
         return Err(bad(Fault::NotTsubak));
     };
-    let mut total = 0u64;
     let m = {
         let mut f = z
             .by_index(mi)
             .map_err(|_| read_fail(why, Fault::NotTsubak))?;
-        read_manifest_bytes(&mut f, &mut total, &|| read_fail(why, Fault::Corrupt))?
+        read_manifest_bytes(&mut f, &|| read_fail(why, Fault::Corrupt))?
     };
     let v = parse_outer(&m)?;
     Ok((z, v, names))
