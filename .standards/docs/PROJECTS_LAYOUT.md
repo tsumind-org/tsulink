@@ -136,7 +136,7 @@ Quy tắc:
 ### 7.1. Tạo mới
 
 1. Chọn owner và tên; `scripts/projects-inventory.sh --kiem-ten <owner>/<repo>` thoát 0; đối chiếu danh sách tên cũ bất khả xâm phạm.
-2. Tạo repo **Private** trên GitHub trước (ruleset, secret scanning theo `SECURITY_BASELINE.md`). `MUST NOT` bắt đầu bằng `git init` trong `~/projects`.
+2. Tạo repo **Private** trên GitHub trước (ruleset, secret scanning theo `SECURITY_BASELINE.md`; khi chuyển Public thì tạo ngay ruleset thẻ `v*`, ADR-0050 mục 2.1.1). `MUST NOT` bắt đầu bằng `git init` trong `~/projects`.
 3. `git clone --filter=blob:none <url> ~/projects/<owner>/<repo>`; ghi `tsumind.repo-id`.
 4. Thêm `.tsu/project.json`, `AGENTS.md`, `CLAUDE.md` (`@AGENTS.md`), `.claude/settings.json`, `.gitignore` theo [`GITIGNORE_POLICY.md`](GITIGNORE_POLICY.md), đồng bộ
    `.standards/`.
