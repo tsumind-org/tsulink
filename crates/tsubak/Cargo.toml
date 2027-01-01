@@ -12,7 +12,7 @@ publish = false
 # kéo ngăn xếp mạng (phiếu KN10). CI (job `rust`) kiểm bằng `cargo tree`.
 [dependencies]
 crc32fast = "1.5.6"
-dryoc = { version = "=2.0.1", default-features = false, features = ["std"] }
+dryoc = { version = "=2.1.2", default-features = false, features = ["std"] }
 flate2 = { version = "1.1.11", default-features = false, features = ["zlib-rs"] }
 getrandom = "0.4"
 serde = { version = "1.0.229", features = ["derive"] }
