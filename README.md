@@ -4,7 +4,7 @@
 
 Đồng bộ dữ liệu **trực tiếp giữa hai thiết bị** của hệ TsuMIND qua cùng mạng Wi-Fi/Ethernet, ghép đôi bằng mã QR, so
 mã 6 chữ số hoặc Bluetooth - **không đi qua internet**, không máy chủ trung gian, không tài khoản đám mây của bên thứ ba.
-Miễn phí, mã nguồn mở (Apache-2.0).
+Giấy phép Apache-2.0.
 
 Chuẩn: tsumind-standards [`docs/LOCAL_SYNC.md`](https://github.com/tsumind-org/tsumind-standards/blob/main/docs/LOCAL_SYNC.md)
 (bản sao chỉ-đọc ở `.standards/docs/LOCAL_SYNC.md`). Nền kỹ thuật: giao thức Lotus v2 của
